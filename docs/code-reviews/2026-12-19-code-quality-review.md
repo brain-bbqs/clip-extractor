@@ -22,6 +22,9 @@ Scope: the whole repository at `0b8a888`. TypeScript and JavaScript (44 files an
 
 ## Contents
 
+<details>
+<summary>Every section, finding and item, linked</summary>
+
 - [Summary](#summary)
   - [Findings by category](#findings-by-category)
 - [Since last review](#since-last-review)
@@ -37,9 +40,14 @@ Scope: the whole repository at `0b8a888`. TypeScript and JavaScript (44 files an
 - [Method & limits](#method--limits)
 - [Appendix](#appendix)
 
+</details>
+
 ## Summary
 
-**What is well built.**
+The library half of the app is small, layered and well tested. The main structural issue is the 3,606-line entry module, and the most pressing items are operational: tests that nothing type-checks, an end-of-life Node.js in five workflows, and published advisories in the dependencies.
+
+<details>
+<summary>What is well built (7 points)</summary>
 
 - **Layering holds.** The import graph of `src/` has no cycle, counting type-only imports too, and no module under `src/lib/` imports from `src/ui/` or `src/main.ts`. `src/main.ts` imports 39 internal modules and nothing imports it.
 - **The library half is small, pure and tested.** 37 modules under `src/lib/` average 150 lines, most take their inputs as arguments, and the unit suite (736 tests) covers them at 96.79% of statements. Modules that touch the network take an `AbortSignal` and are exercised against stubs (`tests/unit/streamingBackend.test.ts`, `tests/unit/upload.test.ts`).
@@ -49,22 +57,37 @@ Scope: the whole repository at `0b8a888`. TypeScript and JavaScript (44 files an
 - **The stylesheet carries no dead selectors.** Of 199 selectors in `src/style.css`, 183 matched an element in a driven state of the built app, and the other 16 are each set by code that was read (see Method).
 - **Duplication is low.** A repeated-block scan of `src/` (6,409 code lines) found three repeats of five or six lines, all in one module (DUP-1).
 
-**Themes.**
+</details>
+
+<details>
+<summary>Themes (4)</summary>
 
 1. **One module does most of the page's work.** `src/main.ts` is 3,606 lines, a third of the source, and the one module the coverage figure does not measure (ARC-1, NV-2). The repository has already started moving parts out behind a `createX(els, host)` interface; continuing that is the largest structural improvement on offer.
 2. **Closed sets and facts are spelled in several places.** The selection kind (ARC-2), the values shared with the markup (ARC-3), the state's reset lists (ARC-4), the outcome classes (CON-4) and four literals (CON-5) each have to be edited in several places, and most of those places are not checked by the compiler.
 3. **Leftovers of finished refactors.** Return values, a stored field and exports that nothing reads (DC-1, DC-2, DC-3), an alias (CON-2), and comments that still describe the provenance record that was removed (CL-1).
 4. **Helpers that already exist.** The shared `@brain-bbqs` packages export `errorMessage` and `nextPagePath`; the app writes both out by hand, 15 times and once (CON-1).
 
-**Needs a maintainer's eye soon.** The tests are type-checked by nothing, and a scratch configuration over them reports 24 errors today, three of them test fixtures that no longer match a changed type (NV-1). Five workflows, including the deploy, run Node.js 20, which nodejs.org lists as end-of-life (NV-3). `npm audit` reports 18 published advisories, one of them in a shipped dependency, with a Dependabot pull request already open for that one (NV-4).
+</details>
+
+<details>
+<summary>What needs a maintainer's eye soon (3 items)</summary>
+
+The tests are type-checked by nothing, and a scratch configuration over them reports 24 errors today, three of them test fixtures that no longer match a changed type (NV-1). Five workflows, including the deploy, run Node.js 20, which nodejs.org lists as end-of-life (NV-3). `npm audit` reports 18 published advisories, one of them in a shipped dependency, with a Dependabot pull request already open for that one (NV-4).
+
+</details>
 
 0 security-sensitive findings withheld. The advisories in NV-4 are published ones for third-party packages whose versions are in the public lock file, which the conventions do not withhold.
 
-**House recommendations** (not findings; the project chose otherwise or did not choose):
+<details>
+<summary>House recommendations (3, not findings)</summary>
+
+Not findings: the project chose otherwise or did not choose.
 
 - **Python environments:** the house preference is pixi. Here there is one fixture script, whose docstring says `pip install h5py numpy` (`tests/fixtures/make_nwb_fixtures.py:3`); for a single script, PEP 723 inline metadata would pin those two packages with less machinery. No project rule would change.
 - **Workflow shell:** the house preference is actionlint (with shellcheck) for the shell in workflows, pinned in pre-commit. The 8 workflows are linted by nothing today beyond `check-yaml`.
 - **Unused exports and files:** knip is the guide's tool for this and would keep DC-3 fixed.
+
+</details>
 
 ### Findings by category
 
@@ -93,6 +116,9 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 #### ARC-1: The entry module holds a third of the source <a id="arc-1"></a>
 
+<details>
+<summary>Medium confidence it's safe; src/main.ts</summary>
+
 - **Location**: `src/main.ts:1-3606`.
 - **Issue**: OBSERVED: `src/main.ts` is 3,606 of the 10,438 lines under `src/` (2,364 code lines; the next largest modules are `src/lib/streaming.ts` at 769 and `src/ui/browsePane.ts` at 591). It declares 32 module-level `let` bindings, 138 functions and 41 event listeners, and holds at least twelve separate jobs: the address bar (336-381), video loading (383-747), pose loading (749-941), rendering (943-967), read-ahead and the playback copy (997-1350), selection and the trim track (1352-1919), the overview (1612-1737), sign-in and the upload destination (2154-2409), the delivery gate (2411-2761), assembling a delivery (2763-3184), the two delivery routes (3186-3319) and the `?test` hooks (3438-3602). Every one of them reads and writes the same module-level state, so no part can be tested without booting the whole page: with coverage widened to all of `src/`, the unit suite reaches 23.46% of this file's statements (NV-2). The repository has already shown the way out twice: `src/ui/blurTool.ts` and `src/ui/browsePane.ts` each take the elements and a small host interface (`BlurToolHost`, `BrowsePaneHost`) and return the few functions the page drives them by.
 - **Proposed change**: continue that pattern, one module per pull request, in this order (most self-contained first):
@@ -106,7 +132,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. A move behind a host interface keeps behaviour, and `tsc` reports every binding a moved function can no longer see. What `tsc` cannot see is ordering: several top-level statements run at import (`wireSeg(...)` at 1730, 1980, 1992, 2071, 2465; listeners from 1675), and a moved listener registers when its `createX` runs. The trace for each step is therefore the list of top-level statements in the moved range and the order `main.ts` calls the new `createX` in.
 - **Verification**: the baseline commands after each step; the counts must stay at 736 and 170. `npm run test:integration` is the one that exercises this file (18 spec files drive the real page).
 
+</details>
+
 #### ARC-2: The selection kind is one closed set written in fifteen places <a id="arc-2"></a>
+
+<details>
+<summary>High confidence it's safe; 15 sites in 7 files</summary>
 
 - **Location**: the two unions `src/lib/types.ts:49` (`SelectorMode = "video" | "frame"`) and `src/lib/delivery.ts:8` (`SelectionKind = "snippet" | "frame"`); the same union written inline at `src/lib/generatedBy.ts:159`, `:173`, `:183`, `:193`, `:200`, `src/lib/datasetDescription.ts:89` and `src/lib/testInjection.ts:71`; the conversion between the two at `src/main.ts:2677` and `:2721`; and the per-kind facts chosen by ternary at `src/lib/extract.ts:73`, `:91` (twice) and `src/lib/generatedBy.ts:160`.
 - **Issue**: OBSERVED: what the visitor selects is either a range or one frame. The player calls the first `"video"` and the delivery code calls it `"snippet"`, so the pair is converted by hand in two places (`state.mode === "frame" ? "frame" : "snippet"`), and seven signatures restate the delivery union instead of importing the type that exists for it. The facts that follow from the kind (file suffix `image` or `video`, extension `png` or `mp4`, the label `Frame` or `Snippet`) are four separate `mode === "frame" ? a : b` expressions. Extensibility count: a third kind (BEP047 also defines an `_audio` suffix, named in `src/lib/bidsPath.ts:6`) needs 15 edits: 9 type positions that fail to compile until done, and 6 ternaries (the two conversions and the four fact lookups) that silently treat the new kind as a snippet.
@@ -120,7 +151,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Steps 1 and 2 change no emitted code beyond one function call. Step 3 returns the same strings, and those strings are asserted exactly by `tests/unit/extract.test.ts` (file names), `tests/unit/generatedBy.test.ts` and `tests/unit/datasetDescription.test.ts` (dataset names). Searched: `grep -rnE '"snippet" \| "frame"|"frame" \| "snippet"|=== "frame" \?' src stories`.
 - **Verification**: `npm run typecheck && npm test`; then `grep -rnE '"snippet" \| "frame"' src` prints only `src/lib/delivery.ts:8`.
 
+</details>
+
 #### ARC-3: Values the markup and the code must agree on are bridged by casts <a id="arc-3"></a>
+
+<details>
+<summary>Medium confidence it's safe; index.html and src/main.ts</summary>
 
 - **Location**: segmented controls: `index.html:155-167` and `:479-480` against `src/main.ts:1980` (`v as SelectorMode`), `:1983-1992` (`v as SourceKind`) and `:2466` (`v as DeliveryMode`). Pose file extensions: `src/lib/match.ts:56` (`PoseFileKind`), `src/main.ts:862-864` (`poseFileKind`), `:2130` (the drop router's `/\.(slp|nwb|h5|hdf5)$/i`), `index.html:265` (`accept=".slp,.nwb,.h5,.hdf5"`), and the per-kind labels at `src/main.ts:882` and `:936`.
 - **Issue**: OBSERVED: three unions are populated from `data-*` attributes and cast without a check; a typo in the markup would reach `setMode` or `setDeliveryMode` as a value the type says cannot exist, and `storedDeliveryMode` would persist it. INFERRED from the absence of any test naming `data-mode`, `data-src` or `data-deliver` against those unions: nothing ties the two sides, unlike the ids, which `tests/unit/elements.test.ts` ties both ways, and unlike the window widths, which `windowHalfSeconds` validates at run time (`src/lib/timeline.ts:23-25`). The pose extensions are the same shape of problem: four places list them, and a format added to the router but not to `accept` (or the reverse) surfaces only when someone picks such a file. Extensibility count for one more pose format: 6 edits, none checked.
@@ -132,7 +168,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. For every value in the markup today the behaviour is identical. Step 2 changes what happens for a value outside the list (ignored instead of passed through), which no markup produces. `tests/` is not type-checked (NV-1), so a spec relying on a renamed export would not be caught by `tsc`; a search shows none imports these names.
 - **Verification**: the baseline commands, with the unit count rising by the tests added in step 4; `grep -nE ' as (SelectorMode|SourceKind|DeliveryMode)\b' src/main.ts` prints nothing.
 
+</details>
+
 #### ARC-4: The source and pose slices of the state are listed field by field in five places <a id="arc-4"></a>
+
+<details>
+<summary>Medium confidence it's safe; src/main.ts, 5 places</summary>
 
 - **Location**: the initial literal `src/main.ts:298-325`; `unloadVideo` `:708-725` (15 assignments restoring the same values); `clearPose` `:759-765` (6 assignments); the pose being adopted in `loadPoseFile` `:913-931` and again in `applyMockSlp` `:3582-3593`.
 - **Issue**: OBSERVED: `unloadVideo` restores 15 fields to the values the initial literal gives them, one assignment each, and `clearPose` does the same for the six pose fields. The sequence that installs a pose (`state.pose`, `slpMeta`, `slpName`, `slpKind`, `slpFile`, `poseUrl`, `poseGeneration++`, `clearDeliveryOutcomes()`, `showPoseLoaded(...)`, the warnings, `renderFrame()`, `syncUrl()`) is written twice. Extensibility count: a field added to `AppState` must be added to the literal (compiler-checked) and to `unloadVideo` or `clearPose` (not checked); a miss leaves the previous recording's value in place after Change video, visible only at run time.
@@ -140,9 +181,14 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. The assigned values are the same ones, in a different order within one synchronous function, and nothing reads `state` between the assignments (read: lines 708-747 call no function before the last assignment except `stopPlay()` and `state.backend?.close?.()`, which stay first). `applyMockSlp` omits the two log lines `loadPoseFile` writes, so `adoptPose` takes the log line as an argument or leaves it with the caller. The unit suite reaches little of `main.ts`; the evidence is the integration suite (`smoke.spec.ts:21`, `:48`, `overlay.spec.ts`, `mismatch.spec.ts`, `nwb.spec.ts`).
 - **Verification**: `npm run typecheck && npm run test:integration` (170 passed).
 
+</details>
+
 ### Dead code
 
 #### DC-1: Three delivery steps return values nobody reads <a id="dc-1"></a>
+
+<details>
+<summary>High confidence it's safe; src/main.ts</summary>
 
 - **Location**: `src/main.ts:2876-2887` (`DeliveredSlp`, `DeliveredOverlay`), `:2904` and `:2943` (`deliverOverlay` returns a `DeliveredOverlay`), `:3026`, `:3031`, `:3034` (`deliverAnnotationFile` returns a `DeliveredSlp`), `:3099-3103` and `:3183` (`AssembledSelection.entities`).
 - **Issue**: OBSERVED: `deliverOverlay` and `deliverAnnotationFile` are each called once, at `src/main.ts:3142` and `:3144`, as bare `await` statements; their results are dropped. `assembleSelection` returns `{ entities, directories, createdAt }` and its two callers destructure only `createdAt` (`:3199`) and `directories` (`:3257`). Search: `grep -rnE 'deliverOverlay|deliverAnnotationFile|DeliveredSlp|DeliveredOverlay|assembleSelection\(' src tests stories` finds no other use. INFERRED: these fed the per-file provenance record that `src/lib/provenance.ts:7-11` says was removed.
@@ -150,7 +196,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Nothing consumes the values, and `noUnusedLocals` (on, via `@brain-bbqs/config/tsconfig.base.json`) fails the typecheck if either interface is left behind unreferenced or still needed.
 - **Verification**: `npm run typecheck && npm run lint && npm run test:integration`.
 
+</details>
+
 #### DC-2: A stored label that is never read <a id="dc-2"></a>
+
+<details>
+<summary>High confidence it's safe; src/ui/stageStatus.ts</summary>
 
 - **Location**: `src/ui/stageStatus.ts:35`, `:78`.
 - **Issue**: OBSERVED: `pending` is typed `{ timer; label: string } | null` and assigned `{ timer, label }`, but only `pending.timer` is ever read (`:106`); the label reaches `show()` through the timer's closure (`:74-77`). Search: `grep -n 'pending' src/ui/stageStatus.ts`. The field's comment ("with the label it will raise") describes a read that does not exist.
@@ -158,7 +209,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. `pending` is private and `tests/unit/stageStatus.test.ts` drives the class only through `show`, `showAfter`, `hide` and the elements.
 - **Verification**: `npm run typecheck && node_modules/.bin/vitest run --config configs/vitest.config.ts tests/unit/stageStatus.test.ts`.
 
+</details>
+
 #### DC-3: Ten exports that nothing outside their module uses <a id="dc-3"></a>
+
+<details>
+<summary>High confidence it's safe; 10 exports in 9 modules</summary>
 
 - **Location**: used only inside their own module: `CLIP_EXTRACTOR_MESSAGES` (`src/lib/errors.ts:4`), `TOOL_NAME` and `TOOL_CODE_URL` (`src/lib/generatedBy.ts:12-13`), `BIDS_VERSION` (`src/lib/generatedBy.ts:94`), `TRACK_COLORS` (`src/lib/pose.ts:3`), `SANDBOX_PARAM` (`src/lib/sandbox.ts:26`), `ADVICE` (`src/lib/streamable.ts:93`), `DEFAULT_SELECTION_INSET` (`src/lib/timeline.ts:82`). Imported only by one test: `EMPTY_URL_STATE` (`src/lib/urlState.ts:35`, 4 references in `tests/unit/urlState.test.ts`), `hashPart` (`src/lib/etag.ts:13`, 1 reference in `tests/unit/etag.test.ts`).
 - **Issue**: OBSERVED with a reference count of every exported name under `src/` across `src/`, `tests/`, `stories/`, `configs/` and `index.html` (303 names; see Method): the first eight have no reference outside the file that declares them, and the last two none outside one test. `ADVICE`'s comment says it is exported for `loadTimeoutRefusal` "below", which is in the same file. The other 293 names are imported by another module, or exported deliberately for their own unit tests (`parseListing` at `src/lib/archives.ts:70` says so), or are the types of exported signatures.
@@ -166,7 +222,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Unexporting cannot change behaviour, and `noUnusedLocals` then reports any of the eight that is in fact unused.
 - **Verification**: `npm run typecheck && npm test && npm run build`.
 
+</details>
+
 #### DC-4: A Codecov flag no upload carries <a id="dc-4"></a>
+
+<details>
+<summary>Low confidence it's safe; .github/.codecov.yml</summary>
 
 - **Location**: `.github/.codecov.yml:25-29`; the upload step at `.github/workflows/lint.yml:44-50`.
 - **Issue**: OBSERVED: the configuration declares a flag `unit` over `src/`, and the only upload step passes no `flags:` input. INFERRED from how Codecov flags are assigned (at upload): the block configures a flag that never receives a report. NOT determined: `not verified empirically`, since this needs Codecov's own view of the repository.
@@ -174,9 +235,14 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Low**. Either edit changes what Codecov displays, and neither could be observed from here.
 - **Verification**: no project command reveals this; compare the Codecov report of a pull request before and after.
 
+</details>
+
 ### Duplication
 
 #### DUP-1: The extraction module sets up its canvas and reads its output three times over <a id="dup-1"></a>
+
+<details>
+<summary>High confidence it's safe; src/lib/extract.ts</summary>
 
 - **Location**: canvas setup `src/lib/extract.ts:147-151`, `:275-279`, `:325-329`; PNG encoding `:284-285`, `:340-341`; reading the encoded file `:243-245`, `:387-389`; the ffmpeg handler wiring `:204-211`, `:362-369`.
 - **Issue**: OBSERVED: the same five lines open each of the three extraction paths:
@@ -195,7 +261,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. The helpers hold the same statements with the same error messages, and the messages are parameters where they differ (`:285` and `:341`; `:245` and `:389`). `tests/unit/extract.test.ts` and `tests/unit/extractFfmpeg.test.ts` (684 lines) assert the file names, mime types, encoding strings and error messages of all three paths.
 - **Verification**: `npm run typecheck && npm test`; `grep -c 'ctx!' src/lib/extract.ts` prints 0.
 
+</details>
+
 #### DUP-2: One digest conversion written three times <a id="dup-2"></a>
+
+<details>
+<summary>High confidence it's safe; src/main.ts, 3 sites</summary>
 
 - **Location**: `src/main.ts:2939`, `:3008`, `:3151-3155`; the two shapes at `src/lib/upload.ts:151-156` (`BlobDigest`: `etag`, `md5`, `sha256`, `parts`) and `src/lib/provenance.ts:166-170` (`FileDigest`: `md5`, `sha256`, `dandiEtag`).
 - **Issue**: OBSERVED: each sidecar is handed `{ md5: d.md5, sha256: d.sha256, dandiEtag: d.etag }`, built by hand from the digest the upload side computed. The same three values go by two field names (`etag` and `dandiEtag`), which is why a conversion exists at all.
@@ -203,7 +274,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Same three properties, same values; `tests/integration/upload.spec.ts:16` and `tests/integration/expectedOutput.spec.ts` compare the written sidecars.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`; `grep -c 'dandiEtag: ' src/main.ts` prints 0.
 
+</details>
+
 #### DUP-3: The in-page clip recorder exists three times <a id="dup-3"></a>
+
+<details>
+<summary>Medium confidence it's safe; tests/integration/helpers.ts and src/lib/testInjection.ts</summary>
 
 - **Location**: `tests/integration/helpers.ts:170-185` and `:205-220` (16 identical lines); `src/lib/testInjection.ts:291-304` (`synthesizeVideoFile`, whose comment at `:286-289` says it is the same technique); and the stubbed S3 response at `tests/integration/helpers.ts:141-151` and `tests/integration/interrupt.spec.ts:22-32`.
 - **Issue**: OBSERVED: `recordClipBytes` and `loadRecordedVideo` each carry the whole canvas-and-`MediaRecorder` block inside a `page.evaluate`, differing only in what they do with the chunks. A change to the recording (frame size, codec, pacing) has to be made in both, and in the production copy if the mock is to stay comparable, which `src/lib/testInjection.ts:255-257` says is the intent.
@@ -211,9 +287,14 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. `setInputFiles` dispatches `input` and `change`, where the helper dispatches `change` alone; `bindDropzone`'s `onPick` (`src/main.ts:2140-2145`) is the only listener and is from the shared package, so whether it also reacts to `input` was not traced into `node_modules`. Test-only change: the suite itself is the check.
 - **Verification**: `npm run test:integration` (170 passed, as before).
 
+</details>
+
 ### Consolidation
 
 #### CON-1: Two helpers the shared packages export are written out by hand <a id="con-1"></a>
+
+<details>
+<summary>Medium confidence it's safe; 15 sites in 4 files</summary>
 
 - **Location**: `(e as Error).message` at `src/main.ts:489`, `:494`, `:538`, `:663`, `:938`, `:1143`, `:1273`, `:2347`, `:2364`, `:2556` and `src/ui/browsePane.ts:237`, `:264`, `:490`, `:557` (14 sites); `e instanceof Error ? e.message : String(e)` at `src/lib/s3.ts:55`; page following at `src/lib/upload.ts:121-122`.
 - **Issue**: OBSERVED in the installed dependency: `@brain-bbqs/utils` 0.2.0 exports `errorMessage(err: unknown): string`, implemented as `err instanceof Error ? err.message : String(err)` (`node_modules/@brain-bbqs/utils/dist/format.js:86-88`), and `@brain-bbqs/ember-client` 0.2.0 exports `nextPagePath(cfg, next)`, implemented as `next && next.startsWith(cfg.api) ? next.slice(cfg.api.length) : null` (`dist/api.js:45-47`). The app already imports other names from both packages, and `src/lib/embargoed.ts:54` and `:158` already use `nextPagePath`. `src/lib/upload.ts:121-122` does the same job with `page.next.replace(cfg.api, "")` and a second line that stops on a foreign host. The 14 casts assert a type the `catch` variable does not have: for a thrown non-`Error` they log `undefined`.
@@ -221,7 +302,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. `src/lib/s3.ts:55` is identical. At the 14 cast sites the text differs only when something that is not an `Error` is thrown, and all 14 go to the console (`log`), not to the page. `nextPagePath` differs from the hand-written lines only for a relative `next`, which it stops on and the current code would follow; the archive returns absolute URLs (the hand-written code's own comment and the foreign-host check assume so).
 - **Verification**: `npm run typecheck && npm test` (`tests/unit/upload.test.ts`, `tests/unit/s3.test.ts`); `grep -rn 'as Error).message' src` prints nothing.
 
+</details>
+
 #### CON-2: One path function under two names <a id="con-2"></a>
+
+<details>
+<summary>High confidence it's safe; src/lib/delivery.ts and 7 call sites</summary>
 
 - **Location**: `src/lib/delivery.ts:26-30` (`export const uploadAssetPath = behAssetPath;`); its 7 call sites `src/main.ts:2928`, `:2941`, `:2976`, `:3032`, `:3049`, `:3139`, `:3156`; the two test blocks `tests/unit/delivery.test.ts:25-36` and `tests/unit/bidsPath.test.ts:181-200`.
 - **Issue**: OBSERVED: `uploadAssetPath` is `behAssetPath` under another name, with its own doc comment and its own two tests of the same function. The name also misdescribes the call sites: the Export route builds the same paths and uploads nothing.
@@ -229,7 +315,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. The two names are the same function object. The unit test count drops by 2, to 734, which is the deleted block and nothing else.
 - **Verification**: `npm run typecheck && npm test` (734 passed); `grep -rn uploadAssetPath src tests` prints nothing.
 
+</details>
+
 #### CON-3: Four backend fields that exist to be reassembled <a id="con-3"></a>
+
+<details>
+<summary>Medium confidence it's safe; src/lib/streaming.ts</summary>
 
 - **Location**: `src/lib/streaming.ts:408-421` (fields `codec`, `codecRFC6381`, `imagePixelFormat`, `imageBitDepth`), `:430-448` (constructor, 6 parameters), `:458-465` (the `technical` getter), `:510-519` (`open`).
 - **Issue**: OBSERVED: `open` computes a codec string and a pixel format, the constructor stores them as four nullable fields, and the `technical` getter turns the four back into one `TechnicalDetail`. Search: `grep -rnE '\.(codecRFC6381|imagePixelFormat|imageBitDepth)\b|backend\.codec\b' src tests` finds no reader of the four outside `streaming.ts`; every consumer reads `.technical` (`src/lib/extract.ts:142`, `:184`, `src/main.ts:2999`, `tests/unit/streamingBackend.test.ts:411-421`). Extensibility count: one more source property for the sidecar (issue 48 asks for more BEP047 source metadata) costs 4 edits in this class, none of them the place the value is computed.
@@ -237,7 +328,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. The record holds the same keys under the same conditions. A getter returns a fresh object on each read and a field returns the same one, so a caller that mutated the result would now change the backend's copy; the three readers spread or pass it on without mutating (read: `src/lib/extract.ts:134`, `:142`, `:184`; `src/main.ts:2996-3004`). `tests/` is not type-checked (NV-1), hence not High.
 - **Verification**: `npm run typecheck && node_modules/.bin/vitest run --config configs/vitest.config.ts tests/unit/streamingBackend.test.ts tests/unit/extractFfmpeg.test.ts`.
 
+</details>
+
 #### CON-4: The outcome classes are spelled in two places <a id="con-4"></a>
+
+<details>
+<summary>High confidence it's safe; src/main.ts</summary>
 
 - **Location**: `src/main.ts:2563` (`type StatusClass = "" | "ok" | "err" | "stopped"`), `:2595-2597` (`showsOutcome`), and the comment at `:2565-2566` saying the setters "have to spell them the same way".
 - **Issue**: OBSERVED: `showsOutcome` tests `classList.contains("ok") || ... "err" || ... "stopped"`, repeating the union's members by hand. A fourth outcome added to the type would be set by `setStatus` and not recognised by `showsOutcome`, so `clearDeliveryOutcomes` would never retire it; nothing checks that.
@@ -245,7 +341,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Same three strings, same test.
 - **Verification**: `npm run typecheck && npm run test:integration` (`save.spec.ts`, `upload.spec.ts:92`, `interrupt.spec.ts` assert these lines).
 
+</details>
+
 #### CON-5: Four facts repeated as literals <a id="con-5"></a>
+
+<details>
+<summary>High confidence it's safe; 23 sites in 5 files</summary>
 
 - **Location**:
   - the fallback frame rate `30`: `src/main.ts:302`, `:623`, `:717`, `src/lib/timeline.ts:42`, `:55`;
@@ -257,9 +358,14 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. Named constants and a one-expression function with the same values.
 - **Verification**: the baseline commands.
 
+</details>
+
 ### Cleanup
 
 #### CL-1: Comments that describe code that has since changed <a id="cl-1"></a>
+
+<details>
+<summary>High confidence it's safe; comments in 5 files</summary>
 
 - **Location and issue** (each OBSERVED by reading the code the comment describes):
   - `src/lib/provenance.ts:7-11`: lists `GeneratedBy` and `SourceDatasets` among the sidecar's keys; `buildBehSidecar` (`:203-209`) writes neither, and its own comment says so.
@@ -277,7 +383,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High** for the comments (no code changes). The optional rename is Medium, because the test that imports the type is not type-checked (NV-1).
 - **Verification**: `npm run format:check && npm run typecheck && npm test`.
 
+</details>
+
 #### CL-2: A pose file goes by two names <a id="cl-2"></a>
+
+<details>
+<summary>Medium confidence it's safe; src/main.ts and src/lib/match.ts</summary>
 
 - **Location**: state fields `slpFile`, `slpName`, `slpKind`, `slpMeta` beside `pose` and `poseUrl` (`src/main.ts:268-283`); functions `showSlpError`, `showSlpWarnings`, `rejectSlp`, `syncSlpStep`, `enableSlpStep`, `applyMockSlp` beside `loadPoseFile`, `clearPose`, `syncPoseStep`, `recheckPose`, `showPoseLoaded`; in `src/lib/match.ts`, the type `SlpSourceMeta` (`:20`), the functions `slpSourceMeta`, `slpVideoMismatches`, `slpVideoWarnings`, and the field `MetadataMismatch.slp` (`:50`); `DeliveredSlp` (`src/main.ts:2877`, see DC-1).
 - **Issue**: OBSERVED: since NWB support, the loaded file is either a `.slp` or an `.nwb` (`PoseFileKind`, `src/lib/match.ts:56`), and the newer code says "pose" throughout. The older names say "slp" for the same thing, so `state.slpKind` can hold `".nwb"` and `slpSourceMeta` is called with NWB labels (`src/main.ts:898`). That is a name taken from one of its own values, and one concept under two names within a single interface.
@@ -285,7 +396,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. A rename is mechanical under `tsc` within `src/`, but `tests/unit/match.test.ts` and `tests/unit/main.*.test.ts` import some of these names and no compiler configuration covers them (NV-1): a missed rename there fails at run time, not at typecheck. Count before renaming: `grep -rnE 'slpSourceMeta|slpVideoMismatches|slpVideoWarnings|SlpSourceMeta' tests | wc -l`.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`.
 
+</details>
+
 #### CL-3: Types restated or asserted where the code already knows them <a id="cl-3"></a>
+
+<details>
+<summary>High confidence it's safe; 5 sites in 4 files</summary>
 
 - **Location and issue**:
   - `src/main.ts:295`: `curBitmap` is typed `ImageBitmap | ImageData | ArrayBuffer | { buffer: ArrayBufferLike } | null`, which is `VideoFrameLike | null` (`src/lib/types.ts:44`) written out; `:1235` then recovers it with `NonNullable<AppState["curBitmap"]>`.
@@ -297,7 +413,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **High**. The first three are type-only and erased at compile time; the last returns the object the next line already reads.
 - **Verification**: `npm run typecheck && npm run lint`.
 
+</details>
+
 #### CL-4: Twelve uses of accessors the video library has deprecated <a id="cl-4"></a>
+
+<details>
+<summary>Medium confidence it's safe; 12 uses in 3 files</summary>
 
 - **Location**: `src/lib/streaming.ts:440`, `:441`, `:443`, `:489`, `:518` twice (`track.displayWidth`, `track.displayHeight`, `track.codec`), `:624` (`QUALITY_MEDIUM`); `src/lib/videoFormat.ts:87` (`track.codec`, twice); `src/lib/testInjection.ts:338`, `:340`, `:394` (`QUALITY_LOW`).
 - **Issue**: OBSERVED with `@typescript-eslint/no-deprecated` layered on the project's own lint configuration (see Method): mediabunny 1.52.3, the locked version, marks these deprecated in favour of `getDisplayWidth()`, `getDisplayHeight()`, `getCodec()` and `new Quality("medium")`. `src/lib/audioFormat.ts:71` already uses `track.getCodec()`. The registry's latest is 1.66.8 (NV-4); a later release may remove them.
@@ -305,30 +426,50 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Confidence it's safe**: **Medium**. INFERRED, not verified: that each replacement returns the value its deprecated accessor returned. `tests/unit/streamingBackend.test.ts` builds its fake track with the old property names, so the fakes change with the code and the unit suite alone cannot show equivalence; the integration suite opens real clips.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`; `node_modules/.bin/eslint --config configs/eslint.config.js src` stays clean with the rule on.
 
+</details>
+
 ## Needs verification
 
 #### NV-1: No compiler configuration covers the tests <a id="nv-1"></a>
+
+<details>
+<summary>Decision needed: whether to type-check the tests and stories (24 errors today)</summary>
 
 - **Location**: `configs/tsconfig.json:6-15` (includes `../src` and the seven `.ts` configuration files); `tests/` (74 files) and `stories/App.stories.ts`.
 - **Observation**: `tsc --listFilesOnly -p tsconfig.json` lists none of the 75 test and story files (10,988 lines), and the shared ESLint configuration gives them the rules that need no types (`node_modules/@brain-bbqs/config/eslint.js:22-24` says so). A scratch configuration that adds them (Appendix) reports 24 errors in 9 files today. Twelve are `Uint8Array` passed as a `BlobPart` in `tests/unit/etag.test.ts`; three are `tests/unit/upload.test.ts:176`, `:219`, `:236` building a `BlobDigest` without `sha256`, a field `src/lib/upload.ts:154` requires. The tests pass because nothing reads the missing field on those paths.
 - **Why it is not a quality change**: adding the files to a checked configuration turns 24 existing mismatches into CI failures, which widens what CI enforces.
 - **For a maintainer to decide**: whether to add a `tsconfig.tests.json` and a second `tsc` step to `npm run typecheck`, fixing the 24 first. Until then, any rename or signature change under `src/` that reaches a test is unchecked, which is why several findings above are rated Medium.
 
+</details>
+
 #### NV-2: The coverage figure leaves out the largest module <a id="nv-2"></a>
+
+<details>
+<summary>Decision needed: whether the coverage figure should include src/main.ts and src/ui</summary>
 
 - **Location**: `configs/vitest.config.ts:8` (`coverageInclude: ["src/lib/**/*.ts"]`); the badge at `README.md:5`.
 - **Observation**: the reported 96.79% of statements is over `src/lib/` only. The same run with `--coverage.include='src/**/*.ts'` gives 59.62% overall: `src/main.ts` 23.46%, `src/ui/` 44.65% (`blurTool.ts` 30.36%, `browsePane.ts` 35.89%, `download.ts` 0%). The Playwright suite exercises those files but is not measured.
 - **Why it is not a quality change**: widening the include changes the published number and what Codecov compares pull requests against.
 - **For a maintainer to decide**: whether the badge should describe all of `src/` (and whether to collect coverage from the Playwright run), or stay as it is with the scope stated beside it.
 
+</details>
+
 #### NV-3: Five workflows run an end-of-life Node.js <a id="nv-3"></a>
+
+<details>
+<summary>Decision needed: which Node.js line CI builds on, and where it is stated</summary>
 
 - **Location**: `node-version: 20` at `.github/workflows/lint.yml:24`, `test.yml:24`, `deploy.yml:23`, `preview.yml:27`, `daily_live_checks.yml:29`; `node-version: 22` at `chromatic-playwright.yml:61`, `chromatic-storybook.yml:60`, `chromatic-publish.yml:43`. `package.json` has no `engines` and the repository no `.nvmrc`; `@types/node` is `^22.9.0` (`package.json:42`).
 - **Observation**: https://nodejs.org/en/about/previous-releases, read 2026-12-19, lists v20 as EOL (last updated Mar 24, 2026) and v22, v24 and v26 as LTS. The production bundle is therefore built and deployed with a runtime that no longer receives fixes, and type-checked against the types of a different major than the one that runs it. The version is written in 8 places with two values and no single source.
 - **Why it is not a quality change**: the Node.js version CI builds with is a toolchain decision.
 - **For a maintainer to decide**: which line to build on (v24 or v26 are the LTS lines with the longest remaining support), and whether to state it once, in an `.nvmrc` that every `setup-node` step reads through `node-version-file`. The three Chromatic workflows come from an organization template (see Not changed).
 
+</details>
+
 #### NV-4: Dependencies are behind, with 18 published advisories <a id="nv-4"></a>
+
+<details>
+<summary>Decision needed: how dependency updates arrive, and the order of the major moves</summary>
 
 - **Location**: `package-lock.json`; `.github/dependabot.yml:3` (the only ecosystem configured is `github-actions`); `.github/workflows/daily_live_checks.yml:45`.
 - **Observation**: `npm audit` on 2026-12-19 reports 18 advisories (4 critical, 2 high, 11 moderate, 1 low); `npm audit --omit=dev` reports 1. The pins and their published identifiers:
@@ -344,42 +485,72 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Why it is not a quality change**: bumping dependencies changes the toolchain and, for the shipped ones, the bundle.
 - **For a maintainer to decide**: whether to add an `npm` entry to `.github/dependabot.yml` so version updates arrive the way the action updates do (security updates already do, as pull requests 87 and 91 show); and the order of the major moves (TypeScript and ESLint depend on the shared configuration package).
 
+</details>
+
 #### NV-5: The BIDS version written into every output is two releases old <a id="nv-5"></a>
+
+<details>
+<summary>Decision needed: which BIDS version the outputs declare</summary>
 
 - **Location**: `src/lib/generatedBy.ts:94` (`BIDS_VERSION = "1.10.0"`), written into all three `dataset_description.json` files (`:184`, `:194`, `:201`).
 - **Observation**: https://github.com/bids-standard/bids-specification/releases/latest, read 2026-12-19, shows v1.11.2 as the latest release. The proposal the file layout follows (BEP047, pull request 2231 there) is still open, so no released version describes the `_video` and `_audiovideo` names the app writes.
 - **Why it is not a quality change**: the constant is part of the files the app produces; changing it changes every bundle and upload.
 - **For a maintainer to decide**: whether to track the released specification, and what to declare while the proposal the layout depends on is unmerged.
 
+</details>
+
 #### NV-6: Two ruler thresholds rest on a deleted issue <a id="nv-6"></a>
+
+<details>
+<summary>Decision needed: whether the two ruler thresholds should differ</summary>
 
 - **Location**: `src/main.ts:1563-1568`, `:1598-1599` (`atEnd: 0.96` for the trim ruler, `0.97` for the overview).
 - **Observation**: the comment says the difference "is preserved rather than unified" and that issue 54 "is where the question of whether the difference is deliberate belongs". `gh api repos/brain-bbqs/clip-extractor/issues/54` answers HTTP 410, "This issue was deleted".
 - **Why it is not a quality change**: unifying the two values moves a label's alignment near the right-hand end of one ruler.
 - **For a maintainer to decide**: whether the two values should differ; then the comment can say why, or the two styles can share one constant.
 
+</details>
+
 #### NV-7: The em-dash rule and the text <a id="nv-7"></a>
+
+<details>
+<summary>Decision needed: whether the em-dash limit applies to existing text</summary>
 
 - **Location**: `CLAUDE.md` ("Limit use of em-dashes in all text"); `src/` (449 em-dashes in TypeScript, 23 in `src/style.css`, 7 in `index.html`), `tests/` (173), `SECURITY.md` (11), `docs/` (11), `CHANGELOG.md` (6).
 - **Observation**: counted with `git ls-files -- 'src/*.ts' | xargs grep -o $'\u2014' | wc -l` and the same for the other paths. Nearly all are in comments. Seven are inside strings a visitor can read, for example `src/lib/bundle.ts:91`, `src/lib/etag.ts:10`, `src/lib/upload.ts:66`, `src/ui/blurTool.ts:182`. The rule entered `CLAUDE.md` with pull request 36 (2026-08-18).
 - **Why it is not a quality change**: "limit" sets no threshold, so whether 449 is over it is a judgment; and the seven strings are user-visible text.
 - **For a maintainer to decide**: whether the rule is meant for new text only or for the existing comments too. If the latter, the comment rewrites are a behaviour-preserving cleanup, and a `pygrep` pre-commit hook over changed lines would keep new text within it.
 
+</details>
+
 #### NV-8: The Storybook stories re-implement the page's rendering <a id="nv-8"></a>
+
+<details>
+<summary>Decision needed: whether to snapshot the real page instead of hand-mirrored stories</summary>
 
 - **Location**: `stories/App.stories.ts:13-64`, `:73-84`; `tests/chromatic/app.chromatic.test.ts:4-10`.
 - **Observation**: the three stories load `index.html` as static markup and then reproduce by hand what `src/main.ts` would do: four comments begin "Mirrors what main.ts ..." (`:13`, `:52`, `:73`, `:78`). One has already drifted in wording: `:38` says "Save/Upload toggle" where the page says Export. The same three states are reachable through the real code with `/`, the annotations toggle, and `/?test&num_datasets=2`, and the Playwright Chromatic suite, which snapshots the real page, has one test.
 - **Why it is not a quality change**: replacing the stories with Playwright snapshots of `?test` addresses changes the visual baselines and which Chromatic project holds them.
 - **For a maintainer to decide**: whether the hand-mirrored states should become snapshots of the real page in those states.
 
+</details>
+
 #### NV-9: One refusal words its advice differently <a id="nv-9"></a>
+
+<details>
+<summary>Decision needed: whether the overrun refusal should share the common advice wording</summary>
 
 - **Location**: `src/main.ts:465-468`; the shared wording at `src/lib/streamable.ts:93` (`ADVICE`) and its four uses (`:113`, `:116`, `:136`, `:164`).
 - **Observation**: every refusal in `src/lib/streamable.ts` ends with a paragraph break and `ADVICE`, which carries the Encoding Helper as a markdown link. The refusal for a download that overruns the limit without declaring a size is built in `src/main.ts` and writes the same sentence by hand, in the same paragraph, with the address in parentheses instead of as a link.
 - **Why it is not a quality change**: moving it to `streamable.ts` beside its siblings is behaviour-preserving, but making it use `ADVICE` changes the message a visitor reads.
 - **For a maintainer to decide**: whether the difference is intended. If not, an `overrunRefusal(name)` in `streamable.ts` ending in `${PARAGRAPH}${ADVICE}` puts all five refusals in one place.
 
+</details>
+
 ## Recommended order of changes
+
+<details>
+<summary>Six groups, one pull request each, and what is not scheduled</summary>
 
 `CLAUDE.md` asks for one version bump and one changelog entry per pull request that touches `src/`, so each group below is meant as one pull request. All are internal: a single Internal entry each.
 
@@ -392,7 +563,12 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 Deliberately not scheduled: every NV item (each needs a decision first), and DC-4 (it cannot be verified from the repository). NV-1 is worth deciding before group 3: it raises the confidence of CON-3, CL-2 and CL-4 from Medium.
 
+</details>
+
 ## Not changed (deliberately)
+
+<details>
+<summary>Twelve things that look like findings and are not</summary>
 
 - **The two Chromatic build workflows share 29 lines** (`.github/workflows/chromatic-playwright.yml:22-65`, `chromatic-storybook.yml:21-64`). They are the organization's templates (`skills/setup-chromatic/templates/` in con/skills holds both), and pull request 92, open, is rewriting them. Deduplicating here would fork the template.
 - **`ubuntu-24.04` in the Chromatic workflows** while `ubuntu-latest` now maps to 26.04: pinned on purpose so that a runner image change cannot shift screenshot pixels (`chromatic-playwright.yml:23-25`). The image is still listed as supported.
@@ -407,7 +583,12 @@ Deliberately not scheduled: every NV item (each needs a decision first), and DC-
 - **Sixteen stylesheet selectors that matched nothing in the driven states**: `.hint.stopped`, `.browse-item.blocked ...`, `.blur-layer.locked`, `.sel-handle.unset ...`, `.sel-handle.play.outside::before`, `#selfill.clip-l`, `.sel-tick-label.at-end`, `.browse-idcol .badge`, the pre-paint `:root[data-signed-in="1"] ...`, the loading-state `#stage:has(...)`, and five `:hover:not(:disabled)` rules the check could not test. Each class is set by code that was read (`src/main.ts:1510-1511`, `:1537`, `:1591`, `:2563`; `src/ui/browsePane.ts:404`, `:521`; `src/ui/blurTool.ts:204`).
 - **The Python fixture script**: ruff's only hits are line length against a default the project never set and a `print` in a script's main block.
 
+</details>
+
 ## Method & limits
+
+<details>
+<summary>Guides, tools, baseline, live sources, what was read and what could not be verified</summary>
 
 - **Languages and guides**: TypeScript and JavaScript with `ts-practices`; shell embedded in workflows with `shell-practices`; Python (one script) with `python-practices`. HTML and CSS have no guide and got the general checks. No Vue, no awk.
 - **How the guides were obtained**: the installed plugin held the review skill and its conventions but not `general-practices` or the language guides, which its manifest lists as dependencies. With the requester's go-ahead they were read from a shallow clone of the public con/skills repository at `5d5dba7`; the installed `review-repo-code-quality` and `code-quality-report-conventions` files are byte-identical to that commit's.
@@ -425,9 +606,15 @@ Deliberately not scheduled: every NV item (each needs a decision first), and DC-
 - **Read in full**: all 44 files under `src/`, every file under `configs/`, all 8 workflows, `.pre-commit-config.yaml`, `.github/.codecov.yml`, `.github/dependabot.yml`, `package.json`, `CLAUDE.md`, `docs/README.md`, `README.md`, the head of `CHANGELOG.md`, `tests/integration/helpers.ts`, `tests/unit/helpers/mainHarness.ts`, `tests/chromatic/app.chromatic.test.ts`, `stories/App.stories.ts`, `tests/fixtures/make_nwb_fixtures.py`. **Scanned mechanically only**: the other 71 test files (type-check, repeated-block scan, searches), `package-lock.json`, `index.html` beyond its `data-*`, `accept` and id attributes, `src/style.css` beyond its first 40 lines, `SECURITY.md`, `docs/user_tests/`.
 - **Could not be verified**: what Codecov does with the `unit` flag (DC-4); how the workflows behave on GitHub (none was run); whether mediabunny's replacement accessors return identical values (CL-4); whether `bindDropzone` reacts to `input` events (DUP-3).
 - **Checks that apply to this report**: the pre-commit hooks `end-of-file-fixer`, `trailing-whitespace`, `prettier` and `reuse` (all run on this file with `pre-commit run --files`, pre-commit itself run through `uvx` from outside the repository; all passed), and Prettier again through CI's `npm run format:check`. The project's limit on em-dashes is followed: the report uses none, and the layout's title separators are written as colons.
+- **Layout**: at the requester's ask after the report was first written, the detail under each heading is nested in a dropdown. That goes beyond conventions v0.7.0, under which the report was produced; headings, anchors, the provenance block and the category table stay outside the dropdowns, so links from Contents land on visible text.
 - **Where this report lives**: `docs/code-reviews/`, created by this run; a later review should write beside it and link back.
 
+</details>
+
 ## Appendix
+
+<details>
+<summary>The scratch type-check configuration that NV-1 cites</summary>
 
 The check NV-1 cites. Save as `tsconfig.tests.json` in the repository root and run `node_modules/.bin/tsc --noEmit -p tsconfig.tests.json`; at `0b8a888` it reports 24 errors in 9 files, all under `tests/`. During the review it was run from a scratch directory of symbolic links to the checkout, so that nothing was written into the repository.
 
@@ -437,3 +624,5 @@ The check NV-1 cites. Save as `tsconfig.tests.json` in the repository root and r
   "include": ["src", "tests", "stories", "configs/*.ts", "configs/storybook/*.ts"]
 }
 ```
+
+</details>
