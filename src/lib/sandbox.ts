@@ -23,7 +23,7 @@ import {
 // answers for production's datasets (see listSandboxIncomingDandisets).
 
 /** The query param that turns sandbox mode on. Present at all, with any value or none, is on. */
-export const SANDBOX_PARAM = "sandbox";
+const SANDBOX_PARAM = "sandbox";
 
 /** EMBER's sandbox archive, laid out the same way as `EMBER_INSTANCE` from `@brain-bbqs/ember-client`. */
 export const EMBER_SANDBOX_INSTANCE: DandiInstance = {

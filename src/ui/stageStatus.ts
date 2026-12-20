@@ -31,8 +31,8 @@ const DEFAULT_MIN_VISIBLE_MS = 400;
 
 export class StageStatus {
   private readonly minVisibleMs: number;
-  /** A deferred {@link showAfter}, with the label it will raise. */
-  private pending: { timer: ReturnType<typeof setTimeout>; label: string } | null = null;
+  /** The timer of a deferred {@link showAfter}, which raises its label when it fires. */
+  private pending: ReturnType<typeof setTimeout> | null = null;
   /** A {@link hide} held off until the minimum visible time is up. */
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private shownAt = 0;
@@ -71,11 +71,10 @@ export class StageStatus {
       this.cancelHide();
       return;
     }
-    const timer = setTimeout(() => {
+    this.pending = setTimeout(() => {
       this.pending = null;
       this.show(label);
     }, delayMs);
-    this.pending = { timer, label };
   }
 
   /** Takes the indicator down, once it has been up for its minimum. Cancels a deferred
@@ -103,7 +102,7 @@ export class StageStatus {
 
   private cancelPending(): void {
     if (!this.pending) return;
-    clearTimeout(this.pending.timer);
+    clearTimeout(this.pending);
     this.pending = null;
   }
 

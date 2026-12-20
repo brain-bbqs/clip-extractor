@@ -79,7 +79,7 @@ export function frameAt(view: TimelineView, fraction: number, totalFrames: numbe
 /** How far in from each end of the trim track a fresh snippet's ends sit, as a fraction of the
  * stretch the track covers. A fifth: far enough in that both handles clear the edges and the band
  * between them is plainly a band, near enough the ends that most of the window is still in it. */
-export const DEFAULT_SELECTION_INSET = 0.2;
+const DEFAULT_SELECTION_INSET = 0.2;
 
 /**
  * The range a snippet starts out with over `view`.

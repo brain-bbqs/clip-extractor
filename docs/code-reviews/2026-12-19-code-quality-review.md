@@ -185,7 +185,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ### Dead code
 
-#### DC-1: Three delivery steps return values nobody reads <a id="dc-1"></a>
+#### DC-1: Three delivery steps return values nobody reads (APPLIED) <a id="dc-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/main.ts</summary>
@@ -195,10 +195,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: make both functions return `Promise<void>` (the early `return null` becomes `return`), delete the two interfaces, and drop `entities` from `AssembledSelection` and from the `return` at `:3183`.
 - **Confidence it's safe**: **High**. Nothing consumes the values, and `noUnusedLocals` (on, via `@brain-bbqs/config/tsconfig.base.json`) fails the typecheck if either interface is left behind unreferenced or still needed.
 - **Verification**: `npm run typecheck && npm run lint && npm run test:integration`.
+- **Status**: APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95), as proposed.
 
 </details>
 
-#### DC-2: A stored label that is never read <a id="dc-2"></a>
+#### DC-2: A stored label that is never read (APPLIED) <a id="dc-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/ui/stageStatus.ts</summary>
@@ -208,10 +209,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: store the timer alone (`private pending: ReturnType<typeof setTimeout> | null`), and adjust `cancelPending` and the two assignments.
 - **Confidence it's safe**: **High**. `pending` is private and `tests/unit/stageStatus.test.ts` drives the class only through `show`, `showAfter`, `hide` and the elements.
 - **Verification**: `npm run typecheck && node_modules/.bin/vitest run --config configs/vitest.config.ts tests/unit/stageStatus.test.ts`.
+- **Status**: APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95), as proposed.
 
 </details>
 
-#### DC-3: Ten exports that nothing outside their module uses <a id="dc-3"></a>
+#### DC-3: Ten exports that nothing outside their module uses (APPLIED) <a id="dc-3"></a>
 
 <details>
 <summary>High confidence it's safe; 10 exports in 9 modules</summary>
@@ -221,6 +223,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: remove `export` from the first eight. Keep `hashPart` and `EMPTY_URL_STATE` only if their tests are wanted: `hashPart` is the shared package's function re-exported and tested here, and `EMPTY_URL_STATE` is a constant the app itself never reads. To keep this fixed, add knip (see House recommendations).
 - **Confidence it's safe**: **High**. Unexporting cannot change behaviour, and `noUnusedLocals` then reports any of the eight that is in fact unused.
 - **Verification**: `npm run typecheck && npm test && npm run build`.
+- **Status**: APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95): the first eight are no longer exported. `hashPart` and `EMPTY_URL_STATE` stay exported for their tests, which is left for a maintainer to decide.
 
 </details>
 
@@ -330,7 +333,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CON-4: The outcome classes are spelled in two places <a id="con-4"></a>
+#### CON-4: The outcome classes are spelled in two places (APPLIED) <a id="con-4"></a>
 
 <details>
 <summary>High confidence it's safe; src/main.ts</summary>
@@ -340,6 +343,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: `const OUTCOME_CLASSES = ["ok", "err", "stopped"] as const;`, `type StatusClass = "" | (typeof OUTCOME_CLASSES)[number];`, and `showsOutcome` becomes `OUTCOME_CLASSES.some((cls) => el.classList.contains(cls))`.
 - **Confidence it's safe**: **High**. Same three strings, same test.
 - **Verification**: `npm run typecheck && npm run test:integration` (`save.spec.ts`, `upload.spec.ts:92`, `interrupt.spec.ts` assert these lines).
+- **Status**: APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95), as proposed.
 
 </details>
 
@@ -362,7 +366,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ### Cleanup
 
-#### CL-1: Comments that describe code that has since changed <a id="cl-1"></a>
+#### CL-1: Comments that describe code that has since changed (APPLIED) <a id="cl-1"></a>
 
 <details>
 <summary>High confidence it's safe; comments in 5 files</summary>
@@ -382,6 +386,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: rewrite each comment to say what the code does now. `ProvenanceInput` is the one name left over from the removed record: the same pull request can rename it (`SidecarInput`), or replace it with a plain `description: string | null` parameter; that part touches `tests/unit/provenance.test.ts:10`, `:15`.
 - **Confidence it's safe**: **High** for the comments (no code changes). The optional rename is Medium, because the test that imports the type is not type-checked (NV-1).
 - **Verification**: `npm run format:check && npm run typecheck && npm test`.
+- **Status**: APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95): every comment listed is rewritten. The optional rename of `ProvenanceInput` was not taken, since it is rated Medium until NV-1 is decided.
 
 </details>
 
@@ -398,7 +403,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CL-3: Types restated or asserted where the code already knows them <a id="cl-3"></a>
+#### CL-3: Types restated or asserted where the code already knows them (PARTLY APPLIED) <a id="cl-3"></a>
 
 <details>
 <summary>High confidence it's safe; 5 sites in 4 files</summary>
@@ -412,6 +417,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: use `VideoFrameLike` at both `main.ts` sites; make `PngFormat` an alias of `PixelFormatInfo` (or import it); add `type GeneratedByEntry` to the existing import; have `setDeliveryBusy(true)` return the `AbortSignal` it creates (or add a `beginDelivery(): AbortSignal`), which removes both assertions.
 - **Confidence it's safe**: **High**. The first three are type-only and erased at compile time; the last returns the object the next line already reads.
 - **Verification**: `npm run typecheck && npm run lint`.
+- **Status**: PARTLY APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95): four of the five sites. The `ctx!` assertions in `src/lib/extract.ts` stay until DUP-1 removes them. Changed from the proposal: the delivery's interrupt comes from a new `beginDelivery()`, paired with an `endDelivery()` over one shared setter, rather than from `setDeliveryBusy(true)`, whose return type would have depended on its argument.
 
 </details>
 
@@ -554,7 +560,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 `CLAUDE.md` asks for one version bump and one changelog entry per pull request that touches `src/`, so each group below is meant as one pull request. All are internal: a single Internal entry each.
 
-1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`.
+1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`. **Applied** in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95) on 2026-12-20, CL-3 in part: 736 unit tests and 170 integration tests pass, as they did before the change at `b5abc8b`.
 2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2).
 3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`.
 4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline.

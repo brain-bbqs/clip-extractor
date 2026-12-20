@@ -1,6 +1,6 @@
 import type { PoseInstance, PoseModel, PosePoint, SleapInstance, SleapLabels, SleapTrack } from "./types";
 
-export const TRACK_COLORS = ["#5b8cff", "#4ade80", "#fbbf24", "#f472b6", "#06b6d4", "#f97316", "#a855f7", "#ef4444"];
+const TRACK_COLORS = ["#5b8cff", "#4ade80", "#fbbf24", "#f472b6", "#06b6d4", "#f97316", "#a855f7", "#ef4444"];
 
 /** Picks a stable display color for a track index (-1 = untracked). */
 export function trackColor(track: number): string {

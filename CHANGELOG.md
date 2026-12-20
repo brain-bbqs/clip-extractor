@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.5
+
+#### 🏠 Internal
+
+- Removed leftovers the code quality review found (comments that had fallen out of date, values nothing read, types written out twice); nothing about how the app behaves has changed. ([#95](https://github.com/brain-bbqs/clip-extractor/pull/95))
+
 ## 1.7.4
 
 #### 🏠 Internal

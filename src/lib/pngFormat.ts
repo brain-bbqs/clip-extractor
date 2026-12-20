@@ -3,12 +3,12 @@
 // so the extracted frame's `ImagePixelFormat`/`ImageBitDepth` sidecar keys (BEP047) come from the
 // bytes actually written rather than from a guess either way.
 
+import type { PixelFormatInfo } from "./videoFormat";
+
 /** A PNG's stored pixel layout, in the vocabulary the sidecar uses: BEP047's `ImagePixelFormat`
- * takes FFmpeg's `pix_fmt` naming and `ImageBitDepth` the bits per channel. */
-export interface PngFormat {
-  pixelFormat: string;
-  bitDepth: number;
-}
+ * takes FFmpeg's `pix_fmt` naming and `ImageBitDepth` the bits per channel. The same two fields a
+ * decoded video frame is described by. */
+export type PngFormat = PixelFormatInfo;
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 

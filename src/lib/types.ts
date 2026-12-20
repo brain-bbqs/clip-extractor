@@ -1,5 +1,7 @@
 // Domain types shared across the player, extraction, and payload modules. Kept independent of
-// any single UI framework — main.ts and ui/* are the only places that touch the DOM.
+// any single UI framework — main.ts and ui/* are the only places that touch the page. A few lib
+// modules still use DOM APIs off screen: scratch canvases (lib/blur.ts, lib/extract.ts,
+// lib/testInjection.ts) and `DOMParser` (lib/archives.ts).
 
 // Type-only, so this stays a leaf module at runtime: the stored-settings shape needs the delivery
 // mode's union without pulling lib/delivery.ts into the bundle graph here.

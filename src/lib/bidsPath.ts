@@ -88,8 +88,8 @@ export function parseSourceSubjectSession(sourcePath: string | null): { sub: str
 }
 
 /** A compact, sortable `recording-<label>` value: this delivery's own instant, digits only (no `-`,
- * `:`, `.` or `Z`, none of which a BIDS label may hold). The exact instant, timezone designator
- * included, is still recorded in the sidecar's `created_at`. */
+ * `:`, `.` or `Z`, none of which a BIDS label may hold). What is left is the UTC instant to the
+ * millisecond; no sidecar repeats it. */
 export function recordingLabel(now: Date): string {
   return now.toISOString().replace(/[^0-9]/g, "");
 }

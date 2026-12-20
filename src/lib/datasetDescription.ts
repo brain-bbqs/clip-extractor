@@ -20,6 +20,7 @@ import {
   mergeGeneratedBy,
   mergeSourceDataset,
   type DatasetDescription,
+  type GeneratedByEntry,
   type SourceDatasetEntry,
 } from "./generatedBy";
 
@@ -84,7 +85,7 @@ export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promi
  * can be followed from either of the others without spelling its path out. */
 export function mergedDatasetDescriptions(
   existing: ExistingDatasetDescriptions,
-  entry: import("./generatedBy").GeneratedByEntry,
+  entry: GeneratedByEntry,
   sourceDataset: SourceDatasetEntry | null,
   mode: "snippet" | "frame",
   username: string | null,

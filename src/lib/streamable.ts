@@ -87,10 +87,10 @@ export const PARAGRAPH = "\n\n";
 
 /** How to get out of this, its own paragraph at the end of every refusal. The link is written in
  * markdown because these messages are read in the console and in a `title` as well as on the page,
- * where it becomes a real link on its way in (see ui/linkify.ts). Exported for {@link loadTimeoutRefusal}
- * below, which is not a refusal decided up front like the rest of this module but one discovered
- * only once an open that looked fine on paper has actually been tried. */
-export const ADVICE = `Please use the [Encoding Helper](${ENCODING_HELPER_URL}) to improve the video accessibility.`;
+ * where it becomes a real link on its way in (see ui/linkify.ts). {@link loadTimeoutRefusal} below
+ * ends with it too, although it is not a refusal decided up front like the rest of this module but
+ * one discovered only once an open that looked fine on paper has actually been tried. */
+const ADVICE = `Please use the [Encoding Helper](${ENCODING_HELPER_URL}) to improve the video accessibility.`;
 
 /** What every refusal opens with. Deliberately says nothing about the container: what a person can
  * do about the file is the same either way, and the extension is already in the name beside it. */
