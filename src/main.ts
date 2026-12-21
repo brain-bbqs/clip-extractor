@@ -297,9 +297,14 @@ interface AppState {
   curBitmap: VideoFrameLike | null;
 }
 
-const state: AppState = {
+/** What the state holds about the open recording while none is open: where it starts, and what
+ * `unloadVideo` puts back. A field listed here is reset by Change video with no second edit, and
+ * `state` below does not compile until every field of `AppState` is in one of the three lists.
+ * `blurRegions` is not here, because the blur tool owns it and clears it itself. */
+const EMPTY_SOURCE = Object.freeze({
   backend: null,
   frameOrder: null,
+  curBitmap: null,
   totalFrames: 0,
   fps: DEFAULT_FPS,
   width: 0,
@@ -311,19 +316,28 @@ const state: AppState = {
   cur: 0,
   inF: null,
   outF: null,
-  playing: false,
-  speed: 1,
+  viewCenter: 0,
+}) satisfies Partial<AppState>;
+
+/** The same for the pose file: what `clearPose` puts back. */
+const EMPTY_POSE = Object.freeze({
   pose: null,
   slpFile: null,
   poseUrl: null,
   slpName: null,
   slpKind: null,
   slpMeta: null,
+}) satisfies Partial<AppState>;
+
+const state: AppState = {
+  ...EMPTY_SOURCE,
+  ...EMPTY_POSE,
+  // What survives both: how the player is being used, not what is loaded into it.
+  playing: false,
+  speed: 1,
   mode: "video",
-  viewCenter: 0,
   windowHalf: DEFAULT_WINDOW_HALF_SECONDS,
   blurRegions: [],
-  curBitmap: null,
 };
 
 // Bumped by every successful load, so anything derived from the bytes behind the player (or behind
@@ -710,21 +724,7 @@ function syncVideoStep(): void {
 function unloadVideo(): void {
   stopPlay();
   state.backend?.close?.();
-  state.backend = null;
-  state.frameOrder = null;
-  state.curBitmap = null;
-  state.totalFrames = 0;
-  state.width = 0;
-  state.height = 0;
-  state.fps = DEFAULT_FPS;
-  state.sourceName = "";
-  state.sourceUrl = null;
-  state.sourceFile = null;
-  state.sourceArchive = null;
-  state.cur = 0;
-  state.inF = null;
-  state.outF = null;
-  state.viewCenter = 0;
+  Object.assign(state, EMPTY_SOURCE);
   // Same reasoning as a load: anything derived from the bytes that were behind the player stops
   // describing what is on screen the moment they are gone.
   sourceGeneration++;
@@ -759,12 +759,7 @@ function loadedVideoMeta(): LoadedVideoMeta | null {
 
 /** Drops whatever pose file was loaded, leaving the card free to report why. */
 function clearPose(): void {
-  state.pose = null;
-  state.slpFile = null;
-  state.poseUrl = null;
-  state.slpName = null;
-  state.slpKind = null;
-  state.slpMeta = null;
+  Object.assign(state, EMPTY_POSE);
   poseGeneration++;
   clearDeliveryOutcomes();
   syncPoseStep();
@@ -789,6 +784,31 @@ function showPoseLoaded(labeledFrames: number): void {
   els.slpBadge.className = "badge ok";
   els.slpError.hidden = true;
   syncPoseStep();
+}
+
+/** A pose that has been read and has passed the check against the open video: every field
+ * `clearPose` resets, with nothing missing but whichever of `slpFile` and `poseUrl` it did not come
+ * from. */
+type LoadedPose = Pick<AppState, keyof typeof EMPTY_POSE> & {
+  pose: PoseModel;
+  slpName: string;
+  slpKind: PoseFileKind;
+  slpMeta: SlpSourceMeta;
+};
+
+/** Installs `loaded` and brings everything that depends on it up to date. `video` is the open
+ * recording, or null when none is open yet, in which case there is no pair to caution anyone about
+ * until one is (see `recheckPose`). */
+function adoptPose(loaded: LoadedPose, video: LoadedVideoMeta | null): void {
+  Object.assign(state, loaded);
+  poseGeneration++;
+  clearDeliveryOutcomes();
+  showPoseLoaded(loaded.pose.byFrame.size);
+  // Raised after the load rather than instead of it: the pose is on screen either way.
+  if (video) showSlpWarnings(loaded.slpName, video, slpVideoWarnings(loaded.slpMeta, video, loaded.slpKind));
+  else els.slpWarning.hidden = true;
+  renderFrame();
+  syncUrl();
 }
 
 /** Fills one of the card's notice blocks with a headline and a line per reason. */
@@ -912,25 +932,22 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
     const parsed = labelsToPose(labels);
     // With no video open the series length has nothing to be dense against, so this waits for
     // recheckPose() to run it once one is.
-    state.pose = alignDenseFrames(parsed, seriesLength, video?.frames ?? null);
-    if (state.pose !== parsed) log("NWB pose samples re-indexed onto the video's frames", "warn");
-    state.slpMeta = meta;
-    state.slpName = name;
-    state.slpKind = kind;
-    // Only after a successful parse: a file this app could not read is not one to hand to the
-    // archive.
-    state.slpFile = source instanceof File ? source : null;
-    state.poseUrl = source instanceof File ? null : source;
-    poseGeneration++;
-    clearDeliveryOutcomes();
-    const nFrames = state.pose.byFrame.size;
-    log(`Pose loaded: ${state.pose.skeleton.nodes.length} nodes, ${state.pose.tracks.length} tracks, ${nFrames} labeled frames`, "ok");
-    showPoseLoaded(nFrames);
-    // Raised after the load rather than instead of it: the pose is on screen either way.
-    if (video) showSlpWarnings(name, video, slpVideoWarnings(meta, video, kind));
-    else els.slpWarning.hidden = true;
-    renderFrame();
-    syncUrl();
+    const pose = alignDenseFrames(parsed, seriesLength, video?.frames ?? null);
+    if (pose !== parsed) log("NWB pose samples re-indexed onto the video's frames", "warn");
+    log(`Pose loaded: ${pose.skeleton.nodes.length} nodes, ${pose.tracks.length} tracks, ${pose.byFrame.size} labeled frames`, "ok");
+    adoptPose(
+      {
+        pose,
+        slpMeta: meta,
+        slpName: name,
+        slpKind: kind,
+        // Only after a successful parse: a file this app could not read is not one to hand to the
+        // archive.
+        slpFile: source instanceof File ? source : null,
+        poseUrl: source instanceof File ? null : source,
+      },
+      video,
+    );
   } catch (e) {
     // A file that could not be read has to say so on the card too: the console is not where someone
     // dropping a pose file is looking, and a silent failure is indistinguishable from a check that
@@ -3584,18 +3601,7 @@ function applyMockSlp(): void {
     rejectSlp(name, ".slp", video, mismatches);
     return;
   }
-  state.pose = pose;
-  state.slpFile = null;
-  state.poseUrl = null;
-  state.slpMeta = meta;
-  state.slpName = name;
-  state.slpKind = ".slp";
-  poseGeneration++;
-  clearDeliveryOutcomes();
-  showPoseLoaded(byFrame.size);
-  showSlpWarnings(name, video, slpVideoWarnings(meta, video, ".slp"));
-  renderFrame();
-  syncUrl();
+  adoptPose({ pose, slpFile: null, poseUrl: null, slpMeta: meta, slpName: name, slpKind: ".slp" }, video);
 }
 
 // `?test&remote_listing=N` fakes what the browse pane would show, but the pane itself is only ever
