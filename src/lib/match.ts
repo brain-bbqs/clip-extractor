@@ -6,9 +6,9 @@ import type { SleapLabels, SleapVideo } from "./types";
 // another produces annotations that look plausible and are wrong everywhere.
 //
 // The answer comes in two tiers, because the recorded facts are not equally telling. A frame count
-// or frame size that disagrees is proof of a different recording, and {@link slpVideoMismatches}
+// or frame size that disagrees is proof of a different recording, and {@link poseVideoMismatches}
 // refuses the pair on it. A name that disagrees is only a suggestion — copies get renamed and
-// re-encoded on the way between machines — so it goes to {@link slpVideoWarnings}, which the card
+// re-encoded on the way between machines — so it goes to {@link poseVideoWarnings}, which the card
 // shows alongside a file it loaded anyway.
 //
 // An `.nwb` carries less: the ndx-pose predictions flavor records the video's filename and nothing
@@ -17,7 +17,7 @@ import type { SleapLabels, SleapVideo } from "./types";
 
 /** What a pose file says about the video it was labeled against. Every field is nullable: the file
  * carries whatever its writer stored, and older/hand-built files often record only a filename. */
-export interface SlpSourceMeta {
+export interface PoseSourceMeta {
   /** Basename of the labeled video, or null when the file records none. */
   filename: string | null;
   frames: number | null;
@@ -47,13 +47,37 @@ export interface LoadedVideoMeta {
 /** One field where the two disagree, in a shape the SLEAP card can render as a row. */
 export interface MetadataMismatch {
   field: string;
-  slp: string;
+  pose: string;
   video: string;
 }
 
-/** How to name the loaded file in a notice the reader sees. The two formats say different things
- * about the same pair, so the notices name the one in hand rather than a generic "pose file". */
-export type PoseFileKind = ".slp" | ".nwb";
+/** The pose formats the app reads, with how to name each in a notice the reader sees. The two
+ * formats say different things about the same pair, so the notices name the one in hand rather than
+ * a generic "pose file": `label` where a line is about the format, `expected` where a file could not
+ * be read as it. */
+export const POSE_FILE_KINDS = {
+  ".slp": { label: "SLP", expected: "a SLEAP labels file" },
+  ".nwb": { label: "NWB", expected: "an NWB pose file" },
+} as const;
+export type PoseFileKind = keyof typeof POSE_FILE_KINDS;
+
+/** Every extension a pose file may carry, and the reader it goes to. NWB is HDF5 underneath just as
+ * a `.slp` is, so nothing but the extension separates them; `.h5`/`.hdf5` stay with SLEAP, where they
+ * have always meant a `.slp` under a different name. The pose file picker's `accept` lists these same
+ * extensions; tests/unit/elements.test.ts holds the two together. */
+export const POSE_FILE_EXTENSIONS: Readonly<Partial<Record<string, PoseFileKind>>> = {
+  ".slp": ".slp",
+  ".nwb": ".nwb",
+  ".h5": ".slp",
+  ".hdf5": ".slp",
+};
+
+/** The pose format a file's name says it is, whatever the case of its extension, or null for a name
+ * that carries none of the extensions above. */
+export function poseFileKindOf(name: string): PoseFileKind | null {
+  const extension = /\.[^./\\]+$/.exec(name)?.[0].toLowerCase() ?? "";
+  return POSE_FILE_EXTENSIONS[extension] ?? null;
+}
 
 /** fps is stored as a float and re-derived from the container on load, so 29.97 against 30 is a
  * rounding difference rather than a different recording. Only a gap wider than this is worth
@@ -83,7 +107,7 @@ function labeledVideo(labels: SleapLabels): SleapVideo | null {
 /** Reads the source-video facts out of a parsed pose file. `seriesLength` is the one fact that does
  * not come from the labels — lib/nwb.ts measures it off an `.nwb`'s data array — so it is passed
  * in rather than derived. */
-export function slpSourceMeta(labels: SleapLabels, seriesLength: number | null = null): SlpSourceMeta {
+export function poseSourceMeta(labels: SleapLabels, seriesLength: number | null = null): PoseSourceMeta {
   const video = labeledVideo(labels);
   // shape is SLEAP's [frames, height, width, channels].
   const shape = video?.shape ?? null;
@@ -110,31 +134,37 @@ export function slpSourceMeta(labels: SleapLabels, seriesLength: number | null =
  * so its frame indices and coordinates do not name anything in the loaded video. Anything the
  * `.slp` did not record is skipped rather than guessed at.
  */
-export function slpVideoMismatches(slp: SlpSourceMeta, video: LoadedVideoMeta): MetadataMismatch[] {
+export function poseVideoMismatches(meta: PoseSourceMeta, video: LoadedVideoMeta): MetadataMismatch[] {
   const mismatches: MetadataMismatch[] = [];
   const frames = positive(video.frames);
-  if (frames !== null && slp.frames !== null && slp.frames !== frames) {
-    mismatches.push({ field: "Frame count", slp: `${slp.frames} frames`, video: `${frames} frames` });
-  } else if (frames !== null && slp.maxLabeledFrame !== null && slp.maxLabeledFrame >= frames) {
+  if (frames !== null && meta.frames !== null && meta.frames !== frames) {
+    mismatches.push({ field: "Frame count", pose: `${meta.frames} frames`, video: `${frames} frames` });
+  } else if (frames !== null && meta.maxLabeledFrame !== null && meta.maxLabeledFrame >= frames) {
     // No stored frame count (or one that agrees), but the labels themselves run past the end of
     // the video — the file cannot be describing it.
     mismatches.push({
       field: "Labeled frames",
-      slp: `labels up to frame ${slp.maxLabeledFrame}`,
+      pose: `labels up to frame ${meta.maxLabeledFrame}`,
       video: `last frame is ${frames - 1}`,
     });
   }
   const width = positive(video.width);
   const height = positive(video.height);
-  if (width !== null && height !== null && slp.width !== null && slp.height !== null && (slp.width !== width || slp.height !== height)) {
-    mismatches.push({ field: "Frame size", slp: `${slp.width}×${slp.height}`, video: `${width}×${height}` });
+  if (
+    width !== null &&
+    height !== null &&
+    meta.width !== null &&
+    meta.height !== null &&
+    (meta.width !== width || meta.height !== height)
+  ) {
+    mismatches.push({ field: "Frame size", pose: `${meta.width}×${meta.height}`, video: `${width}×${height}` });
   }
   // A pose series longer than the video has samples for frames the video does not have, which no
   // sparse-labeling story explains — it was sampled over a longer recording. The other direction is
   // not proof of anything (a series may legitimately cover part of a video) and is warned about
   // instead.
-  if (frames !== null && slp.seriesLength !== null && slp.seriesLength > frames) {
-    mismatches.push({ field: "Pose samples", slp: `${slp.seriesLength} samples`, video: `${frames} frames` });
+  if (frames !== null && meta.seriesLength !== null && meta.seriesLength > frames) {
+    mismatches.push({ field: "Pose samples", pose: `${meta.seriesLength} samples`, video: `${frames} frames` });
   }
   return mismatches;
 }
@@ -144,29 +174,29 @@ export function slpVideoMismatches(slp: SlpSourceMeta, video: LoadedVideoMeta): 
  * or the wrong pixel, and a renamed or re-encoded video is routine. Written as whole sentences,
  * since the card shows them to the reader as they are.
  */
-export function slpVideoWarnings(slp: SlpSourceMeta, video: LoadedVideoMeta, kind: PoseFileKind = ".slp"): string[] {
+export function poseVideoWarnings(meta: PoseSourceMeta, video: LoadedVideoMeta, kind: PoseFileKind = ".slp"): string[] {
   const warnings: string[] = [];
   // A name is the weakest of the identifiers (the format records no checksum of the video, and a
   // copy gets renamed on the way between machines), so a difference here is a prompt to look rather
   // than grounds to refuse: the frame count and frame size are what actually decide the pairing.
   const name = baseName(video.name);
-  if (name && slp.filename && name.toLowerCase() !== slp.filename.toLowerCase()) {
-    warnings.push(`The ${kind} was labeled against "${slp.filename}", but the loaded video is "${name}".`);
+  if (name && meta.filename && name.toLowerCase() !== meta.filename.toLowerCase()) {
+    warnings.push(`The ${kind} was labeled against "${meta.filename}", but the loaded video is "${name}".`);
   }
   const fps = positive(video.fps);
-  if (fps !== null && slp.fps !== null && Math.abs(slp.fps - fps) / fps > FPS_TOLERANCE) {
-    warnings.push(`The ${kind} records ${slp.fps.toFixed(2)} fps; the video reports ${fps.toFixed(2)} fps.`);
+  if (fps !== null && meta.fps !== null && Math.abs(meta.fps - fps) / fps > FPS_TOLERANCE) {
+    warnings.push(`The ${kind} records ${meta.fps.toFixed(2)} fps; the video reports ${fps.toFixed(2)} fps.`);
   }
-  if (slp.videoCount > 1) {
-    warnings.push(`The ${kind} references ${slp.videoCount} videos; it was checked against the one its labels belong to.`);
+  if (meta.videoCount > 1) {
+    warnings.push(`The ${kind} references ${meta.videoCount} videos; it was checked against the one its labels belong to.`);
   }
   // ndx-pose samples a pose series once per video frame, so a series shorter than the video is
   // either pose for part of it or pose for a different, shorter recording. The two are not
   // distinguishable from the file, and only one of them is a problem, so this says what it sees
   // rather than refusing.
   const frames = positive(video.frames);
-  if (frames !== null && slp.seriesLength !== null && slp.seriesLength < frames) {
-    warnings.push(`The ${kind} holds ${slp.seriesLength} pose samples for a video of ${frames} frames.`);
+  if (frames !== null && meta.seriesLength !== null && meta.seriesLength < frames) {
+    warnings.push(`The ${kind} holds ${meta.seriesLength} pose samples for a video of ${frames} frames.`);
   }
   return warnings;
 }

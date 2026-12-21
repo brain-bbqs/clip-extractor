@@ -1,8 +1,11 @@
 import { derivativesDirectory, sourcedataDirectory, type BehEntities } from "./bidsPath";
 
 // Where an extracted selection goes: saved to the visitor's own computer, or uploaded into the
-// EMBER dandiset picked in the bottom card.
-export type DeliveryMode = "download" | "upload";
+// EMBER dandiset picked in the bottom card. These are also the `data-deliver` values of
+// `#deliverSeg`'s buttons and the stored setting; tests/unit/elements.test.ts holds the list and the
+// markup together.
+export const DELIVERY_MODES = ["download", "upload"] as const;
+export type DeliveryMode = (typeof DELIVERY_MODES)[number];
 
 /** What a single delivery carries, a trimmed range or one still frame, with what follows from each:
  * the BEP047 suffix and extension of the file it becomes (see lib/bidsPath.ts), and the word a

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.8
+
+#### 🏠 Internal
+
+- Simplified how the app keeps track of the open video and pose file, and tied the page's controls to the values the code expects, as the code quality review suggested; the app behaves as before. ([#98](https://github.com/brain-bbqs/clip-extractor/pull/98))
+
 ## 1.7.7
 
 #### 🏠 Internal

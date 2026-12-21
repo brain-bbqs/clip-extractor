@@ -47,8 +47,10 @@ export type VideoFrameLike = ImageBitmap | ImageData | ArrayBuffer | { buffer: A
 
 /** Which selector the player is on: "video" marks an in/out range (streamed directly, with no
  * re-encoding), "frame" marks a single frame. The mode only changes what the selector means —
- * playback works the same in both. */
-export type SelectorMode = "video" | "frame";
+ * playback works the same in both. These are also the `data-mode` values of `#modeSeg`'s buttons;
+ * tests/unit/elements.test.ts holds the two together. */
+export const SELECTOR_MODES = ["video", "frame"] as const;
+export type SelectorMode = (typeof SELECTOR_MODES)[number];
 
 export interface SleapPoint {
   xy: [number, number];
