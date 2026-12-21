@@ -146,6 +146,9 @@ export async function createOrReplaceAsset(
 
 export type UploadPhase = "checksum" | "upload" | "register";
 
+/** How a progress line names each phase. */
+export const PHASE_LABEL: Record<UploadPhase, string> = { checksum: "Checksumming", upload: "Uploading", register: "Registering" };
+
 /** A blob's dandi-etag and plain MD5, together with the part layout the etag was computed over.
  * Worth keeping around: the same digests identify the blob to the archive and are what the
  * provenance record and a sidecar's own `Checksum` field report, so a file is never hashed twice. */

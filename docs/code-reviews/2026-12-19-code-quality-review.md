@@ -114,7 +114,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ### Architecture
 
-#### ARC-1: The entry module holds a third of the source <a id="arc-1"></a>
+#### ARC-1: The entry module holds a third of the source (PARTLY APPLIED) <a id="arc-1"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/main.ts</summary>
@@ -131,6 +131,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 - **Confidence it's safe**: **Medium**. A move behind a host interface keeps behaviour, and `tsc` reports every binding a moved function can no longer see. What `tsc` cannot see is ordering: several top-level statements run at import (`wireSeg(...)` at 1730, 1980, 1992, 2071, 2465; listeners from 1675), and a moved listener registers when its `createX` runs. The trace for each step is therefore the list of top-level statements in the moved range and the order `main.ts` calls the new `createX` in.
 - **Verification**: the baseline commands after each step; the counts must stay at 736 and 170. `npm run test:integration` is the one that exercises this file (18 spec files drive the real page).
+- **Status**: PARTLY APPLIED: step 1 of 4, in [#99](https://github.com/brain-bbqs/clip-extractor/pull/99). The delivery assembly is now `src/ui/selectionAssembler.ts` (476 lines) behind `SelectionAssemblerHost`, and `src/main.ts` is 3,222 lines, down from 3,628. The module is not named `delivery.ts` as proposed, because `src/lib/delivery.ts` already exists. `PHASE_LABEL`, which the upload route and the assembly both read, moved to `src/lib/upload.ts`, beside the phases it names. The moved range held no listeners or other top-level statements beyond its four `memoOne` slots, which are now created where `main.ts` calls `createSelectionAssembler`, the same place they were created before. The moved bodies were compared with the originals ignoring line wrapping: identical apart from the host substitutions. Steps 2 to 4 remain.
 
 </details>
 
@@ -575,7 +576,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2). **Applied** in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96) on 2026-12-21: 737 unit tests pass (734 after CON-2, plus three new ones for `selectionKind` and `toFileDigest`) and 170 integration tests pass, as they did before the change at `773c9f5`.
 3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`. **Applied** in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97) on 2026-12-21: 737 unit tests and 170 integration tests pass, as they did before the change at `6d41a97`.
 4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline. **Applied** in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98) on 2026-12-21, one commit per finding: 752 unit tests pass (the 737 from before plus 15 new ones) and 170 integration tests pass, as they did before the change at `020d227`.
-5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller.
+5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller. Step 1 of 4 **applied** in [#99](https://github.com/brain-bbqs/clip-extractor/pull/99) on 2026-12-21: 752 unit tests and 170 integration tests pass, as they did before the change at `25c4f2d`.
 6. **Tests**: DUP-3, after NV-1 is decided, so the helper change is type-checked.
 
 Deliberately not scheduled: every NV item (each needs a decision first), and DC-4 (it cannot be verified from the repository). NV-1 is worth deciding before group 3: it raises the confidence of CON-3, CL-2 and CL-4 from Medium.

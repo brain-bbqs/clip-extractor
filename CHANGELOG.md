@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.9
+
+#### 🏠 Internal
+
+- Moved the code that assembles a delivery's files out of the app's entry module into a module of its own, the first step of splitting that module up; the app behaves as before. ([#99](https://github.com/brain-bbqs/clip-extractor/pull/99))
+
 ## 1.7.8
 
 #### 🏠 Internal
