@@ -64,13 +64,13 @@ import { drawPose, labelsToPose } from "./lib/pose";
 import {
   POSE_FILE_KINDS,
   poseFileKindOf,
-  slpSourceMeta,
-  slpVideoMismatches,
-  slpVideoWarnings,
+  poseSourceMeta,
+  poseVideoMismatches,
+  poseVideoWarnings,
   type LoadedVideoMeta,
   type MetadataMismatch,
   type PoseFileKind,
-  type SlpSourceMeta,
+  type PoseSourceMeta,
 } from "./lib/match";
 import { alignDenseFrames, probeNwbSeriesLength } from "./lib/nwb";
 import { paintBlurRegions, type BlurRegion } from "./lib/blur";
@@ -274,19 +274,19 @@ interface AppState {
   pose: PoseModel | null;
   /** The pose file behind `pose`, when it came from a local file — kept so it can ride along with
    * an upload. Null for one fetched from a URL, whose bytes were never held locally. */
-  slpFile: File | null;
-  /** Where `pose` was fetched from, when it came from a URL — the other half of slpFile above, and
+  poseFile: File | null;
+  /** Where `pose` was fetched from, when it came from a URL — the other half of poseFile above, and
    * the only half a link can carry. Null for a local file, and whenever `pose` is null. */
   poseUrl: string | null;
   /** Display name of the loaded pose file, including one loaded from a URL, so a later mismatch can
    * name it. Null whenever `pose` is null. */
-  slpName: string | null;
+  poseName: string | null;
   /** Which format `pose` was read from, so the card's notices name the file the reader dropped.
    * Null whenever `pose` is null. */
-  slpKind: PoseFileKind | null;
+  poseKind: PoseFileKind | null;
   /** What the loaded pose file says about the video it was labeled against, re-checked whenever a
    * different video is opened underneath it. Null whenever `pose` is null. */
-  slpMeta: SlpSourceMeta | null;
+  poseMeta: PoseSourceMeta | null;
   mode: SelectorMode;
   /** Where the trim track sits in the recording. The track covers a window centred here rather than
    * the whole video once the video is long enough for that to matter (see lib/timeline.ts); until
@@ -326,11 +326,11 @@ const EMPTY_SOURCE = Object.freeze({
 /** The same for the pose file: what `clearPose` puts back. */
 const EMPTY_POSE = Object.freeze({
   pose: null,
-  slpFile: null,
+  poseFile: null,
   poseUrl: null,
-  slpName: null,
-  slpKind: null,
-  slpMeta: null,
+  poseName: null,
+  poseKind: null,
+  poseMeta: null,
 }) satisfies Partial<AppState>;
 
 const state: AppState = {
@@ -713,7 +713,7 @@ function syncVideoStep(): void {
   // streamed from one — goes where hovering will show it.
   els.loadedSourceName.title = state.sourceUrl ?? state.sourceName;
   // The overlay switch is part of the picture, so it comes and goes with it.
-  syncSlpStep();
+  syncPoseStepEnabled();
 }
 
 /**
@@ -753,7 +753,7 @@ function unloadVideo(): void {
 }
 
 // ============================================================
-// SLP loading
+// Pose file loading
 // ============================================================
 /** The open video's own metadata, for comparison against a `.slp`'s. Null when none is open. */
 function loadedVideoMeta(): LoadedVideoMeta | null {
@@ -778,8 +778,8 @@ function syncPoseStep(): void {
   const loaded = state.pose !== null;
   els.slpDropzone.hidden = loaded;
   els.slpStatus.hidden = !loaded;
-  els.slpNameLabel.textContent = state.slpName ?? "";
-  els.slpNameLabel.title = state.poseUrl ?? state.slpName ?? "";
+  els.slpNameLabel.textContent = state.poseName ?? "";
+  els.slpNameLabel.title = state.poseUrl ?? state.poseName ?? "";
 }
 
 /** Says which pose file is loaded and how much of the recording it labels. */
@@ -791,13 +791,13 @@ function showPoseLoaded(labeledFrames: number): void {
 }
 
 /** A pose that has been read and has passed the check against the open video: every field
- * `clearPose` resets, with nothing missing but whichever of `slpFile` and `poseUrl` it did not come
+ * `clearPose` resets, with nothing missing but whichever of `poseFile` and `poseUrl` it did not come
  * from. */
 type LoadedPose = Pick<AppState, keyof typeof EMPTY_POSE> & {
   pose: PoseModel;
-  slpName: string;
-  slpKind: PoseFileKind;
-  slpMeta: SlpSourceMeta;
+  poseName: string;
+  poseKind: PoseFileKind;
+  poseMeta: PoseSourceMeta;
 };
 
 /** Installs `loaded` and brings everything that depends on it up to date. `video` is the open
@@ -809,7 +809,7 @@ function adoptPose(loaded: LoadedPose, video: LoadedVideoMeta | null): void {
   clearDeliveryOutcomes();
   showPoseLoaded(loaded.pose.byFrame.size);
   // Raised after the load rather than instead of it: the pose is on screen either way.
-  if (video) showSlpWarnings(loaded.slpName, video, slpVideoWarnings(loaded.slpMeta, video, loaded.slpKind));
+  if (video) showPoseWarnings(loaded.poseName, video, poseVideoWarnings(loaded.poseMeta, video, loaded.poseKind));
   else els.slpWarning.hidden = true;
   renderFrame();
   syncUrl();
@@ -828,7 +828,7 @@ function fillNotice(title: HTMLParagraphElement, list: HTMLUListElement, headlin
 }
 
 /** Puts the card into its refused state: nothing loaded, and the reasons why. */
-function showSlpError(headline: string, reasons: string[]): void {
+function showPoseError(headline: string, reasons: string[]): void {
   clearPose();
   fillNotice(els.slpErrorTitle, els.slpErrorList, headline, reasons);
   els.slpError.hidden = false;
@@ -837,7 +837,7 @@ function showSlpError(headline: string, reasons: string[]): void {
 
 /** Flags differences that did not stop the `.slp` loading — the pose is on screen, and this says
  * what about the pair is worth a second look before anything is extracted from it. */
-function showSlpWarnings(name: string, video: LoadedVideoMeta, warnings: string[]): void {
+function showPoseWarnings(name: string, video: LoadedVideoMeta, warnings: string[]): void {
   els.slpWarning.hidden = warnings.length === 0;
   if (!warnings.length) return;
   fillNotice(els.slpWarningTitle, els.slpWarningList, `"${name}" may not be the annotations for "${video.name}".`, warnings);
@@ -846,10 +846,10 @@ function showSlpWarnings(name: string, video: LoadedVideoMeta, warnings: string[
 
 /** Refuses a pose file that describes a different recording, naming every field that disagrees: a
  * pose overlaid on the wrong video is wrong in a way that still looks like an annotation. */
-function rejectSlp(name: string, kind: PoseFileKind, video: LoadedVideoMeta, mismatches: MetadataMismatch[]): void {
-  showSlpError(
+function rejectPose(name: string, kind: PoseFileKind, video: LoadedVideoMeta, mismatches: MetadataMismatch[]): void {
+  showPoseError(
     `"${name}" does not match "${video.name}".`,
-    mismatches.map((m) => `${m.field}: ${m.slp} in the ${kind}, ${m.video} in the video.`),
+    mismatches.map((m) => `${m.field}: ${m.pose} in the ${kind}, ${m.video} in the video.`),
   );
   log(`SLP mismatch: ${name} does not match ${video.name} (${mismatches.map((m) => m.field.toLowerCase()).join(", ")})`, "err");
 }
@@ -862,16 +862,16 @@ function recheckPose(): void {
   els.slpError.hidden = true;
   els.slpWarning.hidden = true;
   const video = loadedVideoMeta();
-  if (!state.slpMeta || !state.slpName || !state.slpKind || !video) return;
-  const mismatches = slpVideoMismatches(state.slpMeta, video);
+  if (!state.poseMeta || !state.poseName || !state.poseKind || !video) return;
+  const mismatches = poseVideoMismatches(state.poseMeta, video);
   if (mismatches.length) {
-    rejectSlp(state.slpName, state.slpKind, video, mismatches);
+    rejectPose(state.poseName, state.poseKind, video, mismatches);
     return;
   }
   // An `.nwb`'s frame indices can only be trusted against a known video length, so the alignment
   // that could not run at load time runs now. It is a no-op on anything already aligned.
   if (state.pose) {
-    const aligned = alignDenseFrames(state.pose, state.slpMeta.seriesLength, video.frames);
+    const aligned = alignDenseFrames(state.pose, state.poseMeta.seriesLength, video.frames);
     if (aligned !== state.pose) {
       state.pose = aligned;
       poseGeneration++;
@@ -879,7 +879,7 @@ function recheckPose(): void {
       log("NWB pose samples re-indexed onto the video's frames", "warn");
     }
   }
-  showSlpWarnings(state.slpName, video, slpVideoWarnings(state.slpMeta, video, state.slpKind));
+  showPoseWarnings(state.poseName, video, poseVideoWarnings(state.poseMeta, video, state.poseKind));
 }
 
 /** Which reader a pose file goes to (see lib/match.ts's `POSE_FILE_EXTENSIONS`). A name that
@@ -902,7 +902,7 @@ async function nwbBytes(source: File | string): Promise<ArrayBuffer> {
 async function loadPoseFile(source: File | string, name: string): Promise<void> {
   // A pose file can arrive via the main dropzone or a URL param while the annotations step is still
   // toggled off — reveal the step so the load has somewhere visible to land.
-  enableSlpStep();
+  enablePoseStep();
   const kind = poseFileKind(name);
   log(`Parsing ${POSE_FILE_KINDS[kind].label}: ${name}…`);
   try {
@@ -920,15 +920,15 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
       const h5wasmUrl = new URL(h5wasmScript, document.baseURI).href;
       labels = await sio.loadSlp(source, { openVideos: false, h5: { h5wasmUrl } });
     }
-    const meta = slpSourceMeta(labels, seriesLength);
+    const meta = poseSourceMeta(labels, seriesLength);
     const video = loadedVideoMeta();
     // Checked before anything is kept, so a mismatched file never reaches the overlay, the
     // annotations sidecar or an upload. With no video open yet there is nothing to check against;
     // loadVideo() runs the same comparison once one is.
     if (video) {
-      const mismatches = slpVideoMismatches(meta, video);
+      const mismatches = poseVideoMismatches(meta, video);
       if (mismatches.length) {
-        rejectSlp(name, kind, video, mismatches);
+        rejectPose(name, kind, video, mismatches);
         return;
       }
     }
@@ -941,12 +941,12 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
     adoptPose(
       {
         pose,
-        slpMeta: meta,
-        slpName: name,
-        slpKind: kind,
+        poseMeta: meta,
+        poseName: name,
+        poseKind: kind,
         // Only after a successful parse: a file this app could not read is not one to hand to the
         // archive.
-        slpFile: source instanceof File ? source : null,
+        poseFile: source instanceof File ? source : null,
         poseUrl: source instanceof File ? null : source,
       },
       video,
@@ -955,7 +955,7 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
     // A file that could not be read has to say so on the card too: the console is not where someone
     // dropping a pose file is looking, and a silent failure is indistinguishable from a check that
     // never ran.
-    showSlpError(`"${name}" could not be read as ${POSE_FILE_KINDS[kind].expected}.`, [friendlyError(e)]);
+    showPoseError(`"${name}" could not be read as ${POSE_FILE_KINDS[kind].expected}.`, [friendlyError(e)]);
     log(`SLP error: ${errorMessage(e)}`, "err");
     console.error(e);
   }
@@ -2071,13 +2071,13 @@ const browsePane = createBrowsePane(els, {
 // SLEAP annotations step: hidden until the toggle in the card below is switched on. The overlay
 // switch follows both that step and the video, since it belongs to the picture it is drawn on: with
 // the step off there is no overlay to show, and with no video there is nothing to show it over.
-function syncSlpStep(): void {
+function syncPoseStepEnabled(): void {
   els.slpCard.hidden = !els.slpToggle.checked;
   els.showPoseRow.hidden = !els.slpToggle.checked || state.backend === null;
 }
-function enableSlpStep(): void {
+function enablePoseStep(): void {
   els.slpToggle.checked = true;
-  syncSlpStep();
+  syncPoseStepEnabled();
 }
 els.btnChangeVideo.addEventListener("click", unloadVideo);
 els.btnChangePose.addEventListener("click", () => {
@@ -2088,7 +2088,7 @@ els.btnChangePose.addEventListener("click", () => {
   renderFrame();
 });
 els.slpToggle.addEventListener("change", () => {
-  syncSlpStep();
+  syncPoseStepEnabled();
   // The overlay is only drawn while the step is enabled, so re-render on either flip.
   renderFrame();
 });
@@ -2687,7 +2687,7 @@ function updateDeliveryCopy(kind: SelectionKind): void {
 function updateOriginalContentRow(): void {
   // Original content can only ride along when its bytes are already in the browser; a range-streamed
   // URL is remote-hosted already, and re-fetching a whole video to push it back is not worth it.
-  const canSendOriginal = state.sourceFile !== null || state.slpFile !== null;
+  const canSendOriginal = state.sourceFile !== null || state.poseFile !== null;
   const blurred = state.blurRegions.length > 0;
   els.uploadOriginalRow.hidden = !canSendOriginal;
   els.uploadOriginal.disabled = blurred;
@@ -3063,13 +3063,13 @@ async function deliverAnnotationFile(
   onProgress: ExtractProgress,
   signal: AbortSignal,
 ): Promise<void> {
-  const slpFile = state.slpFile;
-  if (!slpFile) return;
+  const poseFile = state.poseFile;
+  if (!poseFile) return;
   const label = "the annotations";
-  const digest = await annotationDigestOnce(`pose-${poseGeneration}`, () => checksumFor(slpFile, label, onProgress, signal));
+  const digest = await annotationDigestOnce(`pose-${poseGeneration}`, () => checksumFor(poseFile, label, onProgress, signal));
   if (!els.uploadOriginal.checked) return;
-  const path = behAssetPath(directory, verbatimFilename(slpFile.name));
-  await deliver({ blob: slpFile, path, contentType: slpFile.type || "application/octet-stream", label, digest });
+  const path = behAssetPath(directory, verbatimFilename(poseFile.name));
+  await deliver({ blob: poseFile, path, contentType: poseFile.type || "application/octet-stream", label, digest });
 }
 
 /** Writes a companion sidecar beside an already-delivered file: same base name, `.json` in place of
@@ -3527,7 +3527,7 @@ async function applyMockVideo(): Promise<void> {
       undefined,
       fromEmberArchiveSource(testInjection, file.name),
     );
-    if (testInjection.mockSlp) applyMockSlp();
+    if (testInjection.mockSlp) applyMockPose();
     if (testInjection.mockReady) await applyMockReady(testInjection);
     return;
   }
@@ -3546,15 +3546,15 @@ async function applyMockVideo(): Promise<void> {
 
 /**
  * Synthesizes a pose model over the mock video and runs it through the real match-checking code
- * (`slpVideoMismatches`/`slpVideoWarnings`) rather than a fake DOM overlay, so the SLEAP card, the
+ * (`poseVideoMismatches`/`poseVideoWarnings`) rather than a fake DOM overlay, so the SLEAP card, the
  * pose overlay and — with `&mismatch` — the mismatch refusal all behave exactly as they would for a
  * real `.slp`. Building the HDF5 bytes of an actual `.slp` in-page is not worth doing for a preview:
- * this constructs the same in-memory `PoseModel`/`SlpSourceMeta` shapes `loadPoseFile` would have
+ * this constructs the same in-memory `PoseModel`/`PoseSourceMeta` shapes `loadPoseFile` would have
  * derived from one, and hands them to the same downstream code.
  */
-function applyMockSlp(): void {
+function applyMockPose(): void {
   if (!state.backend) return;
-  enableSlpStep();
+  enablePoseStep();
   const nodes = ["nose", "left_ear", "right_ear", "tail_base"];
   const edges: [number, number][] = [
     [0, 1],
@@ -3586,7 +3586,7 @@ function applyMockSlp(): void {
   const name = "test-injection-mock.slp";
   const video = loadedVideoMeta();
   if (!video) return;
-  const meta: SlpSourceMeta = testInjection?.mismatch
+  const meta: PoseSourceMeta = testInjection?.mismatch
     ? {
         filename: "a-different-recording.mp4",
         frames: state.totalFrames + 500,
@@ -3607,12 +3607,12 @@ function applyMockSlp(): void {
         videoCount: 1,
         seriesLength: null,
       };
-  const mismatches = slpVideoMismatches(meta, video);
+  const mismatches = poseVideoMismatches(meta, video);
   if (mismatches.length) {
-    rejectSlp(name, ".slp", video, mismatches);
+    rejectPose(name, ".slp", video, mismatches);
     return;
   }
-  adoptPose({ pose, slpFile: null, poseUrl: null, slpMeta: meta, slpName: name, slpKind: ".slp" }, video);
+  adoptPose({ pose, poseFile: null, poseUrl: null, poseMeta: meta, poseName: name, poseKind: ".slp" }, video);
 }
 
 // `?test&remote_listing=N` fakes what the browse pane would show, but the pane itself is only ever
