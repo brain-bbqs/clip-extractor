@@ -289,7 +289,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### DUP-3: The in-page clip recorder exists three times <a id="dup-3"></a>
+#### DUP-3: The in-page clip recorder exists three times (APPLIED) <a id="dup-3"></a>
 
 <details>
 <summary>Medium confidence it's safe; tests/integration/helpers.ts and src/lib/testInjection.ts</summary>
@@ -299,6 +299,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: have `loadRecordedVideo` call `recordClipBytes` and hand the bytes over with `page.setInputFiles("#videoFile", { name, mimeType: "video/webm", buffer })`; export the S3 response headers from `helpers.ts` for `interrupt.spec.ts`. Alternative for specs that only need a loaded video: open `/?test&mock_video=N`, which runs the production copy.
 - **Confidence it's safe**: **Medium**. `setInputFiles` dispatches `input` and `change`, where the helper dispatches `change` alone; `bindDropzone`'s `onPick` (`src/main.ts:2140-2145`) is the only listener and is from the shared package, so whether it also reacts to `input` was not traced into `node_modules`. Test-only change: the suite itself is the check.
 - **Verification**: `npm run test:integration` (170 passed, as before).
+- **Status**: APPLIED in [#103](https://github.com/brain-bbqs/clip-extractor/pull/103), as proposed. `loadRecordedVideo` calls `recordClipBytes` and picks the bytes into `#videoFile` with `setInputFiles`, and the stubbed bucket's response is `S3_STUB_RESPONSE` in `tests/integration/helpers.ts`, which `interrupt.spec.ts` uses. The open question in the confidence note was traced: `bindDropzone` in `@brain-bbqs/ui` listens for `change` on the input and nothing else, and nothing in `src/` listens for `input` or `change` on `#videoFile` or on the document. The production copy in `src/lib/testInjection.ts` stays, so two copies remain where there were three. Applied before NV-1 was decided: the helper change was type-checked with the Appendix's scratch configuration instead, with the same 24 errors before and after and none in `tests/integration/`.
 
 </details>
 
@@ -581,7 +582,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`. **Applied** in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97) on 2026-12-21: 737 unit tests and 170 integration tests pass, as they did before the change at `6d41a97`.
 4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline. **Applied** in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98) on 2026-12-21, one commit per finding: 752 unit tests pass (the 737 from before plus 15 new ones) and 170 integration tests pass, as they did before the change at `020d227`.
 5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller. **Applied** in four steps, in [#99](https://github.com/brain-bbqs/clip-extractor/pull/99), [#100](https://github.com/brain-bbqs/clip-extractor/pull/100), [#101](https://github.com/brain-bbqs/clip-extractor/pull/101) and [#102](https://github.com/brain-bbqs/clip-extractor/pull/102) on 2026-12-21: 752 unit tests and 170 integration tests pass after each, as they did before it (at `25c4f2d`, `c12a8c0`, `2628147` and `eb07515`).
-6. **Tests**: DUP-3, after NV-1 is decided, so the helper change is type-checked.
+6. **Tests**: DUP-3, after NV-1 is decided, so the helper change is type-checked. **Applied** in [#103](https://github.com/brain-bbqs/clip-extractor/pull/103) on 2026-12-21, ahead of that decision and type-checked with the Appendix's scratch configuration instead: 170 integration tests pass, as they did before the change at `f873e18`.
 
 Deliberately not scheduled: every NV item (each needs a decision first), and DC-4 (it cannot be verified from the repository). NV-1 is worth deciding before group 3: it raises the confidence of CON-3, CL-2 and CL-4 from Medium.
 
