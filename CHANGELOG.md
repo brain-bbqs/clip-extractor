@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.10
+
+#### 🏠 Internal
+
+- Moved the player's seeking, playback and read-ahead out of the app's entry module into a module of its own, the second step of splitting that module up; the app behaves as before. ([#100](https://github.com/brain-bbqs/clip-extractor/pull/100))
+
 ## 1.7.9
 
 #### 🏠 Internal
