@@ -17,7 +17,9 @@ const media = vi.hoisted(() => ({
 }));
 
 vi.mock("mediabunny", () => ({
-  QUALITY_LOW: "quality-low",
+  Quality: class {
+    constructor(readonly level: string) {}
+  },
   WebMOutputFormat: class {},
   BufferTarget: class {
     buffer: ArrayBuffer | null = null;

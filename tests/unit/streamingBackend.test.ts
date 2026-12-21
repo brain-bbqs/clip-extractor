@@ -133,7 +133,9 @@ vi.mock("mediabunny", () => {
       }
     },
     Mp4OutputFormat: class {},
-    QUALITY_MEDIUM: "medium",
+    Quality: class {
+      constructor(readonly level: string) {}
+    },
     BufferTarget: class {
       buffer: ArrayBuffer | null = null;
     },
@@ -206,9 +208,9 @@ beforeEach(() => {
   harness.packetsWalked = 0;
   harness.statsTarget = null;
   harness.track = {
-    displayWidth: 320,
-    displayHeight: 240,
-    codec: "avc",
+    getDisplayWidth: () => Promise.resolve(320),
+    getDisplayHeight: () => Promise.resolve(240),
+    getCodec: () => Promise.resolve("avc"),
     canDecode: () => Promise.resolve(true),
     getDurationFromMetadata: () => Promise.resolve(harness.metadataDuration),
     computePacketStats: (target: number) => {
@@ -398,7 +400,7 @@ describe("StreamingVideoBackend.open, refusals", () => {
   });
 
   it("gives up on a codec that cannot be decoded, rather than on a blank player", async () => {
-    harness.track = { displayWidth: 320, displayHeight: 240, codec: "vp9", canDecode: () => Promise.resolve(false) };
+    harness.track = { getCodec: () => Promise.resolve("vp9"), canDecode: () => Promise.resolve(false) };
     await expect(open()).rejects.toThrow(/cannot decode/i);
     expect(harness.disposed).toBe(1);
   });

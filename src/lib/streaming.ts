@@ -7,13 +7,13 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
-  QUALITY_MEDIUM,
+  Quality,
   UrlSource,
   VideoSampleSink,
 } from "mediabunny";
 import type { ConversionVideoOptions, InputVideoTrack, Source, VideoSample } from "mediabunny";
 import { InterruptedError, bytes, isInterruption, throwIfInterrupted } from "@brain-bbqs/utils";
-import { decodedPixelFormatAt, type PixelFormatInfo } from "./videoFormat";
+import { decodedPixelFormatAt } from "./videoFormat";
 import type { TechnicalDetail } from "./provenance";
 import type { SleapVideoBackend } from "./types";
 
@@ -405,20 +405,6 @@ export class StreamingVideoBackend implements SleapVideoBackend {
   readonly fps: number;
   readonly width: number;
   readonly height: number;
-  /** The source container's own video codec (mediabunny's own naming, e.g. `"avc"`, `"vp9"`), for
-   * provenance sidecars — null on the rare track mediabunny itself cannot name. */
-  readonly codec: string | null;
-  /** The same codec, as the full RFC 6381 parameter string (e.g. `"avc1.640028"`) — what BEP047's
-   * `VideoCodecRFC6381` names, more specific than `codec` alone since it also carries the profile and
-   * level a decoder needs. Null wherever `codec` itself is, or on the rarer track mediabunny can name
-   * loosely but not build a full parameter string for. */
-  readonly codecRFC6381: string | null;
-  /** The first decoded frame's own pixel format and bit depth, in BEP047's `ImagePixelFormat`/
-   * `ImageBitDepth` vocabulary (see lib/videoFormat.ts) — null on a layout that vocabulary has no name
-   * for, rather than a guess. Read once at open time (see `open`): every frame of one track shares one
-   * layout, so there is nothing a later frame could tell this that the first one didn't already. */
-  readonly imagePixelFormat: string | null;
-  readonly imageBitDepth: number | null;
 
   private readonly cache: FrameCache<ImageBitmap>;
   private readonly sink: VideoSampleSink;
@@ -432,36 +418,25 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     private readonly track: InputVideoTrack,
     private readonly index: FrameIndex,
     cacheSize: number,
-    codecRFC6381: string | null,
-    pixelFormat: PixelFormatInfo | null,
+    /** The track's display size, which mediabunny only hands over asynchronously, so `open` reads it. */
+    size: { width: number; height: number },
+    /** What this source says about its own bitstream, in the shape a sidecar's technical keys take
+     * (lib/provenance.ts's `TechnicalDetail`) — whatever it could not answer simply absent, so this
+     * can be spread over or under another reading without blanking what that one did establish. Also
+     * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
+     * `open`, and read-only: every reader gets this same record. */
+    readonly technical: Readonly<TechnicalDetail>,
   ) {
     this.sink = new VideoSampleSink(track);
     this.cache = new FrameCache<ImageBitmap>(Math.max(1, cacheSize));
-    this.width = track.displayWidth;
-    this.height = track.displayHeight;
+    this.width = size.width;
+    this.height = size.height;
     this.fps = index.fps;
-    this.codec = track.codec ?? null;
-    this.codecRFC6381 = codecRFC6381;
-    this.imagePixelFormat = pixelFormat?.pixelFormat ?? null;
-    this.imageBitDepth = pixelFormat?.bitDepth ?? null;
     this.shape = [index.count, this.height, this.width, 3];
   }
 
   get numFrames(): number {
     return this.index.count;
-  }
-
-  /** What this source says about its own bitstream, in the shape a sidecar's technical keys take
-   * (lib/provenance.ts's `TechnicalDetail`) — whatever it could not answer simply absent, so this
-   * can be spread over or under another reading without blanking what that one did establish. Also
-   * what a clip *copied* out of this source holds, its frames being the same frames. */
-  get technical(): TechnicalDetail {
-    const detail: TechnicalDetail = {};
-    if (this.codec) detail.codec = this.codec;
-    if (this.codecRFC6381) detail.codecRFC6381 = this.codecRFC6381;
-    if (this.imagePixelFormat) detail.pixelFormat = this.imagePixelFormat;
-    if (this.imageBitDepth) detail.bitDepth = this.imageBitDepth;
-    return detail;
   }
 
   /** Opens `source`, reading only as much of it as the container index takes. */
@@ -486,7 +461,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       if (!track) throw new Error("No video track found in file");
       // Asked before any frame is wanted, so an unsupported codec falls to another backend at open
       // time rather than as a blank player.
-      if (!(await track.canDecode())) throw new Error(`Cannot decode video codec ${track.codec ?? "unknown"}`);
+      if (!(await track.canDecode())) throw new Error(`Cannot decode video codec ${(await track.getCodec()) ?? "unknown"}`);
       const packets = new EncodedPacketSink(track);
       const constant = await constantRateFor(track, packets, budget);
       // Nothing in the container says where the frames are, so the only way left to find out is to
@@ -505,18 +480,30 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       }
       const index = constant ?? enumeratedIndex(await enumerateFrameTimes(packets, budget));
       if (!index.count) throw new Error("No frames found in video track");
-      // Best-effort: some tracks name a codec loosely (`track.codec`) but cannot be built into a full
-      // parameter string, which is a real "don't know", not a failure to open the file over.
+      const technical: TechnicalDetail = {};
+      // The container's own video codec, in mediabunny's naming (`"avc"`, `"vp9"`); absent on the
+      // rare track mediabunny itself cannot name.
+      const codec = await track.getCodec();
+      if (codec) technical.codec = codec;
+      // The same codec as the full RFC 6381 parameter string (`"avc1.640028"`), which is what
+      // BEP047's `VideoCodecRFC6381` names: it also carries the profile and level a decoder needs.
+      // Best-effort: some tracks name a codec loosely but cannot be built into a full parameter
+      // string, which is a real "don't know", not a failure to open the file over.
       const codecRFC6381 = await track.getCodecParameterString().catch(() => null);
-      // One frame decoded and immediately closed again, purely to read its pixel format: every frame
-      // of a track shares one layout, so the first is as good a source for it as any other. Taken at
-      // the index's own first frame rather than the container's first timestamp, which is the frame
-      // this backend can already reach — `canDecode` was settled above.
+      if (codecRFC6381) technical.codecRFC6381 = codecRFC6381;
+      // One frame decoded and immediately closed again, purely to read its pixel format and bit
+      // depth in BEP047's `ImagePixelFormat`/`ImageBitDepth` vocabulary (see lib/videoFormat.ts),
+      // absent on a layout that vocabulary has no name for: every frame of a track shares one
+      // layout, so the first is as good a source for it as any other. Taken at the index's own first
+      // frame rather than the container's first timestamp, which is the frame this backend can
+      // already reach — `canDecode` was settled above.
       const pixelFormat = await decodedPixelFormatAt(track, index.time(0));
+      if (pixelFormat?.pixelFormat) technical.pixelFormat = pixelFormat.pixelFormat;
+      if (pixelFormat?.bitDepth) technical.bitDepth = pixelFormat.bitDepth;
+      const size = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
       const floor = options.cacheSize ?? DEFAULT_CACHE_SIZE;
-      const cacheSize =
-        options.cacheBytes === undefined ? floor : frameCacheSize(track.displayWidth, track.displayHeight, options.cacheBytes, floor);
-      return new StreamingVideoBackend(input, track, index, cacheSize, codecRFC6381, pixelFormat);
+      const cacheSize = options.cacheBytes === undefined ? floor : frameCacheSize(size.width, size.height, options.cacheBytes, floor);
+      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical);
     } catch (e) {
       // Nothing was handed back, so nothing else can dispose the input or the requests behind it.
       input.dispose();
@@ -621,7 +608,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
         width: options.width,
         height: options.height,
         fit: "contain",
-        quality: QUALITY_MEDIUM,
+        quality: new Quality("medium"),
         keyFrameInterval: options.keyFrameSeconds,
       },
       options,

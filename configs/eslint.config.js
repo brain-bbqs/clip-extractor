@@ -6,4 +6,13 @@ import { createEslintConfig } from "@brain-bbqs/config/eslint";
 
 export default createEslintConfig({
   tsconfigRootDir: path.resolve(import.meta.dirname, ".."),
+  extend: [
+    {
+      // A deprecated API still works today and is gone in some later release of its library, so its
+      // replacement is taken up when the deprecation is announced rather than when it breaks.
+      // Type-aware, so it runs on the files the shared config's own type-aware rules cover.
+      files: ["src/**/*.ts", "configs/**/*.ts"],
+      rules: { "@typescript-eslint/no-deprecated": "error" },
+    },
+  ],
 });

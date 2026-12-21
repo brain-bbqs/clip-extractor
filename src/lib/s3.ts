@@ -2,7 +2,7 @@
 // than fetch: it is the only way to get upload progress events. Ported from
 // brain-bbqs/bbqs-uploader.
 
-import { InterruptedError, isInterruption } from "@brain-bbqs/utils";
+import { errorMessage, InterruptedError, isInterruption } from "@brain-bbqs/utils";
 
 function uploadPartToS3(url: string, blob: Blob, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ export async function uploadPartWithRetry(
       return await uploadPartToS3(url, blob, onProgress, signal);
     } catch (e) {
       lastErr = e;
-      const message = e instanceof Error ? e.message : String(e);
+      const message = errorMessage(e);
       if (isInterruption(e) || /ETag response header/.test(message)) throw e;
       onProgress(0);
       await new Promise((r) => setTimeout(r, 1500 * 2 ** i));

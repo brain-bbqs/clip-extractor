@@ -297,7 +297,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ### Consolidation
 
-#### CON-1: Two helpers the shared packages export are written out by hand <a id="con-1"></a>
+#### CON-1: Two helpers the shared packages export are written out by hand (APPLIED) <a id="con-1"></a>
 
 <details>
 <summary>Medium confidence it's safe; 15 sites in 4 files</summary>
@@ -307,6 +307,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: import `errorMessage` from `@brain-bbqs/utils` and use it at all 15 sites; replace `src/lib/upload.ts:121-122` with `url = nextPagePath(cfg, page.next);`.
 - **Confidence it's safe**: **Medium**. `src/lib/s3.ts:55` is identical. At the 14 cast sites the text differs only when something that is not an `Error` is thrown, and all 14 go to the console (`log`), not to the page. `nextPagePath` differs from the hand-written lines only for a relative `next`, which it stops on and the current code would follow; the archive returns absolute URLs (the hand-written code's own comment and the foreign-host check assume so).
 - **Verification**: `npm run typecheck && npm test` (`tests/unit/upload.test.ts`, `tests/unit/s3.test.ts`); `grep -rn 'as Error).message' src` prints nothing.
+- **Status**: APPLIED in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97), as proposed. The differences named under Confidence are the only ones in what the app does: a log line for a thrown value that is not an `Error` now shows that value instead of `undefined`, and a relative `next` URL would no longer be followed.
 
 </details>
 
@@ -324,7 +325,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CON-3: Four backend fields that exist to be reassembled <a id="con-3"></a>
+#### CON-3: Four backend fields that exist to be reassembled (APPLIED) <a id="con-3"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/lib/streaming.ts</summary>
@@ -334,6 +335,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: build the `TechnicalDetail` once in `open` (the same four conditional assignments the getter makes) and pass it to the constructor as one `readonly technical: TechnicalDetail`; delete the four fields and the getter. The constructor drops to 5 parameters.
 - **Confidence it's safe**: **Medium**. The record holds the same keys under the same conditions. A getter returns a fresh object on each read and a field returns the same one, so a caller that mutated the result would now change the backend's copy; the three readers spread or pass it on without mutating (read: `src/lib/extract.ts:134`, `:142`, `:184`; `src/main.ts:2996-3004`). `tests/` is not type-checked (NV-1), hence not High.
 - **Verification**: `npm run typecheck && node_modules/.bin/vitest run --config configs/vitest.config.ts tests/unit/streamingBackend.test.ts tests/unit/extractFfmpeg.test.ts`.
+- **Status**: APPLIED in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97), as proposed, with `technical` typed `Readonly<TechnicalDetail>`, so a caller cannot change the backend's one copy. The constructor keeps six parameters, because CL-4 moves the display size out of it and `open` passes that in. The caveat about untyped tests was checked directly: type-checking `tests/` with a scratch configuration reports the same 24 errors before and after the change.
 
 </details>
 
@@ -426,7 +428,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CL-4: Twelve uses of accessors the video library has deprecated <a id="cl-4"></a>
+#### CL-4: Twelve uses of accessors the video library has deprecated (APPLIED) <a id="cl-4"></a>
 
 <details>
 <summary>Medium confidence it's safe; 12 uses in 3 files</summary>
@@ -436,6 +438,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: switch to the replacements. The getters are asynchronous, so the three reads in the `StreamingVideoBackend` constructor (`:440-443`) move into `open`, which is already `async` and already holds the track; CON-3 moves the codec there anyway. Add `"@typescript-eslint/no-deprecated": "error"` to the project's lint rules (through `createEslintConfig`'s `extend`) to keep it fixed.
 - **Confidence it's safe**: **Medium**. INFERRED, not verified: that each replacement returns the value its deprecated accessor returned. `tests/unit/streamingBackend.test.ts` builds its fake track with the old property names, so the fakes change with the code and the unit suite alone cannot show equivalence; the integration suite opens real clips.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`; `node_modules/.bin/eslint --config configs/eslint.config.js src` stays clean with the rule on.
+- **Status**: APPLIED in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97), as proposed, with the lint rule added in `configs/eslint.config.js`; it was seen to fail on a deprecated accessor and to pass on the changed code. The equivalence that was INFERRED is now OBSERVED in mediabunny 1.52.3's own source: `get displayWidth()` and `getDisplayWidth()` compute the same value and `get codec()` returns what `getCodec()` resolves to (`dist/modules/src/input-track.js`), and `QUALITY_LOW` and `QUALITY_MEDIUM` are `new Quality('low')` and `new Quality('medium')` (`dist/modules/src/encode.js:483`, `:490`).
 
 </details>
 
@@ -567,7 +570,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`. **Applied** in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95) on 2026-12-20, CL-3 in part and completed by group 2: 736 unit tests and 170 integration tests pass, as they did before the change at `b5abc8b`.
 2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2). **Applied** in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96) on 2026-12-21: 737 unit tests pass (734 after CON-2, plus three new ones for `selectionKind` and `toFileDigest`) and 170 integration tests pass, as they did before the change at `773c9f5`.
-3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`.
+3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`. **Applied** in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97) on 2026-12-21: 737 unit tests and 170 integration tests pass, as they did before the change at `6d41a97`.
 4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline.
 5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller.
 6. **Tests**: DUP-3, after NV-1 is decided, so the helper change is type-checked.

@@ -1,6 +1,7 @@
 import {
   apiFetch,
   ApiError,
+  nextPagePath,
   planParts,
   type ArchiveConfig,
   type Asset,
@@ -117,9 +118,9 @@ export async function findExistingAsset(cfg: ArchiveConfig, path: string): Promi
     const page: { results?: Asset[]; next?: string | null } = (await apiFetch<{ results?: Asset[]; next?: string | null }>(cfg, url))!;
     const hit = (page.results ?? []).find((a) => a.path === path);
     if (hit) return hit;
-    // Follow server pagination in case the path filter matches many assets.
-    url = page.next ? page.next.replace(cfg.api, "") : null;
-    if (url && /^https?:\/\//.test(url)) return null; // next page on foreign host — stop
+    // Follow server pagination in case the path filter matches many assets. A next page that is not
+    // this archive's is not followed.
+    url = nextPagePath(cfg, page.next);
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Output, QUALITY_LOW, WebMOutputFormat } from "mediabunny";
+import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Output, Quality, WebMOutputFormat } from "mediabunny";
 import type { IncomingDandiset } from "@brain-bbqs/ember-client";
 import type { ArchiveDandiset, ArchiveSource, ArchiveVideo } from "./archives";
 import type { SelectionKind } from "./delivery";
@@ -341,9 +341,9 @@ export async function synthesizeAudioVideoFile(frames: number, filename = "test-
   const { canvas, ctx } = mockCanvas();
   const target = new BufferTarget();
   const output = new Output({ format: new WebMOutputFormat(), target });
-  const video = new CanvasSource(canvas, { codec: "vp8", quality: QUALITY_LOW });
+  const video = new CanvasSource(canvas, { codec: "vp8", quality: new Quality("low") });
   output.addVideoTrack(video, { frameRate: MOCK_AUDIO_FPS });
-  const audio = new AudioSampleSource({ codec: "opus", quality: QUALITY_LOW });
+  const audio = new AudioSampleSource({ codec: "opus", quality: new Quality("low") });
   output.addAudioTrack(audio);
   await output.start();
   const step = 1 / MOCK_AUDIO_FPS;
@@ -397,7 +397,7 @@ export async function synthesizeLongVideoFile(durationSeconds: number, filename 
   const target = new BufferTarget();
   const output = new Output({ format: new WebMOutputFormat(), target });
   // No `frameRate` metadata: that would snap these deliberately far-apart timestamps back together.
-  const source = new CanvasSource(canvas, { codec: "vp8", quality: QUALITY_LOW });
+  const source = new CanvasSource(canvas, { codec: "vp8", quality: new Quality("low") });
   output.addVideoTrack(source);
   await output.start();
   const frameCount = Math.max(2, Math.round(durationSeconds / LONG_MOCK_SECONDS_PER_FRAME) + 1);

@@ -107,7 +107,7 @@ import {
 } from "./lib/delivery";
 import { behAssetPath, behEntities, sourcedataOriginalFilename, type BehEntities } from "./lib/bidsPath";
 import { audioFormatInfo } from "./lib/audioFormat";
-import { bytes, isInterruption, throwIfInterrupted, verbatimFilename } from "@brain-bbqs/utils";
+import { bytes, errorMessage, isInterruption, throwIfInterrupted, verbatimFilename } from "@brain-bbqs/utils";
 import {
   bundleFileName,
   extractClip,
@@ -488,12 +488,12 @@ async function openLocalBackend(file: File, name: string): Promise<SleapVideoBac
       onIndexProgress: indexProgress(name),
     });
   } catch (e) {
-    log(`Streaming open failed (${(e as Error).message}); indexing the whole file…`, "warn");
+    log(`Streaming open failed (${errorMessage(e)}); indexing the whole file…`, "warn");
   }
   try {
     return await sio.MediaBunnyVideoBackend.fromBlob(file, name, { cacheSize: FRAME_CACHE_SIZE });
   } catch (e) {
-    log(`MediaBunny failed (${(e as Error).message}); trying mp4box…`, "warn");
+    log(`MediaBunny failed (${errorMessage(e)}); trying mp4box…`, "warn");
     const vb = await sio.createVideoBackend(file, { backend: "mp4box" });
     const maybeReady = (vb as { ready?: Promise<unknown> }).ready;
     if (maybeReady) await maybeReady;
@@ -537,7 +537,7 @@ async function openVideoBackend(source: File | string, name: string): Promise<Op
       // What the open failed with is left here rather than carried into the refusal: it is a
       // sentence about container internals, and the refusal is about a file being too large to
       // fetch and where to have it re-encoded.
-      log(`Range/stream open failed (${(e as Error).message}); downloading full file…`, "warn");
+      log(`Range/stream open failed (${errorMessage(e)}); downloading full file…`, "warn");
       stageStatus.show(`Downloading ${name}…`);
       const blob = await fetchWholeVideo(source, name);
       const file = new File([blob], name, { type: blob.type || "video/mp4" });
@@ -662,7 +662,7 @@ async function loadVideo(
     await seek(state.cur, true, false);
     updateSelUI();
   } catch (e) {
-    log(`Video error: ${(e as Error).message}`, "err");
+    log(`Video error: ${errorMessage(e)}`, "err");
     console.error(e);
     // Nothing opened, so the card goes back to being the picker — the refusal below is reported
     // onto it, or onto the stage, which stageFailure raises again for the purpose.
@@ -937,7 +937,7 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
     // never ran.
     const expected = kind === ".nwb" ? "an NWB pose file" : "a SLEAP labels file";
     showSlpError(`"${name}" could not be read as ${expected}.`, [friendlyError(e)]);
-    log(`SLP error: ${(e as Error).message}`, "err");
+    log(`SLP error: ${errorMessage(e)}`, "err");
     console.error(e);
   }
 }
@@ -1142,7 +1142,7 @@ async function buildProxy(backend: StreamingVideoBackend, lo: number, hi: number
   } catch (e) {
     if (controller.signal.aborted) return;
     proxyRefused = { lo, hi };
-    log(`Could not make a lighter copy of frames ${lo}–${hi} for playback: ${(e as Error).message}`, "warn");
+    log(`Could not make a lighter copy of frames ${lo}–${hi} for playback: ${errorMessage(e)}`, "warn");
   } finally {
     if (proxyBuild === build) proxyBuild = null;
     els.overlayInfo.textContent = caption(state.cur);
@@ -1272,7 +1272,7 @@ async function seek(frame: number, force = false, extend = true): Promise<void> 
         if (f) showFrame(f, target, source.copy);
         schedulePrefetch(target);
       } catch (e) {
-        log(`Seek error: ${(e as Error).message}`, "err");
+        log(`Seek error: ${errorMessage(e)}`, "err");
       }
       // A concurrent call to seek() (this is re-entrant: the loop below awaits, and another
       // invocation can run and set pendingSeek during that await) may have queued a newer target
@@ -2351,7 +2351,7 @@ async function refreshDandisetOptions(): Promise<void> {
       : await listIncomingDandisets(currentConfig());
     applyDatasetList(datasets, unverified);
   } catch (e) {
-    log(`Could not load your datasets: ${(e as Error).message}`, "err");
+    log(`Could not load your datasets: ${errorMessage(e)}`, "err");
     currentDatasets = [];
     setDandisetPlaceholder("Could not load your datasets");
   }
@@ -2368,7 +2368,7 @@ async function refreshDandisetOptions(): Promise<void> {
  * streamUrlFor, which opens a link naming an embargoed asset). */
 async function resumeSignIn(): Promise<void> {
   const callbackTokens = await oauth.handleRedirectCallback().catch((e) => {
-    log(`OAuth sign-in callback failed: ${(e as Error).message}`, "err");
+    log(`OAuth sign-in callback failed: ${errorMessage(e)}`, "err");
     return null;
   });
   if (callbackTokens) {
@@ -2560,7 +2560,7 @@ async function refreshHumanSubjectsGate(): Promise<void> {
     humanSubjectsRequired = containsHumanSubjects(metadata);
   } catch (e) {
     if (seq !== humanSubjectsRefreshSeq) return;
-    log(`Could not check the selected dataset for human-subjects data: ${(e as Error).message}`, "warn");
+    log(`Could not check the selected dataset for human-subjects data: ${errorMessage(e)}`, "warn");
   }
   renderHumanSubjectsBanner();
 }

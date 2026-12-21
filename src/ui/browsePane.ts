@@ -1,6 +1,6 @@
 import type { ClipExtractorElements } from "./elements";
 import { setMessage } from "./linkify";
-import { bytes } from "@brain-bbqs/utils";
+import { bytes, errorMessage } from "@brain-bbqs/utils";
 import { friendlyError } from "../lib/errors";
 import { loadCachedNames, saveCachedNames } from "../lib/archiveNames";
 import {
@@ -234,7 +234,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
       await sweepVideos(current, generation);
     } catch (e) {
       if (signal.aborted) return;
-      host.log(`Could not read the EMBER archive: ${(e as Error).message}`, "err");
+      host.log(`Could not read the EMBER archive: ${errorMessage(e)}`, "err");
       browseSay(`Could not read the EMBER archive: ${friendlyError(e)}`, "err");
     }
   }
@@ -261,7 +261,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
       return await listOwnedEmbargoedDandisets(cfg, await host.username(cfg));
     } catch (e) {
       if (signal.aborted) throw e;
-      host.log(`Could not list your embargoed datasets: ${(e as Error).message}`, "warn");
+      host.log(`Could not list your embargoed datasets: ${errorMessage(e)}`, "warn");
       return [];
     }
   }
@@ -487,7 +487,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
       renderVideoList(videos);
     } catch (e) {
       if (current.abort.signal.aborted || generation !== browseGeneration) return;
-      host.log(`Could not read the file list for ${dandiset.id}: ${(e as Error).message}`, "err");
+      host.log(`Could not read the file list for ${dandiset.id}: ${errorMessage(e)}`, "err");
       browseVideosEmpty(`The file list for ${dandiset.id} could not be read: ${friendlyError(e)}`);
     }
   }
@@ -554,7 +554,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
         await host.ensureFreshToken();
         streamUrl = await resolveAssetStreamUrl(host.config(), video.assetUrl);
       } catch (e) {
-        host.log(`Could not open ${video.path}: ${(e as Error).message}`, "err");
+        host.log(`Could not open ${video.path}: ${errorMessage(e)}`, "err");
         host.reportFailure(name, friendlyError(e));
         return;
       }
