@@ -1,5 +1,6 @@
 import type { ArchiveSource } from "./archives";
 import type { SourceDatasetEntry } from "./generatedBy";
+import type { BlobDigest } from "./upload";
 
 // A small sidecar written beside every upload, so a clip found later in the archive can be traced
 // back to which video it came from and what the person extracting it wrote about it.
@@ -167,6 +168,13 @@ export interface FileDigest {
   md5: string;
   sha256: string;
   dandiEtag: string;
+}
+
+/** The digests a delivery computed for a file (lib/upload.ts's `BlobDigest`), as a sidecar takes
+ * them. The archive's own identifier is `etag` there and `dandiEtag` here, which is the whole of the
+ * conversion. */
+export function toFileDigest(digest: Pick<BlobDigest, "etag" | "md5" | "sha256">): FileDigest {
+  return { md5: digest.md5, sha256: digest.sha256, dandiEtag: digest.etag };
 }
 
 /** One entry of a sidecar's own `Checksum` list — two free-form keys, not a BEP047 or BEP028 field

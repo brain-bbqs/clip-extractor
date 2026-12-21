@@ -1,3 +1,4 @@
+import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { VideoSample } from "mediabunny";
 import { ENCODED_PIXEL_FORMAT, X264_MP4_ARGS, encodedFraction, ensureFfmpeg, ffmpegArgs, runFfmpeg, streamCopies } from "./ffmpeg";
 import { decodeIndex, drawVideoFrame } from "./video";
@@ -5,7 +6,7 @@ import { drawPose } from "./pose";
 import { blurSummary, paintBlurRegions, type BlurRegion } from "./blur";
 import { throwIfInterrupted } from "@brain-bbqs/utils";
 import type { StreamingVideoBackend } from "./streaming";
-import type { SelectionKind } from "./delivery";
+import { SELECTION_KINDS, type SelectionKind } from "./delivery";
 import { behFilename, behSidecarName, type BehEntities } from "./bidsPath";
 import { pngFormatInfo } from "./pngFormat";
 import { videoFormatInfo } from "./videoFormat";
@@ -60,17 +61,19 @@ export interface AssetEntities {
 }
 
 export function clipFileName(beh: BehEntities): string {
-  return behFilename(beh, { suffix: "video", ext: "mp4" });
+  const { suffix, ext } = SELECTION_KINDS.snippet;
+  return behFilename(beh, { suffix, ext });
 }
 
 export function frameFileName(beh: BehEntities): string {
-  return behFilename(beh, { suffix: "image", ext: "png" });
+  const { suffix, ext } = SELECTION_KINDS.frame;
+  return behFilename(beh, { suffix, ext });
 }
 
 /** The sidecar shares every entity with the media file it describes, `.json` in place of the media
  * extension, so the pair sits side by side in a listing. */
 export function sidecarFileName(beh: BehEntities, mode: SelectionKind, desc?: string): string {
-  return behSidecarName(beh, { suffix: mode === "frame" ? "image" : "video", desc });
+  return behSidecarName(beh, { suffix: SELECTION_KINDS[mode].suffix, desc });
 }
 
 /** The saved bundle: every file an upload would have written, tarred and gzipped into one download.
@@ -88,7 +91,8 @@ export function bundleFileName(sourceDandisetId: string | null): string {
  * carries no `desc-` at all, the derivatives entity BIDS already defines for "a different output of
  * the same recording". */
 export function overlayFileName(beh: BehEntities, mode: SelectionKind): string {
-  return behFilename(beh, { desc: "overlay", suffix: mode === "frame" ? "image" : "video", ext: mode === "frame" ? "png" : "mp4" });
+  const { suffix, ext } = SELECTION_KINDS[mode];
+  return behFilename(beh, { desc: "overlay", suffix, ext });
 }
 
 export interface ExtractClipParams {
@@ -142,13 +146,49 @@ function ffmpegGuarantees(backend: StreamingVideoBackend | null | undefined, tri
   return backend?.technical ?? {};
 }
 
-/** Draws each frame onto a canvas, paints the blur into it, and hands it back to the muxer. */
-function blurProcessor(width: number, height: number, blur: BlurRegion[]): (sample: VideoSample) => VideoSample {
+/** An off-screen canvas of a frame's size, with the 2D context every extraction path draws through. */
+function canvas2d(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
+  return { canvas, ctx };
+}
+
+/** What is on `canvas`, encoded as a PNG; `failure` is the error when the browser hands nothing back. */
+async function canvasPng(canvas: HTMLCanvasElement, failure: string): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error(failure);
+  return blob;
+}
+
+/** ffmpeg.wasm, loaded on first use, reporting how far through `seconds` of output it has encoded
+ * as `<step>… N%`. */
+function ffmpegFor(step: string, seconds: number, onProgress: ExtractProgress | undefined): Promise<FFmpeg> {
+  onProgress?.("Loading ffmpeg.wasm…");
+  return ensureFfmpeg({
+    onLog: (m) => console.debug("[ffmpeg]", m),
+    onProgress: (event) => {
+      const done = encodedFraction(event, seconds);
+      if (done === null) return;
+      onProgress?.(`${step}… ${(done * 100).toFixed(0)}%`, done);
+    },
+  });
+}
+
+/** The MP4 ffmpeg has just written to `name` in its virtual filesystem; `emptyMessage` is the error
+ * when it wrote nothing. */
+async function readMp4(ff: FFmpeg, name: string, emptyMessage: string): Promise<Blob> {
+  const data = await ff.readFile(name);
+  const blob = new Blob([(data as Uint8Array).buffer as ArrayBuffer], { type: "video/mp4" });
+  if (!blob.size) throw new Error(emptyMessage);
+  return blob;
+}
+
+/** Draws each frame onto a canvas, paints the blur into it, and hands it back to the muxer. */
+function blurProcessor(width: number, height: number, blur: BlurRegion[]): (sample: VideoSample) => VideoSample {
+  const { canvas, ctx } = canvas2d(width, height);
   return (sample) => {
     ctx.clearRect(0, 0, width, height);
     sample.draw(ctx, 0, 0);
@@ -200,15 +240,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
 
   const clipSeconds = (hi - lo + 1) / fps;
 
-  onProgress?.("Loading ffmpeg.wasm…");
-  const ff = await ensureFfmpeg({
-    onLog: (m) => console.debug("[ffmpeg]", m),
-    onProgress: (event) => {
-      const done = encodedFraction(event, clipSeconds);
-      if (done === null) return;
-      onProgress?.(`Encoding snippet… ${(done * 100).toFixed(0)}%`, done);
-    },
-  });
+  const ff = await ffmpegFor("Encoding snippet", clipSeconds, onProgress);
 
   let inputBytes: Uint8Array;
   if (sourceFile) {
@@ -240,9 +272,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
     // ffmpeg's last report lands on the final frame's timestamp, which is a frame short of the whole
     // duration. The encode is over once exec returns, so say so rather than stopping just under it.
     onProgress?.("Encoding snippet… 100%", 1);
-    const data = await ff.readFile(outName);
-    const blob = new Blob([(data as Uint8Array).buffer as ArrayBuffer], { type: "video/mp4" });
-    if (!blob.size) throw new Error("ffmpeg produced an empty clip — try a different selection");
+    const blob = await readMp4(ff, outName, "ffmpeg produced an empty clip — try a different selection");
     const technical = await producedDetail(blob, ffmpegGuarantees(backend, trim, blur));
     return { blob, filename: clipFileName(beh), mime: "video/mp4", encoding: command, technical };
   } finally {
@@ -272,17 +302,12 @@ export interface ExtractFrameParams {
 export async function extractFrame(params: ExtractFrameParams): Promise<ExtractedMedia> {
   const { backend, frameOrder, frame, width, height, beh, blur = [], signal } = params;
   throwIfInterrupted(signal);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  const { canvas, ctx } = canvas2d(width, height);
   const decoded = await backend.getFrame(decodeIndex(frameOrder, frame));
   if (!decoded) throw new Error(`Frame ${frame} could not be decoded`);
   drawVideoFrame(decoded, ctx, width, height);
   paintBlurRegions(ctx, blur, width, height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("The browser could not encode the frame as a PNG");
+  const blob = await canvasPng(canvas, "The browser could not encode the frame as a PNG");
   const blurred = blurSummary(blur);
   return {
     blob,
@@ -322,24 +347,18 @@ export interface ExtractOverlayParams {
 export async function extractOverlay(params: ExtractOverlayParams): Promise<ExtractedMedia> {
   const { backend, frameOrder, pose, mode, inFrame, outFrame, fps, width, height, beh, blur = [], onProgress, signal } = params;
   throwIfInterrupted(signal);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  const { canvas, ctx } = canvas2d(width, height);
 
   async function renderOverlayFrame(frame: number): Promise<Blob> {
     const decoded = await backend.getFrame(decodeIndex(frameOrder, frame));
     if (!decoded) throw new Error(`Frame ${frame} could not be decoded`);
-    ctx!.clearRect(0, 0, width, height);
-    drawVideoFrame(decoded, ctx!, width, height);
+    ctx.clearRect(0, 0, width, height);
+    drawVideoFrame(decoded, ctx, width, height);
     // Before the pose, so the skeleton stays legible on top of the blur rather than being smeared
     // by it — and so no blurred area is left readable under a gap in the drawing.
-    paintBlurRegions(ctx!, blur, width, height);
-    drawPose(ctx!, pose.byFrame.get(frame), pose.skeleton, width);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new Error("The browser could not encode the overlay frame as a PNG");
-    return blob;
+    paintBlurRegions(ctx, blur, width, height);
+    drawPose(ctx, pose.byFrame.get(frame), pose.skeleton, width);
+    return canvasPng(canvas, "The browser could not encode the overlay frame as a PNG");
   }
 
   const blurred = blurSummary(blur);
@@ -358,15 +377,7 @@ export async function extractOverlay(params: ExtractOverlayParams): Promise<Extr
   const total = outFrame - inFrame + 1;
   const outName = "overlay.mp4";
   const written: string[] = [];
-  onProgress?.("Loading ffmpeg.wasm…");
-  const ff = await ensureFfmpeg({
-    onLog: (m) => console.debug("[ffmpeg]", m),
-    onProgress: (event) => {
-      const done = encodedFraction(event, total / fps);
-      if (done === null) return;
-      onProgress?.(`Encoding the overlay snippet… ${(done * 100).toFixed(0)}%`, done);
-    },
-  });
+  const ff = await ffmpegFor("Encoding the overlay snippet", total / fps, onProgress);
   try {
     for (let i = 0; i < total; i++) {
       throwIfInterrupted(signal);
@@ -384,9 +395,7 @@ export async function extractOverlay(params: ExtractOverlayParams): Promise<Extr
     onProgress?.("Encoding the overlay snippet…", 0);
     await runFfmpeg(ff, args, signal);
     onProgress?.("Encoding the overlay snippet… 100%", 1);
-    const data = await ff.readFile(outName);
-    const blob = new Blob([(data as Uint8Array).buffer as ArrayBuffer], { type: "video/mp4" });
-    if (!blob.size) throw new Error("ffmpeg produced an empty overlay clip");
+    const blob = await readMp4(ff, outName, "ffmpeg produced an empty overlay clip");
     // The blur is in the PNG sequence rather than in this command, so it is named alongside it: the
     // encoding line is what the provenance record quotes as how the file was produced.
     return {

@@ -7,6 +7,7 @@ import {
   type DandisetListResponse,
   type IncomingDandisetsResult,
 } from "@brain-bbqs/ember-client";
+import { OWNED_DANDISETS_PATH } from "./embargoed";
 
 // `?sandbox`: a testing-only switch that points sign-in and every EMBER API call at the archive's
 // sandbox instance rather than production, so signing in, listing owned datasets and uploading can
@@ -96,7 +97,7 @@ export function takeSandboxLogin(): string | null {
  * order as the checked list otherwise.
  */
 export async function listSandboxIncomingDandisets(cfg: ArchiveConfig): Promise<IncomingDandisetsResult> {
-  const resp = await apiFetch<DandisetListResponse>(cfg, "/dandisets/?user=me&embargoed=true&page_size=1000");
+  const resp = await apiFetch<DandisetListResponse>(cfg, OWNED_DANDISETS_PATH);
   const datasets = (resp?.results ?? [])
     .map((d) => ({ identifier: d.identifier, title: listedTitle(d), embargoed: d.embargo_status === "EMBARGOED" }))
     .filter((d) => d.title.startsWith(INCOMING_PREFIX))

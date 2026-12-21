@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.6
+
+#### 🏠 Internal
+
+- Folded repeated code the code quality review found into shared helpers, one table and named constants; nothing about how the app behaves has changed. ([#96](https://github.com/brain-bbqs/clip-extractor/pull/96))
+
 ## 1.7.5
 
 #### 🏠 Internal

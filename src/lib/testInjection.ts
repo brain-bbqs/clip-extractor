@@ -1,6 +1,7 @@
 import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Output, QUALITY_LOW, WebMOutputFormat } from "mediabunny";
 import type { IncomingDandiset } from "@brain-bbqs/ember-client";
 import type { ArchiveDandiset, ArchiveSource, ArchiveVideo } from "./archives";
+import type { SelectionKind } from "./delivery";
 
 // Live smoketest URL params (`?test&...`), mirroring brain-bbqs/bbqs-uploader's own `?test` scheme
 // (see its docs/README.md "Live Testing" section) so a link pasted into the deployed app's address
@@ -68,7 +69,7 @@ export interface TestInjection {
    * and so no CDN, to extract) or a short range (`&snippet`). Meaningless without `mockReady` itself
    * set. `&frame` is the explicit spelling of the default rather than a separate case, so a link
    * naming both reads as the snippet it asked for rather than being refused. */
-  mockReadyMode: "frame" | "snippet";
+  mockReadyMode: SelectionKind;
   /** Which frame `&frame` parks the playhead on — deliberately somewhere a video does not already
    * open, so a preview shows a selection somebody actually made. `&frame=<n>` picks another; anything
    * past the end of the mock video is held to its last frame (see main.ts's `applyMockReady`), same
@@ -101,6 +102,11 @@ export interface TestInjection {
 const MOCK_READY_FRAME = 12;
 const MOCK_READY_RANGE = { lo: 6, hi: 21 };
 
+/** What `&mock_video` and `&mock_video_long` stand for when given with no value, or with one that
+ * cannot be read (see `mockVideoFrames` and `mockVideoLongSeconds` above for why these two). */
+const MOCK_VIDEO_FRAMES = 30;
+const MOCK_VIDEO_LONG_SECONDS = 14400;
+
 /** A small, non-negative integer out of a query param, or `fallback` for anything else — including
  * the bare flag (`&mock_video&`), whose value is the empty string. */
 function intParam(params: URLSearchParams, key: string, fallback: number): number {
@@ -128,8 +134,8 @@ export function readTestInjection(search: string): TestInjection | null {
   const params = new URLSearchParams(search);
   if (!params.has("test")) return null;
   const numDatasetsRaw = params.get("num_datasets");
-  const mockVideoRaw = params.has("mock_video") ? intParam(params, "mock_video", 30) : null;
-  const mockVideoLongRaw = params.has("mock_video_long") ? intParam(params, "mock_video_long", 14400) : null;
+  const mockVideoRaw = params.has("mock_video") ? intParam(params, "mock_video", MOCK_VIDEO_FRAMES) : null;
+  const mockVideoLongRaw = params.has("mock_video_long") ? intParam(params, "mock_video_long", MOCK_VIDEO_LONG_SECONDS) : null;
   return {
     signedOut: params.has("signed_out"),
     numDatasets: numDatasetsRaw !== null ? intParam(params, "num_datasets", 0) : null,
@@ -137,8 +143,8 @@ export function readTestInjection(search: string): TestInjection | null {
     humanSubjects: params.has("human_subjects"),
     // `|| <default>` rather than a second null test: intParam has already turned anything
     // unparseable into the default, so the only value left to reject is a deliberate `=0`.
-    mockVideoFrames: mockVideoRaw === null ? null : mockVideoRaw || 30,
-    mockVideoLongSeconds: mockVideoLongRaw === null ? null : mockVideoLongRaw || 14400,
+    mockVideoFrames: mockVideoRaw === null ? null : mockVideoRaw || MOCK_VIDEO_FRAMES,
+    mockVideoLongSeconds: mockVideoLongRaw === null ? null : mockVideoLongRaw || MOCK_VIDEO_LONG_SECONDS,
     mockAudio: params.has("mock_audio"),
     mockSlp: params.has("mock_slp"),
     mismatch: params.has("mismatch"),

@@ -30,6 +30,7 @@ import {
   windowHalfFrames,
   windowHalfSeconds,
   clamp,
+  DEFAULT_FPS,
   DEFAULT_WINDOW_HALF_SECONDS,
   type TimelineView,
 } from "./lib/timeline";
@@ -99,12 +100,12 @@ import {
   defaultDeliveryMode,
   deliveryDirectories,
   fileBrowserUrl,
-  uploadAssetPath,
+  selectionKind,
   type DeliveryDirectories,
   type DeliveryMode,
   type SelectionKind,
 } from "./lib/delivery";
-import { behEntities, sourcedataOriginalFilename, type BehEntities } from "./lib/bidsPath";
+import { behAssetPath, behEntities, sourcedataOriginalFilename, type BehEntities } from "./lib/bidsPath";
 import { audioFormatInfo } from "./lib/audioFormat";
 import { bytes, isInterruption, throwIfInterrupted, verbatimFilename } from "@brain-bbqs/utils";
 import {
@@ -126,6 +127,7 @@ import {
   buildCompanionSidecar,
   buildSourceDatasetEntry,
   imageTechnicalFields,
+  toFileDigest,
   videoTechnicalFields,
   type ProvenanceInput,
   type TechnicalDetail,
@@ -299,7 +301,7 @@ const state: AppState = {
   backend: null,
   frameOrder: null,
   totalFrames: 0,
-  fps: 30,
+  fps: DEFAULT_FPS,
   width: 0,
   height: 0,
   sourceName: "",
@@ -620,7 +622,7 @@ async function loadVideo(
     state.height = shape[1] || backend.height || 0;
     state.width = shape[2] || backend.width || 0;
     state.totalFrames = backend.numFrames ?? shape.at(0) ?? 0;
-    state.fps = backend.fps || 30;
+    state.fps = backend.fps || DEFAULT_FPS;
     // A new recording opens at its start, like the playhead below it.
     state.viewCenter = 0;
     state.sourceName = name;
@@ -714,7 +716,7 @@ function unloadVideo(): void {
   state.totalFrames = 0;
   state.width = 0;
   state.height = 0;
-  state.fps = 30;
+  state.fps = DEFAULT_FPS;
   state.sourceName = "";
   state.sourceUrl = null;
   state.sourceFile = null;
@@ -1352,6 +1354,11 @@ function togglePlay(): void {
 // ============================================================
 // Selection
 // ============================================================
+/** The index of the recording's last frame; 0 while nothing is loaded. */
+function lastFrame(): number {
+  return Math.max(0, state.totalFrames - 1);
+}
+
 /** The stretch that will be extracted. Both ends are set together or not at all — every route to a
  * range writes both — so the fallbacks below stand for "nothing marked yet", which is the whole
  * recording, rather than for one end of a half-marked one. */
@@ -1408,7 +1415,7 @@ function view(): TimelineView {
  * when the drag ends. */
 function setViewCenter(frame: number): void {
   const from = view().start;
-  state.viewCenter = clamp(Math.round(frame), 0, Math.max(0, state.totalFrames - 1));
+  state.viewCenter = clamp(Math.round(frame), 0, lastFrame());
   const travel = view().start - from;
   if (travel !== 0) shiftMarkers(travel);
   buildRuler();
@@ -1428,7 +1435,7 @@ function setViewCenter(frame: number): void {
  * back: bounding the travel by the most constrained mark would freeze the playhead against a window
  * that kept moving, and the two drawings of it would then disagree. */
 function shiftMarkers(travel: number): void {
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   const slide = (frame: number): number => clamp(frame + travel, 0, last);
   state.cur = slide(state.cur);
   if (state.inF != null) state.inF = slide(state.inF);
@@ -1509,7 +1516,7 @@ function positionHandle(handle: HTMLElement, frame: number, at: TimelineView, un
   handle.style.left = `${clamp(t, 0, 1) * 100}%`;
   handle.classList.toggle("unset", unset);
   handle.classList.toggle("outside", outside);
-  handle.setAttribute("aria-valuemax", String(Math.max(0, state.totalFrames - 1)));
+  handle.setAttribute("aria-valuemax", String(lastFrame()));
   handle.setAttribute("aria-valuenow", String(frame));
   handle.setAttribute("aria-valuetext", outside ? `frame ${frame}, outside the visible range` : `frame ${frame}`);
 }
@@ -1664,7 +1671,7 @@ function overFrameAtClientX(clientX: number): number {
   const rect = els.overBar.getBoundingClientRect();
   if (rect.width <= 0) return 0;
   const t = clamp((clientX - rect.left) / rect.width, 0, 1);
-  return Math.round(t * Math.max(0, state.totalFrames - 1));
+  return Math.round(t * lastFrame());
 }
 
 // Pressing the bar outside the window sends the window there — the quick way across a recording,
@@ -1700,7 +1707,7 @@ els.overBar.addEventListener("pointercancel", releaseOverview);
 els.overBar.addEventListener("keydown", (e) => {
   if (!state.backend) return;
   const at = view();
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   // A minute, an hour, or the whole window: the three distances worth crossing on a bar that spans
   // a recording running for hours.
   const step = e.key === "PageUp" || e.key === "PageDown" ? at.len : Math.round(state.fps * (e.shiftKey ? 3600 : 60));
@@ -1746,7 +1753,7 @@ function frameAtClientX(clientX: number): number {
 /** Writes both ends at once, materializing whichever was still unmarked: once a handle has been
  * dragged the range is a real one, and a band with a "—" at one end of it reads as a bug. */
 function setSelection(lo: number, hi: number): void {
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   const held = (frame: number) => clamp(Math.round(frame), 0, last);
   const nextIn = held(Math.min(lo, hi));
   const nextOut = held(Math.max(lo, hi));
@@ -1798,7 +1805,7 @@ function wireHandle(handle: HTMLElement, read: () => number, move: (frame: numbe
   handle.addEventListener("pointercancel", release);
   handle.addEventListener("keydown", (e) => {
     if (!state.backend) return;
-    const last = Math.max(0, state.totalFrames - 1);
+    const last = lastFrame();
     const at = read();
     const step = e.shiftKey ? 10 : 1;
     const next =
@@ -1855,7 +1862,7 @@ els.selfill.addEventListener("pointerdown", (e) => {
 });
 els.selfill.addEventListener("pointermove", (e) => {
   if (!bandDrag) return;
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   // Clamp the shift rather than either end, so sliding into a boundary stops the band there instead
   // of squashing it against the edge.
   const shift = clamp(frameAtClientX(e.clientX) - bandDrag.grabbedAt, -bandDrag.lo, last - bandDrag.hi);
@@ -1886,7 +1893,7 @@ function wireFrameField(input: HTMLInputElement, read: () => number | null, appl
   };
   const commit = (): void => {
     const typed = parseInt(input.value.trim(), 10);
-    if (Number.isFinite(typed)) apply(clamp(typed, 0, Math.max(0, state.totalFrames - 1)));
+    if (Number.isFinite(typed)) apply(clamp(typed, 0, lastFrame()));
     refresh();
   };
   input.addEventListener("change", commit);
@@ -1939,7 +1946,7 @@ function setMode(mode: SelectorMode): void {
 // ============================================================
 function enablePlayer(on: boolean): void {
   for (const b of [els.btnPrev, els.btnPlay, els.btnNext, els.btnClearSel]) b.disabled = !on;
-  const last = String(Math.max(0, state.totalFrames - 1));
+  const last = String(lastFrame());
   for (const field of [els.inVal, els.curVal, els.outVal]) {
     field.disabled = !on;
     field.max = last;
@@ -2677,7 +2684,7 @@ function updateDeliveryGate(): void {
   const cfg = currentConfig();
   const hasVideo = state.backend !== null;
   const notEmbargoed = cfg.embargoed === false;
-  const kind: SelectionKind = state.mode === "frame" ? "frame" : "snippet";
+  const kind = selectionKind(state.mode);
   const selected = hasSelection();
   // Required on both routes: a clip nobody described is one nobody can act on once it is in the
   // archive, and the description is the one thing only the person making it can supply.
@@ -2721,7 +2728,7 @@ function updateDeliveryGate(): void {
  * actual moment of delivery should end up in a file name, not whenever a preview happened to redraw. */
 function currentEntities(now: Date): AssetEntities {
   const [lo, hi] = state.mode === "frame" ? [state.cur, state.cur] : selRange();
-  const mode: SelectionKind = state.mode === "frame" ? "frame" : "snippet";
+  const mode = selectionKind(state.mode);
   return { sourceName: state.sourceName, mode, inFrame: lo, outFrame: hi, beh: behEntities(now, state.sourceArchive?.path ?? null) };
 }
 
@@ -2930,7 +2937,7 @@ async function deliverOverlay(
     });
     return { media, digest: await checksumFor(media.blob, label, onProgress, signal) };
   });
-  const path = uploadAssetPath(directory, media.filename);
+  const path = behAssetPath(directory, media.filename);
   await deliver({ blob: media.blob, path, contentType: media.mime, label, digest });
 
   // Its own light BEP047 sidecar (see lib/provenance.ts's buildCompanionSidecar) rather than the
@@ -2941,9 +2948,9 @@ async function deliverOverlay(
     description: "The selection with the pose overlay drawn into the pixels.",
     technical,
     sources: [mediaPath],
-    checksum: { md5: digest.md5, sha256: digest.sha256, dandiEtag: digest.etag },
+    checksum: toFileDigest(digest),
   });
-  const sidecarPath = uploadAssetPath(directory, sidecarFileName(entities.beh, entities.mode, "overlay"));
+  const sidecarPath = behAssetPath(directory, sidecarFileName(entities.beh, entities.mode, "overlay"));
   await deliverJson(deliver, sidecarPath, "the pose overlay's sidecar", sidecar, onProgress, signal);
 }
 
@@ -2977,7 +2984,7 @@ async function deliverOriginalVideo(
   // `sourcedataOriginalFilename`): re-delivering the same source is expected to overwrite this copy,
   // not duplicate it.
   const originalName = sourcedataOriginalFilename(beh, original.name, audio !== null);
-  const originalPath = uploadAssetPath(directory, originalName);
+  const originalPath = behAssetPath(directory, originalName);
   await deliver({
     blob: original,
     path: originalPath,
@@ -3009,7 +3016,7 @@ async function deliverOriginalVideo(
       ...audioTechnicalFields(audio),
     },
     sources: [],
-    checksum: { md5: originalDigest.md5, sha256: originalDigest.sha256, dandiEtag: originalDigest.etag },
+    checksum: toFileDigest(originalDigest),
   });
 }
 
@@ -3033,7 +3040,7 @@ async function deliverAnnotationFile(
   const label = "the annotations";
   const digest = await annotationDigestOnce(`pose-${poseGeneration}`, () => checksumFor(slpFile, label, onProgress, signal));
   if (!els.uploadOriginal.checked) return;
-  const path = uploadAssetPath(directory, verbatimFilename(slpFile.name));
+  const path = behAssetPath(directory, verbatimFilename(slpFile.name));
   await deliver({ blob: slpFile, path, contentType: slpFile.type || "application/octet-stream", label, digest });
 }
 
@@ -3050,7 +3057,7 @@ async function deliverSidecar(
   input: Parameters<typeof buildCompanionSidecar>[0],
 ): Promise<void> {
   const sidecarName = `${verbatimFilename(filename).replace(/\.[^./]+$/, "")}.json`;
-  const sidecarPath = uploadAssetPath(directory, sidecarName);
+  const sidecarPath = behAssetPath(directory, sidecarName);
   await deliverJson(deliver, sidecarPath, `${filename}'s sidecar`, buildCompanionSidecar(input), onProgress, signal);
 }
 
@@ -3139,7 +3146,7 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
 
   // The extracted selection goes first: it is the point of the delivery, and the original — which
   // can be orders of magnitude larger — is a recommended companion, not a prerequisite for it.
-  const mediaPath = uploadAssetPath(directories.derivatives, media.filename);
+  const mediaPath = behAssetPath(directories.derivatives, media.filename);
   await deliver({ blob: media.blob, path: mediaPath, contentType: media.mime, label: `the ${kind}`, digest: mediaDigest });
 
   await deliverOverlay(deliver, directories.derivatives, mediaPath, entities, backend, blur, onProgress, signal);
@@ -3152,12 +3159,8 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
   // the file's checksums and BEP047's own technical keys (see lib/provenance.ts). Its `GeneratedBy`
   // entry goes into the `dataset_description.json` files below instead.
   const technical = pictureTechnicalFields(kind, hi - lo + 1, media.technical);
-  const sidecar = buildBehSidecar(provenanceInput, technical, {
-    md5: mediaDigest.md5,
-    sha256: mediaDigest.sha256,
-    dandiEtag: mediaDigest.etag,
-  });
-  const sidecarPath = uploadAssetPath(directories.derivatives, sidecarFileName(beh, kind));
+  const sidecar = buildBehSidecar(provenanceInput, technical, toFileDigest(mediaDigest));
+  const sidecarPath = behAssetPath(directories.derivatives, sidecarFileName(beh, kind));
   // The one file that is never re-used: it names this delivery's own instant, so it differs even
   // when everything it describes was carried over from the last one.
   await deliverJson(deliver, sidecarPath, "the sidecar record", sidecar, onProgress, signal);
@@ -3368,7 +3371,7 @@ function nameFromUrl(url: string, fallback: string): string {
  * one rather than off it. */
 async function applyUrlMarks(link: UrlState): Promise<void> {
   if (!state.backend) return;
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   const held = (frame: number | null): number | null => (frame === null ? null : clamp(frame, 0, last));
   const lo = held(link.inF);
   const hi = held(link.outF);
@@ -3456,7 +3459,7 @@ async function initFromUrl(): Promise<void> {
  * past the end. The frame case has to move the playhead, not just the marks: frame mode extracts
  * whatever `state.cur` points at (see `currentEntities`). */
 async function applyMockReady(injection: TestInjection): Promise<void> {
-  const last = Math.max(0, state.totalFrames - 1);
+  const last = lastFrame();
   const held = (frame: number): number => clamp(frame, 0, last);
   if (injection.mockReadyMode === "snippet") {
     state.inF = held(injection.mockReadyRange.lo);

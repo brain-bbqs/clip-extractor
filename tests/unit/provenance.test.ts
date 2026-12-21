@@ -5,6 +5,7 @@ import {
   buildCompanionSidecar,
   buildSourceDatasetEntry,
   imageTechnicalFields,
+  toFileDigest,
   videoTechnicalFields,
   type FileDigest,
   type ProvenanceInput,
@@ -98,6 +99,12 @@ describe("buildSourceDatasetEntry", () => {
 
   it("names nothing for a source that belongs to no dataset — a locally dropped file", () => {
     expect(buildSourceDatasetEntry(API, null)).toBeNull();
+  });
+});
+
+describe("toFileDigest", () => {
+  it("carries the three digests over, the archive's identifier under the name a sidecar gives it", () => {
+    expect(toFileDigest({ etag: digest.dandiEtag, md5: digest.md5, sha256: digest.sha256 })).toEqual(digest);
   });
 });
 

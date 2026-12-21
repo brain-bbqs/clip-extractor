@@ -134,7 +134,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### ARC-2: The selection kind is one closed set written in fifteen places <a id="arc-2"></a>
+#### ARC-2: The selection kind is one closed set written in fifteen places (APPLIED) <a id="arc-2"></a>
 
 <details>
 <summary>High confidence it's safe; 15 sites in 7 files</summary>
@@ -150,6 +150,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 - **Confidence it's safe**: **High**. Steps 1 and 2 change no emitted code beyond one function call. Step 3 returns the same strings, and those strings are asserted exactly by `tests/unit/extract.test.ts` (file names), `tests/unit/generatedBy.test.ts` and `tests/unit/datasetDescription.test.ts` (dataset names). Searched: `grep -rnE '"snippet" \| "frame"|"frame" \| "snippet"|=== "frame" \?' src stories`.
 - **Verification**: `npm run typecheck && npm test`; then `grep -rnE '"snippet" \| "frame"' src` prints only `src/lib/delivery.ts:8`.
+- **Status**: APPLIED in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96), with three changes from the proposal. The table is `SELECTION_KINDS`, and `SelectionKind` is derived from its keys, so the union is written nowhere. `clipFileName` and `frameFileName` read the table too. And `selectionKind()` takes the selector's values from a small table of its own instead of importing `SelectorMode`: `src/lib/types.ts` already imports from `src/lib/delivery.ts`, so that import would have made the two modules depend on each other.
 
 </details>
 
@@ -242,7 +243,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ### Duplication
 
-#### DUP-1: The extraction module sets up its canvas and reads its output three times over <a id="dup-1"></a>
+#### DUP-1: The extraction module sets up its canvas and reads its output three times over (APPLIED) <a id="dup-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/lib/extract.ts</summary>
@@ -263,10 +264,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: three module-private helpers in `extract.ts`: `canvas2d(width, height): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }` (throws the same error), `canvasPng(canvas, failure: string): Promise<Blob>` and `readMp4(ff, name, emptyMessage): Promise<Blob>`, plus `ffmpegFor(label, seconds, onProgress)` for the handler wiring. The four `ctx!` go away because `canvas2d` returns a non-null context.
 - **Confidence it's safe**: **High**. The helpers hold the same statements with the same error messages, and the messages are parameters where they differ (`:285` and `:341`; `:245` and `:389`). `tests/unit/extract.test.ts` and `tests/unit/extractFfmpeg.test.ts` (684 lines) assert the file names, mime types, encoding strings and error messages of all three paths.
 - **Verification**: `npm run typecheck && npm test`; `grep -c 'ctx!' src/lib/extract.ts` prints 0.
+- **Status**: APPLIED in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96), as proposed. `ffmpegFor` also sends the "Loading ffmpeg.wasm…" message that preceded both calls. The four `ctx!` are gone, which completes CL-3.
 
 </details>
 
-#### DUP-2: One digest conversion written three times <a id="dup-2"></a>
+#### DUP-2: One digest conversion written three times (APPLIED) <a id="dup-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/main.ts, 3 sites</summary>
@@ -276,6 +278,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: add `toFileDigest(digest: Pick<BlobDigest, "etag" | "md5" | "sha256">): FileDigest` once (in `src/lib/provenance.ts`, importing the type only) and call it at the three sites. Renaming `BlobDigest.etag` to `dandiEtag` would remove the conversion entirely, but `tests/unit/upload.test.ts:176`, `:219`, `:236` build that object by hand and are not type-checked (NV-1), so the rename would pass `tsc` and fail, or silently weaken, those tests; it is the follow-up once NV-1 is settled.
 - **Confidence it's safe**: **High**. Same three properties, same values; `tests/integration/upload.spec.ts:16` and `tests/integration/expectedOutput.spec.ts` compare the written sidecars.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`; `grep -c 'dandiEtag: ' src/main.ts` prints 0.
+- **Status**: APPLIED in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96), as proposed, with a unit test for `toFileDigest`.
 
 </details>
 
@@ -307,7 +310,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CON-2: One path function under two names <a id="con-2"></a>
+#### CON-2: One path function under two names (APPLIED) <a id="con-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/lib/delivery.ts and 7 call sites</summary>
@@ -317,6 +320,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: import `behAssetPath` from `./lib/bidsPath` in `src/main.ts`, delete the alias and its comment, and delete the `uploadAssetPath` block from `tests/unit/delivery.test.ts` (its two cases are covered by `bidsPath.test.ts:183` and `:189`).
 - **Confidence it's safe**: **High**. The two names are the same function object. The unit test count drops by 2, to 734, which is the deleted block and nothing else.
 - **Verification**: `npm run typecheck && npm test` (734 passed); `grep -rn uploadAssetPath src tests` prints nothing.
+- **Status**: APPLIED in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96), as proposed.
 
 </details>
 
@@ -347,7 +351,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CON-5: Four facts repeated as literals <a id="con-5"></a>
+#### CON-5: Four facts repeated as literals (APPLIED) <a id="con-5"></a>
 
 <details>
 <summary>High confidence it's safe; 23 sites in 5 files</summary>
@@ -361,6 +365,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: `export const DEFAULT_FPS = 30` in `src/lib/timeline.ts`, used at the five sites; a `lastFrame()` function in `src/main.ts` beside `selRange()`; `MOCK_VIDEO_FRAMES` and `MOCK_VIDEO_LONG_SECONDS` constants in `testInjection.ts`; one `OWNED_EMBARGOED_PATH` constant exported from `src/lib/embargoed.ts` and imported by `sandbox.ts` (no cycle: neither imports the other today).
 - **Confidence it's safe**: **High**. Named constants and a one-expression function with the same values.
 - **Verification**: the baseline commands.
+- **Status**: APPLIED in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96), as proposed, except that the request constant is named `OWNED_DANDISETS_PATH`: the request returns the account's datasets with embargoed ones included, not only embargoed ones.
 
 </details>
 
@@ -403,7 +408,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CL-3: Types restated or asserted where the code already knows them (PARTLY APPLIED) <a id="cl-3"></a>
+#### CL-3: Types restated or asserted where the code already knows them (APPLIED) <a id="cl-3"></a>
 
 <details>
 <summary>High confidence it's safe; 5 sites in 4 files</summary>
@@ -417,7 +422,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: use `VideoFrameLike` at both `main.ts` sites; make `PngFormat` an alias of `PixelFormatInfo` (or import it); add `type GeneratedByEntry` to the existing import; have `setDeliveryBusy(true)` return the `AbortSignal` it creates (or add a `beginDelivery(): AbortSignal`), which removes both assertions.
 - **Confidence it's safe**: **High**. The first three are type-only and erased at compile time; the last returns the object the next line already reads.
 - **Verification**: `npm run typecheck && npm run lint`.
-- **Status**: PARTLY APPLIED in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95): four of the five sites. The `ctx!` assertions in `src/lib/extract.ts` stay until DUP-1 removes them. Changed from the proposal: the delivery's interrupt comes from a new `beginDelivery()`, paired with an `endDelivery()` over one shared setter, rather than from `setDeliveryBusy(true)`, whose return type would have depended on its argument.
+- **Status**: APPLIED. Four of the five sites in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95); the `ctx!` assertions in `src/lib/extract.ts` went with DUP-1 in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96). Changed from the proposal: the delivery's interrupt comes from a new `beginDelivery()`, paired with an `endDelivery()` over one shared setter, rather than from `setDeliveryBusy(true)`, whose return type would have depended on its argument.
 
 </details>
 
@@ -560,8 +565,8 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 `CLAUDE.md` asks for one version bump and one changelog entry per pull request that touches `src/`, so each group below is meant as one pull request. All are internal: a single Internal entry each.
 
-1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`. **Applied** in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95) on 2026-12-20, CL-3 in part: 736 unit tests and 170 integration tests pass, as they did before the change at `b5abc8b`.
-2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2).
+1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`. **Applied** in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95) on 2026-12-20, CL-3 in part and completed by group 2: 736 unit tests and 170 integration tests pass, as they did before the change at `b5abc8b`.
+2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2). **Applied** in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96) on 2026-12-21: 737 unit tests pass (734 after CON-2, plus three new ones for `selectionKind` and `toFileDigest`) and 170 integration tests pass, as they did before the change at `773c9f5`.
 3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`.
 4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline.
 5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller.
