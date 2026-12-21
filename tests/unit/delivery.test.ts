@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultDeliveryMode, deliveryDirectories, fileBrowserUrl, uploadAssetPath } from "../../src/lib/delivery";
+import { defaultDeliveryMode, deliveryDirectories, fileBrowserUrl, selectionKind } from "../../src/lib/delivery";
 import type { BehEntities } from "../../src/lib/bidsPath";
 
 const beh: BehEntities = { sub: "1", ses: null, known: true, recording: "unused", date: "20260809", time: "224913" };
@@ -22,20 +22,6 @@ describe("deliveryDirectories", () => {
   });
 });
 
-describe("uploadAssetPath", () => {
-  it("joins the directory and file name", () => {
-    expect(uploadAssetPath("derivatives/clip-extractor/sub-1/beh", "sub-1_recording-20260809T224913Z_video.mp4")).toBe(
-      "derivatives/clip-extractor/sub-1/beh/sub-1_recording-20260809T224913Z_video.mp4",
-    );
-  });
-
-  it("sanitizes a directory segment carrying spaces and path separators, leaving an already-legal file name untouched", () => {
-    expect(uploadAssetPath("sourcedata/sub 1/beh/../beh", "sub-1_recording-20260809T224913Z_video.mp4")).toBe(
-      "sourcedata/sub+1/beh/beh/sub-1_recording-20260809T224913Z_video.mp4",
-    );
-  });
-});
-
 describe("fileBrowserUrl", () => {
   it("deep links into the archive's file browser at the upload's own directory", () => {
     expect(fileBrowserUrl("https://dandi.emberarchive.org", "000123", "derivatives/clip-extractor/sub-1/beh")).toBe(
@@ -55,5 +41,15 @@ describe("defaultDeliveryMode", () => {
 
   it("defaults to download with no available datasets (signed out, or none granted)", () => {
     expect(defaultDeliveryMode(0)).toBe("download");
+  });
+});
+
+describe("selectionKind", () => {
+  it("calls the player's range a snippet, the one name the selector and a delivery do not share", () => {
+    expect(selectionKind("video")).toBe("snippet");
+  });
+
+  it("calls the player's single frame a frame", () => {
+    expect(selectionKind("frame")).toBe("frame");
   });
 });

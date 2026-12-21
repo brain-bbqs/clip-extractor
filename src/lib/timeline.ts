@@ -37,9 +37,12 @@ export function clamp(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, value));
 }
 
+/** The frame rate assumed for a source that has not reported one, or reports none. */
+export const DEFAULT_FPS = 30;
+
 /** A half-width in frames, for a source running at `fps`. */
 export function windowHalfFrames(halfSeconds: number, fps: number): number {
-  return Math.max(1, Math.round(halfSeconds * (fps > 0 ? fps : 30)));
+  return Math.max(1, Math.round(halfSeconds * (fps > 0 ? fps : DEFAULT_FPS)));
 }
 
 /** How long a recording has to run before it is given the sliding window and its width control. */
@@ -52,7 +55,7 @@ export const WINDOW_MIN_SECONDS = 1800;
  * picked, leaving nothing to narrow it with, and would move the point at which the timeline changes
  * shape every time the width did. Half an hour on one track is still a track that can be aimed. */
 export function showsWindow(totalFrames: number, fps: number): boolean {
-  return totalFrames > WINDOW_MIN_SECONDS * (fps > 0 ? fps : 30);
+  return totalFrames > WINDOW_MIN_SECONDS * (fps > 0 ? fps : DEFAULT_FPS);
 }
 
 /** The window centred on `center`, clamped inside the recording. Never resized to fit: at either

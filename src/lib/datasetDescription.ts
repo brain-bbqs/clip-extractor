@@ -11,6 +11,7 @@
 import type { ArchiveConfig } from "@brain-bbqs/ember-client";
 import { findExistingAsset } from "./upload";
 import { DERIVATIVES_PIPELINE, SOURCEDATA_RAWBIDS } from "./bidsPath";
+import type { SelectionKind } from "./delivery";
 import {
   freshDerivativesDescription,
   freshRootDescription,
@@ -87,7 +88,7 @@ export function mergedDatasetDescriptions(
   existing: ExistingDatasetDescriptions,
   entry: GeneratedByEntry,
   sourceDataset: SourceDatasetEntry | null,
-  mode: "snippet" | "frame",
+  mode: SelectionKind,
   username: string | null,
 ): { root: DatasetDescription; derivatives: DatasetDescription; sourcedata: DatasetDescription } {
   return {

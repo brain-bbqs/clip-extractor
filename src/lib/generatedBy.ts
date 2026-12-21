@@ -1,4 +1,5 @@
 import { version as TOOL_VERSION } from "../../package.json";
+import { SELECTION_KINDS, type SelectionKind } from "./delivery";
 
 // BEP028-shaped provenance ("BIDS-Prov"), the convention `dataset_description.json`'s `GeneratedBy`
 // key uses to record which tool produced (part of) a dataset — see
@@ -155,11 +156,6 @@ export function mergeDatasetLinks(doc: DatasetDescription, key: string, target: 
   return { ...doc, DatasetLinks: { ...links, [key]: target } };
 }
 
-/** Capitalized, for a human-readable `Name`. */
-function selectionLabel(mode: "snippet" | "frame"): string {
-  return mode === "frame" ? "Frame" : "Snippet";
-}
-
 /** The study's own name — shared, verbatim or with a parenthetical suffix, by all three
  * `dataset_description.json` files a delivery may create fresh, so the three read as one related
  * set rather than three independently named datasets.
@@ -170,8 +166,8 @@ function selectionLabel(mode: "snippet" | "frame"): string {
  * would sit there permanently describing an instant that means nothing to everything added after
  * it. The delivery-level record of *when* lives where it belongs — the `date-`/`time-` directory
  * each delivery's own derivatives sit in (see lib/bidsPath.ts). */
-function studyName(mode: "snippet" | "frame"): string {
-  return `${selectionLabel(mode)} extracted using the Clip Extractor`;
+function studyName(mode: SelectionKind): string {
+  return `${SELECTION_KINDS[mode].label} extracted using the Clip Extractor`;
 }
 
 /** The dataset root's own `dataset_description.json`, created fresh only when none exists yet — an
@@ -180,7 +176,7 @@ function studyName(mode: "snippet" | "frame"): string {
  * here) says more about what this app put there. `DatasetType: "study"`: this root organizes source
  * (`sourcedata/rawbids/`), raw derivatives inputs, and derived output (`derivatives/`) together, per
  * BIDS's own convention for that. */
-export function freshRootDescription(mode: "snippet" | "frame"): Omit<DatasetDescription, "GeneratedBy"> {
+export function freshRootDescription(mode: SelectionKind): Omit<DatasetDescription, "GeneratedBy"> {
   return { Name: studyName(mode), BIDSVersion: BIDS_VERSION, DatasetType: "study" };
 }
 
@@ -190,13 +186,13 @@ export function freshRootDescription(mode: "snippet" | "frame"): Omit<DatasetDes
  * way `GeneratedBy` and `Authors` are folded in rather than written once at creation. The `Name`
  * matches the study's own, so the two read as the same delivery's two halves rather than unrelated
  * datasets. */
-export function freshDerivativesDescription(mode: "snippet" | "frame"): Omit<DatasetDescription, "GeneratedBy"> {
+export function freshDerivativesDescription(mode: SelectionKind): Omit<DatasetDescription, "GeneratedBy"> {
   return { Name: `${studyName(mode)} (Extracted)`, BIDSVersion: BIDS_VERSION, DatasetType: "derivative" };
 }
 
 /** `sourcedata/rawbids/dataset_description.json` — its own `DatasetType: "raw"`, so
  * `sourcedata/rawbids/` validates on its own as a complete BIDS dataset, independent of the dandiset
  * it sits inside (see lib/bidsPath.ts's module comment). */
-export function freshSourcedataDescription(mode: "snippet" | "frame"): Omit<DatasetDescription, "GeneratedBy"> {
+export function freshSourcedataDescription(mode: SelectionKind): Omit<DatasetDescription, "GeneratedBy"> {
   return { Name: `${studyName(mode)} (Original)`, BIDSVersion: BIDS_VERSION, DatasetType: "raw" };
 }

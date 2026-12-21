@@ -69,6 +69,10 @@ async function isListedOwner(cfg: ArchiveConfig, identifier: string, username: s
   return (owners ?? []).some((owner) => owner.username === username);
 }
 
+/** The signed-in account's own datasets, embargoed ones included, in one page of the archive's
+ * maximum size. The sandbox's destination list (lib/sandbox.ts) makes the same request. */
+export const OWNED_DANDISETS_PATH = "/dandisets/?user=me&embargoed=true&page_size=1000";
+
 /**
  * The embargoed datasets `username` is listed as an owner of.
  *
@@ -84,7 +88,7 @@ async function isListedOwner(cfg: ArchiveConfig, identifier: string, username: s
  */
 export async function listOwnedEmbargoedDandisets(cfg: ArchiveConfig, username: string): Promise<ArchiveDandiset[]> {
   if (!username) return [];
-  const resp = await apiFetch<DandisetListResponse>(cfg, "/dandisets/?user=me&embargoed=true&page_size=1000");
+  const resp = await apiFetch<DandisetListResponse>(cfg, OWNED_DANDISETS_PATH);
   const candidates = (resp?.results ?? [])
     .filter((d) => d.embargo_status === "EMBARGOED")
     .map((d) => ({
