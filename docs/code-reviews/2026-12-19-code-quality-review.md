@@ -154,7 +154,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### ARC-3: Values the markup and the code must agree on are bridged by casts <a id="arc-3"></a>
+#### ARC-3: Values the markup and the code must agree on are bridged by casts (APPLIED) <a id="arc-3"></a>
 
 <details>
 <summary>Medium confidence it's safe; index.html and src/main.ts</summary>
@@ -168,10 +168,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
   4. Extend `tests/unit/elements.test.ts` with one test per control asserting that the `data-*` values in `index.html` equal the list, and that `#slpFile`'s `accept` equals the table's keys. That test is what keeps the finding fixed.
 - **Confidence it's safe**: **Medium**. For every value in the markup today the behaviour is identical. Step 2 changes what happens for a value outside the list (ignored instead of passed through), which no markup produces. `tests/` is not type-checked (NV-1), so a spec relying on a renamed export would not be caught by `tsc`; a search shows none imports these names.
 - **Verification**: the baseline commands, with the unit count rising by the tests added in step 4; `grep -nE ' as (SelectorMode|SourceKind|DeliveryMode)\b' src/main.ts` prints nothing.
+- **Status**: APPLIED in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98), with three changes from the proposal. The checked wiring is a new `wireChoiceSeg` on top of `wireSeg`, because the window-width and speed controls carry numbers and keep the plain one. `SOURCE_KINDS` lives in `src/ui/elements.ts` rather than `src/main.ts`, so the test can import it. The pose formats are two small tables in `src/lib/match.ts`, `POSE_FILE_KINDS` (label and wording per format) and `POSE_FILE_EXTENSIONS` (extension to format), since four extensions lead to two formats. The unit count rises by 15: four tests in `tests/unit/elements.test.ts` and eleven for `poseFileKindOf`.
 
 </details>
 
-#### ARC-4: The source and pose slices of the state are listed field by field in five places <a id="arc-4"></a>
+#### ARC-4: The source and pose slices of the state are listed field by field in five places (APPLIED) <a id="arc-4"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/main.ts, 5 places</summary>
@@ -181,6 +182,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: split the literal into two frozen records, `EMPTY_SOURCE` and `EMPTY_POSE`, each typed `satisfies Pick<AppState, ...>`, build `state` from them, and have `unloadVideo` and `clearPose` call `Object.assign(state, EMPTY_SOURCE)` and `Object.assign(state, EMPTY_POSE)`. Extract `adoptPose(next: { pose; meta; name; kind; file; url })` holding the shared sequence, called by `loadPoseFile` and `applyMockSlp`. `blurRegions` stays out of `EMPTY_SOURCE`: `blurTool.clearRegions()` owns it.
 - **Confidence it's safe**: **Medium**. The assigned values are the same ones, in a different order within one synchronous function, and nothing reads `state` between the assignments (read: lines 708-747 call no function before the last assignment except `stopPlay()` and `state.backend?.close?.()`, which stay first). `applyMockSlp` omits the two log lines `loadPoseFile` writes, so `adoptPose` takes the log line as an argument or leaves it with the caller. The unit suite reaches little of `main.ts`; the evidence is the integration suite (`smoke.spec.ts:21`, `:48`, `overlay.spec.ts`, `mismatch.spec.ts`, `nwb.spec.ts`).
 - **Verification**: `npm run typecheck && npm run test:integration` (170 passed).
+- **Status**: APPLIED in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98), with two changes from the proposal. The two records are typed `satisfies Partial<AppState>` rather than `Pick<AppState, ...>`, so each field is listed once, and `state` still does not compile unless every field of `AppState` is given. `adoptPose` takes the pose's state fields under their own names and assigns them in one step; the two log lines stay with `loadPoseFile`.
 
 </details>
 
@@ -397,7 +399,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### CL-2: A pose file goes by two names <a id="cl-2"></a>
+#### CL-2: A pose file goes by two names (APPLIED) <a id="cl-2"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/main.ts and src/lib/match.ts</summary>
@@ -407,6 +409,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: rename the internal names to the `pose` vocabulary (`poseFile`, `poseName`, `poseKind`, `poseMeta`; `PoseSourceMeta`, `poseSourceMeta`, `poseVideoMismatches`, `poseVideoWarnings`; `MetadataMismatch.pose`). Leave alone everything a caller or a stored link can name: the `?slp=` parameter (`src/lib/urlState.ts:48`, `:71`), the element ids (`slpCard`, `slpToggle`, ...) that `index.html`, `src/style.css` and the specs use, and user-facing text that says SLEAP where it means SLEAP.
 - **Confidence it's safe**: **Medium**. A rename is mechanical under `tsc` within `src/`, but `tests/unit/match.test.ts` and `tests/unit/main.*.test.ts` import some of these names and no compiler configuration covers them (NV-1): a missed rename there fails at run time, not at typecheck. Count before renaming: `grep -rnE 'slpSourceMeta|slpVideoMismatches|slpVideoWarnings|SlpSourceMeta' tests | wc -l`.
 - **Verification**: `npm run typecheck && npm test && npm run test:integration`.
+- **Status**: APPLIED in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98), as proposed. The step toggle's two functions became `enablePoseStep` and `syncPoseStepEnabled`, since `syncPoseStep` already names something else. Left alone as planned, along with the `mock_slp` test parameter and the wording of log lines. The caveat about untyped tests was checked directly: type-checking `tests/` with a scratch configuration reports the same 24 errors before and after.
 
 </details>
 
@@ -571,7 +574,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 1. **Comments, types and leftovers**: CL-1, CL-3, DC-1, DC-2, DC-3, CON-4. No behaviour is touched; verify with `npm run typecheck && npm run lint && npm run format:check && npm test`. **Applied** in [#95](https://github.com/brain-bbqs/clip-extractor/pull/95) on 2026-12-20, CL-3 in part and completed by group 2: 736 unit tests and 170 integration tests pass, as they did before the change at `b5abc8b`.
 2. **Local consolidations in `src/lib/`**: DUP-1, DUP-2, CON-2, CON-5, ARC-2. Verify with `npm run typecheck && npm test && npm run build` (the unit count drops to 734 with CON-2). **Applied** in [#96](https://github.com/brain-bbqs/clip-extractor/pull/96) on 2026-12-21: 737 unit tests pass (734 after CON-2, plus three new ones for `selectionKind` and `toFileDigest`) and 170 integration tests pass, as they did before the change at `773c9f5`.
 3. **Shared helpers and the backend record**: CON-1, CON-3, then CL-4 on top of CON-3. Verify with the full baseline, including `npm run test:integration`. **Applied** in [#97](https://github.com/brain-bbqs/clip-extractor/pull/97) on 2026-12-21: 737 unit tests and 170 integration tests pass, as they did before the change at `6d41a97`.
-4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline.
+4. **State and markup**: ARC-4, ARC-3, then CL-2 (renames last, so earlier diffs stay readable). Verify with the full baseline. **Applied** in [#98](https://github.com/brain-bbqs/clip-extractor/pull/98) on 2026-12-21, one commit per finding: 752 unit tests pass (the 737 from before plus 15 new ones) and 170 integration tests pass, as they did before the change at `020d227`.
 5. **`src/main.ts` extractions**: ARC-1, one module per pull request, each verified with the full baseline. Later groups build on the earlier ones: ARC-4's `adoptPose` and DC-1's simpler return types make the moved code smaller.
 6. **Tests**: DUP-3, after NV-1 is decided, so the helper change is type-checked.
 
