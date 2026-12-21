@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.12
+
+#### 🏠 Internal
+
+- Moved sign-in, the upload destination picker and the human-subjects warning out of the app's entry module into a module of their own, the last step of splitting that module up; the app behaves as before. ([#102](https://github.com/brain-bbqs/clip-extractor/pull/102))
+
 ## 1.7.11
 
 #### 🏠 Internal
