@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slpSourceMeta, slpVideoMismatches, slpVideoWarnings, type LoadedVideoMeta } from "../../src/lib/match";
+import { poseFileKindOf, slpSourceMeta, slpVideoMismatches, slpVideoWarnings, type LoadedVideoMeta } from "../../src/lib/match";
 import type { SleapLabels, SleapVideo } from "../../src/lib/types";
 
 /** A `.slp` whose video records the full `[frames, height, width, channels]` shape. */
@@ -235,5 +235,22 @@ describe("slpVideoWarnings", () => {
     const meta = slpSourceMeta(labels({ filename: "mice.mp4" }, [0]), 1100);
 
     expect(slpVideoWarnings(meta, VIDEO, ".nwb")).toEqual([]);
+  });
+});
+
+describe("poseFileKindOf", () => {
+  it.each([
+    ["labels.slp", ".slp"],
+    ["predictions.nwb", ".nwb"],
+    ["labels.h5", ".slp"],
+    ["labels.hdf5", ".slp"],
+    ["LABELS.NWB", ".nwb"],
+    ["session.v2.slp", ".slp"],
+  ] as const)("reads %s as a %s file", (name, kind) => {
+    expect(poseFileKindOf(name)).toBe(kind);
+  });
+
+  it.each(["clip.mp4", "labels", "labels.nwb?download=1", "labels.slp.txt", ""])("takes %j for no pose file at all", (name) => {
+    expect(poseFileKindOf(name)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import * as sio from "@talmolab/sleap-io.js";
 // the IIFE build, hence the path into node_modules.
 import h5wasmScript from "../node_modules/h5wasm/dist/iife/h5wasm.js?url";
 import changelog from "../CHANGELOG.md?raw";
-import { getElements } from "./ui/elements";
+import { getElements, SOURCE_KINDS, type SourceKind } from "./ui/elements";
 import {
   bindAccountMenu,
   bindDropzone,
@@ -62,6 +62,8 @@ import {
 import { setMessage } from "./ui/linkify";
 import { drawPose, labelsToPose } from "./lib/pose";
 import {
+  POSE_FILE_KINDS,
+  poseFileKindOf,
   slpSourceMeta,
   slpVideoMismatches,
   slpVideoWarnings,
@@ -101,6 +103,7 @@ import {
   deliveryDirectories,
   fileBrowserUrl,
   selectionKind,
+  DELIVERY_MODES,
   type DeliveryDirectories,
   type DeliveryMode,
   type SelectionKind,
@@ -157,6 +160,7 @@ import {
   synthesizeVideoFile,
   type TestInjection,
 } from "./lib/testInjection";
+import { SELECTOR_MODES } from "./lib/types";
 import type { PoseInstance, PoseModel, SelectorMode, SleapLabels, SleapVideoBackend, VideoFrameLike } from "./lib/types";
 
 // Injected at build time from package.json's version (see configs/vite.config.ts).
@@ -878,11 +882,10 @@ function recheckPose(): void {
   showSlpWarnings(state.slpName, video, slpVideoWarnings(state.slpMeta, video, state.slpKind));
 }
 
-/** Which reader a pose file goes to. NWB is HDF5 underneath just as a `.slp` is, so nothing but the
- * extension separates them here; `.h5`/`.hdf5` stay with SLEAP, where they have always meant a
- * `.slp` under a different name. */
+/** Which reader a pose file goes to (see lib/match.ts's `POSE_FILE_EXTENSIONS`). A name that
+ * carries none of those extensions, as a pose file named by a URL may, goes to SLEAP's. */
 function poseFileKind(name: string): PoseFileKind {
-  return /\.nwb$/i.test(name) ? ".nwb" : ".slp";
+  return poseFileKindOf(name) ?? ".slp";
 }
 
 /** An `.nwb`'s bytes, whether it was dropped in or named by a URL. Unlike the `.slp` path — where
@@ -901,7 +904,7 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
   // toggled off — reveal the step so the load has somewhere visible to land.
   enableSlpStep();
   const kind = poseFileKind(name);
-  log(`Parsing ${kind === ".nwb" ? "NWB" : "SLP"}: ${name}…`);
+  log(`Parsing ${POSE_FILE_KINDS[kind].label}: ${name}…`);
   try {
     let labels: SleapLabels;
     // Only ndx-pose predictions have a series to measure, and only they need it: everything else
@@ -952,8 +955,7 @@ async function loadPoseFile(source: File | string, name: string): Promise<void> 
     // A file that could not be read has to say so on the card too: the console is not where someone
     // dropping a pose file is looking, and a silent failure is indistinguishable from a check that
     // never ran.
-    const expected = kind === ".nwb" ? "an NWB pose file" : "a SLEAP labels file";
-    showSlpError(`"${name}" could not be read as ${expected}.`, [friendlyError(e)]);
+    showSlpError(`"${name}" could not be read as ${POSE_FILE_KINDS[kind].expected}.`, [friendlyError(e)]);
     log(`SLP error: ${errorMessage(e)}`, "err");
     console.error(e);
   }
@@ -1990,6 +1992,16 @@ function wireSeg(segEl: HTMLElement, apply: (value: string) => void): void {
   });
 }
 
+/** The same for a control over a closed set: `apply` is handed only a value `choices` contains, as
+ * the set's own type. A `data-*` value the code does not know is not passed on as something the
+ * type says cannot exist (tests/unit/elements.test.ts keeps the markup from carrying one). */
+function wireChoiceSeg<T extends string>(segEl: HTMLElement, choices: readonly T[], apply: (choice: T) => void): void {
+  wireSeg(segEl, (value) => {
+    const choice = choices.find((known) => known === value);
+    if (choice !== undefined) apply(choice);
+  });
+}
+
 // Marks the button carrying `value` active — used by wireSeg and by programmatic switches
 // (e.g. a ?url= param selecting the EMBER pane). aria-pressed carries the same state to screen
 // readers, which otherwise hear an unremarkable row of buttons.
@@ -2001,10 +2013,9 @@ function selectSeg(segEl: HTMLElement, value: string | undefined): void {
   });
 }
 
-wireSeg(els.modeSeg, (v) => setMode(v as SelectorMode));
+wireChoiceSeg(els.modeSeg, SELECTOR_MODES, setMode);
 
 // Source toggle: local file (dropzone), browse EMBER, or stream a URL.
-type SourceKind = "local" | "browse" | "ember";
 function setSrcPane(src: SourceKind): void {
   els.localPane.hidden = src !== "local";
   els.browsePane.hidden = src !== "browse";
@@ -2013,7 +2024,7 @@ function setSrcPane(src: SourceKind): void {
   // somebody actually opens the pane.
   if (src === "browse" && !browsePane.opened()) void browsePane.refresh();
 }
-wireSeg(els.srcSeg, (v) => setSrcPane(v as SourceKind));
+wireChoiceSeg(els.srcSeg, SOURCE_KINDS, setSrcPane);
 
 function loadFromEmberUrl(): void {
   const url = els.emberUrl.value.trim();
@@ -2151,7 +2162,7 @@ window.addEventListener("keydown", (e) => {
 // File loading (dropzone mirrors bbqs-uploader's picker)
 // ============================================================
 function loadDroppedFile(f: File): void {
-  if (/\.(slp|nwb|h5|hdf5)$/i.test(f.name)) void loadPoseFile(f, f.name);
+  if (poseFileKindOf(f.name)) void loadPoseFile(f, f.name);
   else void loadVideo(f, f.name);
 }
 
@@ -2486,8 +2497,8 @@ function applyDeliveryMode(): void {
   setDeliveryMode(mode);
 }
 
-wireSeg(els.deliverSeg, (v) => {
-  storedDeliveryMode = v as DeliveryMode;
+wireChoiceSeg(els.deliverSeg, DELIVERY_MODES, (mode) => {
+  storedDeliveryMode = mode;
   setDeliveryMode(storedDeliveryMode);
   saveSettings();
 });

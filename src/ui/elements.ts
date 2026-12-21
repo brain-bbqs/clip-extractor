@@ -1,5 +1,10 @@
 import { getWhatsNewElements, required } from "@brain-bbqs/ui";
 
+/** The panes of the source picker: a local file, the archive browser, or a URL to stream. These are
+ * the `data-src` values of `#srcSeg`'s buttons; tests/unit/elements.test.ts holds the two together. */
+export const SOURCE_KINDS = ["local", "browse", "ember"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
 // The header and footer (theme toggle, account menu, version stamp) are the shared shell's, looked
 // up by getShellElements() from @brain-bbqs/ui, whose default ids are this app's.
 export function getElements() {

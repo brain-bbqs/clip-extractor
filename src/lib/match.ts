@@ -51,9 +51,33 @@ export interface MetadataMismatch {
   video: string;
 }
 
-/** How to name the loaded file in a notice the reader sees. The two formats say different things
- * about the same pair, so the notices name the one in hand rather than a generic "pose file". */
-export type PoseFileKind = ".slp" | ".nwb";
+/** The pose formats the app reads, with how to name each in a notice the reader sees. The two
+ * formats say different things about the same pair, so the notices name the one in hand rather than
+ * a generic "pose file": `label` where a line is about the format, `expected` where a file could not
+ * be read as it. */
+export const POSE_FILE_KINDS = {
+  ".slp": { label: "SLP", expected: "a SLEAP labels file" },
+  ".nwb": { label: "NWB", expected: "an NWB pose file" },
+} as const;
+export type PoseFileKind = keyof typeof POSE_FILE_KINDS;
+
+/** Every extension a pose file may carry, and the reader it goes to. NWB is HDF5 underneath just as
+ * a `.slp` is, so nothing but the extension separates them; `.h5`/`.hdf5` stay with SLEAP, where they
+ * have always meant a `.slp` under a different name. The pose file picker's `accept` lists these same
+ * extensions; tests/unit/elements.test.ts holds the two together. */
+export const POSE_FILE_EXTENSIONS: Readonly<Partial<Record<string, PoseFileKind>>> = {
+  ".slp": ".slp",
+  ".nwb": ".nwb",
+  ".h5": ".slp",
+  ".hdf5": ".slp",
+};
+
+/** The pose format a file's name says it is, whatever the case of its extension, or null for a name
+ * that carries none of the extensions above. */
+export function poseFileKindOf(name: string): PoseFileKind | null {
+  const extension = /\.[^./\\]+$/.exec(name)?.[0].toLowerCase() ?? "";
+  return POSE_FILE_EXTENSIONS[extension] ?? null;
+}
 
 /** fps is stored as a float and re-derived from the container on load, so 29.97 against 30 is a
  * rounding difference rather than a different recording. Only a gap wider than this is worth
