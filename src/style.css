@@ -947,7 +947,7 @@ img.seg-icon {
   border-radius: 0;
   background: var(--ok);
 }
-/* Hour gradations: landmarks across the recording, thinned by main.ts to what the bar can hold. */
+/* Hour gradations: landmarks across the recording, thinned by ui/timelineControls.ts to what the bar can hold. */
 .over-ruler {
   position: relative;
   height: 17px;
