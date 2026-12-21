@@ -1,7 +1,7 @@
 import { friendlyError as friendlyArchiveError, type FriendlyMessages } from "@brain-bbqs/ember-client";
 
 /** Where this app's wording differs from the shared defaults: a delivery adds assets to a dataset. */
-export const CLIP_EXTRACTOR_MESSAGES: FriendlyMessages = {
+const CLIP_EXTRACTOR_MESSAGES: FriendlyMessages = {
   403: "Permission denied: your account cannot add assets to this dataset.",
 };
 

@@ -155,7 +155,7 @@ import {
   synthesizeVideoFile,
   type TestInjection,
 } from "./lib/testInjection";
-import type { PoseInstance, PoseModel, SelectorMode, SleapLabels, SleapVideoBackend } from "./lib/types";
+import type { PoseInstance, PoseModel, SelectorMode, SleapLabels, SleapVideoBackend, VideoFrameLike } from "./lib/types";
 
 // Injected at build time from package.json's version (see configs/vite.config.ts).
 declare const __APP_VERSION__: string;
@@ -292,7 +292,7 @@ interface AppState {
   /** Areas blurred out of everything extracted from this video, in source pixels. Placed with the
    * blur tool under the player, which the human-subjects gate reveals (see below). */
   blurRegions: BlurRegion[];
-  curBitmap: ImageBitmap | ImageData | ArrayBuffer | { buffer: ArrayBufferLike } | null;
+  curBitmap: VideoFrameLike | null;
 }
 
 const state: AppState = {
@@ -1232,7 +1232,7 @@ let shiftAnchor: number | null = null;
  * well have come in while this frame decoded — during playback, that is every frame that takes
  * longer than a frame period — and pulling the playhead back onto this one meant the next step was
  * taken from behind, so the picture went backwards a frame as often as a frame was late. */
-function showFrame(frame: NonNullable<AppState["curBitmap"]>, at: number, copy: boolean): void {
+function showFrame(frame: VideoFrameLike, at: number, copy: boolean): void {
   state.curBitmap = frame;
   shownFromProxy = copy;
   // A frame due that reached the screen, which is what the lag meter counts against the frames due.
@@ -2558,12 +2558,15 @@ async function refreshHumanSubjectsGate(): Promise<void> {
   renderHumanSubjectsBanner();
 }
 
-/** What a status line can be saying: a caption about what to do next (no class), or one of the three
- * outcomes a finished delivery leaves behind — it worked, it failed, or the visitor stopped it. */
-type StatusClass = "" | "ok" | "err" | "stopped";
+/** The three outcomes a finished delivery leaves behind: it worked, it failed, or the visitor stopped
+ * it. The one list behind both the type the setters take and the test in `showsOutcome`. */
+const OUTCOME_CLASSES = ["ok", "err", "stopped"] as const;
 
-/** The class every status line carries, plus whichever outcome class it is showing. `showsOutcome`
- * below reads these back, so all three setters have to spell them the same way. */
+/** What a status line can be saying: a caption about what to do next (no class), or one of those
+ * outcomes. */
+type StatusClass = "" | (typeof OUTCOME_CLASSES)[number];
+
+/** The class every status line carries, plus whichever outcome class it is showing. */
 function applyHintClass(el: HTMLElement, cls: StatusClass): void {
   el.className = cls ? `hint ${cls}` : "hint";
 }
@@ -2593,7 +2596,7 @@ function setStatusLink(el: HTMLElement, message: string, href: string, linkText:
  * where the upload landed, or why one failed — rather than a caption about what to do next. Those
  * are the only lines worth keeping: everything else is recomputed on any UI change. */
 function showsOutcome(el: HTMLElement): boolean {
-  return el.classList.contains("ok") || el.classList.contains("err") || el.classList.contains("stopped");
+  return OUTCOME_CLASSES.some((cls) => el.classList.contains(cls));
 }
 
 /** Retires both routes' outcome lines, once what they described has stopped being true: a different
@@ -2734,13 +2737,28 @@ function updateDeliveryPreview(): void {
   els.downloadPreviewName.textContent = bundleFileName(state.sourceArchive?.dandisetId ?? null);
 }
 
-function setDeliveryBusy(busy: boolean): void {
+/** Starts a delivery and hands back the interrupt it runs under. Each route holds that signal
+ * locally: its unwind still needs it after `endDelivery` has dropped the controller. */
+function beginDelivery(): AbortSignal {
+  // A fresh interrupt per delivery, dropped again once it is over: an aborted one left in place
+  // would stop the next delivery before it had drawn a single frame.
+  const abort = new AbortController();
+  setRunningDelivery(abort);
+  return abort.signal;
+}
+
+/** Ends the running delivery, however it went. */
+function endDelivery(): void {
+  setRunningDelivery(null);
+}
+
+/** The one place the page learns that a delivery has started (its interrupt) or is over (null). */
+function setRunningDelivery(abort: AbortController | null): void {
+  const busy = abort !== null;
   deliveryBusy = busy;
   // Starting a delivery retires the last one's line, so the two are never on screen together.
   if (busy) clearDeliveryOutcomes();
-  // A fresh interrupt per delivery, dropped again once it is over: an aborted one left in place
-  // would stop the next delivery before it had drawn a single frame.
-  deliveryAbort = busy ? new AbortController() : null;
+  deliveryAbort = abort;
   if (!busy) runningDeliveryStatus = null;
   updateDeliveryGate();
   // An extraction reads the blur areas as it runs, so the tool is held still until it is finished.
@@ -2873,23 +2891,10 @@ async function uploadOne(cfg: ArchiveConfig, file: DeliverableFile, signal: Abor
   log(`Uploaded ${file.path}`, "ok");
 }
 
-/** A loaded `.slp` that was checksummed, and delivered too when `path` is set. */
-interface DeliveredSlp {
-  digest: BlobDigest;
-  path: string | null;
-}
-
-/** The rendered pose-overlay companion to a selection, once delivered. */
-interface DeliveredOverlay {
-  media: ExtractedMedia;
-  path: string;
-  digest: BlobDigest;
-}
-
 /**
  * Renders the selection with the pose drawn into the pixels, so it can be looked at without a viewer
- * that understands `.slp`. Null when no annotations are loaded, since there would be nothing to draw.
- * Deliberately not tied to the "include the original content" toggle: this is a view of the
+ * that understands `.slp`. Does nothing when no annotations are loaded, since there would be nothing
+ * to draw. Deliberately not tied to the "include the original content" toggle: this is a view of the
  * selection, not a copy of a source.
  */
 async function deliverOverlay(
@@ -2901,9 +2906,9 @@ async function deliverOverlay(
   blur: BlurRegion[],
   onProgress: ExtractProgress,
   signal: AbortSignal,
-): Promise<DeliveredOverlay | null> {
+): Promise<void> {
   const pose = els.slpToggle.checked ? state.pose : null;
-  if (!pose) return null;
+  if (!pose) return;
   const label = "the pose overlay";
   // Drawing an overlay is the slowest thing this app does — every frame decoded, drawn and encoded
   // — so a second delivery of the same selection and the same pose re-uses the one already drawn.
@@ -2940,7 +2945,6 @@ async function deliverOverlay(
   });
   const sidecarPath = uploadAssetPath(directory, sidecarFileName(entities.beh, entities.mode, "overlay"));
   await deliverJson(deliver, sidecarPath, "the pose overlay's sidecar", sidecar, onProgress, signal);
-  return { media, path, digest };
 }
 
 /** Checksums the source video, and hands it over when the toggle asks for it. The checksum is taken
@@ -3023,20 +3027,20 @@ async function deliverAnnotationFile(
   directory: string,
   onProgress: ExtractProgress,
   signal: AbortSignal,
-): Promise<DeliveredSlp | null> {
+): Promise<void> {
   const slpFile = state.slpFile;
-  if (!slpFile) return null;
+  if (!slpFile) return;
   const label = "the annotations";
   const digest = await annotationDigestOnce(`pose-${poseGeneration}`, () => checksumFor(slpFile, label, onProgress, signal));
-  if (!els.uploadOriginal.checked) return { digest, path: null };
+  if (!els.uploadOriginal.checked) return;
   const path = uploadAssetPath(directory, verbatimFilename(slpFile.name));
   await deliver({ blob: slpFile, path, contentType: slpFile.type || "application/octet-stream", label, digest });
-  return { digest, path };
 }
 
 /** Writes a companion sidecar beside an already-delivered file: same base name, `.json` in place of
- * its extension. Shared by the source video and the `.slp`, neither of which is itself a BEP047
- * media file this app produced — see lib/provenance.ts's buildCompanionSidecar. */
+ * its extension. For the copy of the source video, which is not itself a BEP047 media file this app
+ * produced — see lib/provenance.ts's buildCompanionSidecar. The pose file gets none, for the reason
+ * `deliverAnnotationFile` gives. */
 async function deliverSidecar(
   deliver: DeliverFile,
   directory: string,
@@ -3084,10 +3088,10 @@ interface AssembleParams {
   /** Runs once after extraction, before the first file is handed over — where the upload route
    * refreshes its token, so a long encode cannot age it out mid-transfer. */
   onReady?: () => Promise<void>;
-  /** Reads whichever of the two `dataset_description.json` files (see lib/datasetDescription.ts)
+  /** Reads whichever of the three `dataset_description.json` files (see lib/datasetDescription.ts)
    * already exist at the destination, so this delivery's `GeneratedBy` entry folds into them rather
    * than replacing whatever another pipeline already recorded there. Omitted for a saved bundle,
-   * which has no archive to read one from — its two files are always written fresh. */
+   * which has no archive to read one from — its three files are always written fresh. */
   existingDescriptions?: () => Promise<ExistingDatasetDescriptions>;
   deliver: DeliverFile;
   onProgress: ExtractProgress;
@@ -3097,7 +3101,6 @@ interface AssembleParams {
 }
 
 interface AssembledSelection {
-  entities: AssetEntities;
   directories: DeliveryDirectories;
   createdAt: Date;
 }
@@ -3105,9 +3108,9 @@ interface AssembledSelection {
 /**
  * Extracts the current selection and hands every file it produces to `deliver`, in the order they
  * are meant to land: the selection itself, its pose overlay and their sidecars, the original
- * content, then both `dataset_description.json` files this delivery's `GeneratedBy` entry belongs
- * in. Both routes come through here, which is what makes a saved bundle hold exactly what an upload
- * would have written.
+ * content, then the three `dataset_description.json` files this delivery's `GeneratedBy` entry
+ * belongs in. Both routes come through here, which is what makes a saved bundle hold exactly what an
+ * upload would have written.
  */
 async function assembleSelection(params: AssembleParams): Promise<AssembledSelection> {
   const { backend, onProgress, signal } = params;
@@ -3117,8 +3120,8 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
     throwIfInterrupted(signal);
     await params.deliver(file);
   };
-  // One instant for the whole delivery, so the `recording-<label>` entity every file shares and the
-  // sidecar's own `created_at` name the same moment.
+  // One instant for the whole delivery: it becomes the `recording-<label>` entity every file shares,
+  // and the save route stamps its bundle's entries with it.
   const createdAt = new Date();
   const entities = currentEntities(createdAt);
   const { mode: kind, inFrame: lo, outFrame: hi, beh } = entities;
@@ -3145,8 +3148,9 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
 
   const provenanceInput: ProvenanceInput = { description: els.selectionDescription.value };
 
-  // The sidecar the extracted clip/frame itself carries: BEP047's own technical keys, a BEP028
-  // `GeneratedBy` entry, and the description typed for this delivery — see lib/provenance.ts.
+  // The sidecar the extracted clip/frame itself carries: the description typed for this delivery,
+  // the file's checksums and BEP047's own technical keys (see lib/provenance.ts). Its `GeneratedBy`
+  // entry goes into the `dataset_description.json` files below instead.
   const technical = pictureTechnicalFields(kind, hi - lo + 1, media.technical);
   const sidecar = buildBehSidecar(provenanceInput, technical, {
     md5: mediaDigest.md5,
@@ -3168,9 +3172,8 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
   const existing = (await params.existingDescriptions?.()) ?? { root: null, derivatives: null, sourcedata: null };
   const generatedByEntry = buildGeneratedByEntry();
   const sourceDataset = buildSourceDatasetEntry(currentConfig().api, state.sourceArchive);
-  // Read off the module-level identity rather than `provenanceInput.user` (which is only ever set on
-  // the upload route, since that field also drives the sidecar's own `uploaded_by`): a visitor can be
-  // signed in while using Export, and deserves the same credit there.
+  // Read off the module-level identity, which is set whichever route is used: a visitor can be
+  // signed in while using Export, and deserves the same credit in `Authors` there.
   const descriptions = mergedDatasetDescriptions(existing, generatedByEntry, sourceDataset, kind, currentUser?.username ?? null);
   for (const [path, doc] of [
     [DATASET_DESCRIPTION_PATH, descriptions.root],
@@ -3180,7 +3183,7 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
     await deliverJson(deliver, path, path, doc, onProgress, signal);
   }
 
-  return { entities, directories, createdAt };
+  return { directories, createdAt };
 }
 
 /** Exports the selection as a `.tar.gz` holding the same files, at the same paths, an upload would
@@ -3189,11 +3192,10 @@ async function assembleSelection(params: AssembleParams): Promise<AssembledSelec
 async function runDownload(): Promise<void> {
   const backend = state.backend;
   if (!backend) return;
-  setDeliveryBusy(true);
+  // The interrupt this delivery runs under, held locally: the unwind below still needs it after the
+  // flag — and the controller with it — has been dropped.
+  const signal = beginDelivery();
   runningDeliveryStatus = els.downloadStatus;
-  // The interrupt setDeliveryBusy just raised, held locally: the unwind below still needs it after
-  // the flag — and the controller with it — has been dropped.
-  const { signal } = deliveryAbort!;
   try {
     const bundled: BundleEntry[] = [];
     const { createdAt } = await assembleSelection({
@@ -3220,11 +3222,11 @@ async function runDownload(): Promise<void> {
     throwIfInterrupted(signal);
     const filename = bundleFileName(state.sourceArchive?.dandisetId ?? null);
     saveBlob(bundle, filename);
-    setDeliveryBusy(false);
+    endDelivery();
     setStatusNaming(els.downloadStatus, "Exported ", filename, ` (${bundled.length} files, ${bytes(bundle.size)})`, "ok");
     log(`Exported ${filename} (${bundled.length} files, ${bytes(bundle.size)})`, "ok");
   } catch (e) {
-    setDeliveryBusy(false);
+    endDelivery();
     // A stopped export is not a failed one: nothing was written anywhere, and the card goes back to
     // where it was so the selection can be adjusted and exported again.
     if (isInterruption(e)) {
@@ -3241,15 +3243,14 @@ async function runDownload(): Promise<void> {
 async function runUpload(): Promise<void> {
   const backend = state.backend;
   if (!backend) return;
-  // Set after setDeliveryBusy, which retires the previous delivery — and would otherwise retire this
+  // See runDownload: the interrupt this delivery runs under, held past the point the flag is dropped.
+  const signal = beginDelivery();
+  // Set after beginDelivery, which retires the previous delivery — and would otherwise retire this
   // one's flag with it.
-  setDeliveryBusy(true);
   uploadSubmitted = true;
   updateDeliveryGate();
   setUploadProgress(0);
   runningDeliveryStatus = els.uploadStatus;
-  // See runDownload: the interrupt this delivery runs under, held past the point the flag is dropped.
-  const { signal } = deliveryAbort!;
   // What a stop would leave behind. Registered assets are not withdrawn — the bytes are in the
   // dataset the moment the archive validates them — so the count is what the outcome line reports.
   let registered = 0;
@@ -3263,8 +3264,8 @@ async function runUpload(): Promise<void> {
         await ensureFreshOAuth();
         const cfg = currentConfig();
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
-        // The sidecar names the uploader, so resolve the account here if the header's own lookup has
-        // not landed (or was never made) yet.
+        // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
+        // account here if the header's own lookup has not landed (or was never made) yet.
         currentUser ??= await fetchArchiveUser(cfg).catch(() => null);
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
@@ -3281,7 +3282,7 @@ async function runUpload(): Promise<void> {
     });
 
     const cfg = currentConfig();
-    setDeliveryBusy(false);
+    endDelivery();
     setUploadProgress(1, true);
     // Deliberately terse: uploadOne() has already logged every asset path to the console, and the
     // link goes straight to this upload's own derivatives directory in the archive's file browser.
@@ -3296,7 +3297,7 @@ async function runUpload(): Promise<void> {
   } catch (e) {
     // Back on offer: an upload that failed, or one the visitor stopped, is worth pressing again.
     uploadSubmitted = false;
-    setDeliveryBusy(false);
+    endDelivery();
     setUploadProgress(null);
     if (isInterruption(e)) {
       // Whatever had already gone up stays there, under this delivery's own `recording-` stamp; the
@@ -3478,7 +3479,8 @@ async function applyMockReady(injection: TestInjection): Promise<void> {
  * path (frame decode, timeline, delivery panes) runs against it unmodified. `mock_video_long` takes
  * the sparse, fast-to-build path instead (see `synthesizeLongVideoFile`) — the two are mutually
  * exclusive, since both stand in for the same drop. `&from_ember` gives the mock video a fixed,
- * BIDS-entity-shaped source path/URL instead (see lib/testInjection.ts's `fromEmberSourcePath`),
+ * BIDS-entity-shaped source path/URL instead (see lib/testInjection.ts's `fromEmberArchiveSource`
+ * and `fromEmberSourceUrl`),
  * previewing the more advanced metadata an archive-sourced delivery carries — a real `URL` in
  * `SourceDatasets`, a known subject/session in the derivatives path — rather than the `sub-unknown`,
  * no-URL fallback `&from_local` (the default, and still the common "dropped locally" case) previews. */

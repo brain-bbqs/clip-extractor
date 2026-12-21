@@ -9,8 +9,8 @@ import { version as TOOL_VERSION } from "../../package.json";
 // `GeneratedBy` of their own, since repeating the same entry on every file would only restate what
 // the dataset already says about which tool produced it.
 
-export const TOOL_NAME = "clip-extractor";
-export const TOOL_CODE_URL = "https://github.com/brain-bbqs/clip-extractor";
+const TOOL_NAME = "clip-extractor";
+const TOOL_CODE_URL = "https://github.com/brain-bbqs/clip-extractor";
 
 // Field order below (Name, then Description, then the version-y stuff) is deliberate, not just
 // declaration order: object literals preserve insertion order through JSON.stringify, and every
@@ -91,7 +91,7 @@ export interface DatasetDescription {
 }
 
 /** The BIDS version these sidecars and `dataset_description.json` files are written against. */
-export const BIDS_VERSION = "1.10.0";
+const BIDS_VERSION = "1.10.0";
 
 function sameEntry(a: GeneratedByEntry, b: GeneratedByEntry): boolean {
   return a.Name === b.Name && a.Version === b.Version;

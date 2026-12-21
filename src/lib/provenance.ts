@@ -7,8 +7,10 @@ import type { SourceDatasetEntry } from "./generatedBy";
 // This used to also carry a free-standing, ad hoc "clip-extractor" provenance record (who uploaded
 // it, exactly which frames, what was blurred, …) nested under its own key. That record is gone —
 // proper W3C PROV records are a later PR's job, and the ad hoc shape here was never going to be how
-// that gets done — so this module is left with just what the sidecar's standards-facing keys
-// (`Description`, `Checksum`, `GeneratedBy`, `SourceDatasets`) actually need.
+// that gets done — so a sidecar now holds only `Description`, `Checksum`, a companion's `Sources` and
+// BEP047's technical keys. `GeneratedBy` and `SourceDatasets` are written to
+// `dataset_description.json` instead (see lib/datasetDescription.ts); this module still builds the
+// `SourceDatasets` entry that goes there.
 
 /** What a sidecar's own builders need to know about this delivery — only the description typed for
  * it, now that no free-standing provenance record travels with it and the source video's own
@@ -40,11 +42,9 @@ export function buildSourceDatasetEntry(api: string, source: ArchiveSource | nul
 //
 // BEP047 (https://github.com/bids-standard/bids-specification/pull/2231) defines a handful of
 // standard technical keys for a behavioral recording's sidecar (`RecordingDuration`,
-// `VideoFrameRate`, `ImageWidth`, …) but says nothing about the rich, tool-specific detail this app
-// has always recorded — what was blurred, who uploaded it, which archive asset the source checksums
-// against. Rather than inventing a second file for that (the very thing this shape is meant to
-// avoid — see CLAUDE.md's brief for this change), it travels in the same sidecar, namespaced under
-// this app's own key so nothing here is mistaken for part of the BEP047 vocabulary itself.
+// `VideoFrameRate`, `ImageWidth`, …). A sidecar written here carries those after its `Description`
+// and `Checksum` (and a companion's `Sources`). The tool-specific detail this app once nested under a
+// key of its own (what was blurred, who uploaded it) is no longer written: see this module's header.
 
 /** Everything about a video/image's technical properties this app only ever has best-effort — never
  * guessed when unknown, so every field here is optional and omitted rather than invented (see
@@ -161,8 +161,8 @@ export function imageTechnicalFields(width: number, height: number, detail: Tech
  * video's own copy ever does — see {@link AudioDetail}. */
 export type MediaTechnicalFields = (VideoTechnicalFields | ImageTechnicalFields) & AudioTechnicalFields;
 
-/** A blob's own digests, in the shape a sidecar's `Checksum` field takes — see `checksumField`. Named
- * a sidecar's `Checksum` names all three of a file's digests, not just the one the archive uses. */
+/** A blob's own digests, as `checksumField` takes them to write a sidecar's `Checksum`: all three of
+ * a file's digests, not just the one the archive uses. */
 export interface FileDigest {
   md5: string;
   sha256: string;
