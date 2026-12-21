@@ -1,6 +1,6 @@
 // A lighter copy of the marked range, for a player that cannot keep up with the recording itself.
 //
-// Reading ahead (see main.ts's transport section) takes the decoder's worst case out of playback,
+// Reading ahead (see ui/transport.ts) takes the decoder's worst case out of playback,
 // but it cannot make a decoder faster than it is. A phone handed a 1080p recording at 60 frames a
 // second can be short of decoding it in real time however cleverly it is asked, and a loop pays that
 // again on every pass once the range outgrows the decoded-frame cache. The answer here is the one an
