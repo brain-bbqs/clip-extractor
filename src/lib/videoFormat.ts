@@ -84,7 +84,8 @@ export async function videoFormatInfo(blob: Blob): Promise<TechnicalDetail> {
     const track = await input.getPrimaryVideoTrack();
     if (!track) return {};
     const detail: TechnicalDetail = {};
-    if (track.codec) detail.codec = track.codec;
+    const codec = await track.getCodec();
+    if (codec) detail.codec = codec;
     // Some tracks name a codec loosely without a full parameter string being derivable from them,
     // which is a real "don't know" rather than a failure to read the file.
     const codecRFC6381 = await track.getCodecParameterString().catch(() => null);

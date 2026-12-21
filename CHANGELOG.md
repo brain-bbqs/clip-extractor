@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.7
+
+#### 🏠 Internal
+
+- Replaced hand-written helpers and deprecated video-library calls the code quality review found with the shared and current ones; the app behaves as before. ([#97](https://github.com/brain-bbqs/clip-extractor/pull/97))
+
 ## 1.7.6
 
 #### 🏠 Internal

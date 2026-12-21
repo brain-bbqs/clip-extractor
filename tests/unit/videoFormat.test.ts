@@ -8,7 +8,7 @@ import { pixelFormatInfo, videoFormatInfo } from "../../src/lib/videoFormat";
 // not a video at all.
 
 interface FakeTrack {
-  codec: string | null;
+  getCodec(): Promise<string | null>;
   canDecode(): Promise<boolean>;
   getCodecParameterString(): Promise<string | null>;
   /** Not always zero on a real track, which is why the probe asks rather than assumes. */
@@ -61,7 +61,7 @@ vi.mock("mediabunny", () => ({
 /** An H.264 track this browser can decode, as mediabunny reports one. */
 function track(overrides: Partial<FakeTrack> = {}): FakeTrack {
   return {
-    codec: "avc",
+    getCodec: () => Promise.resolve("avc"),
     canDecode: () => Promise.resolve(true),
     getCodecParameterString: () => Promise.resolve("avc1.640028"),
     getFirstTimestamp: () => Promise.resolve(1.5),
