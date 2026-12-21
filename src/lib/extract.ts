@@ -45,7 +45,7 @@ export type ExtractProgress = (message: string, fraction?: number) => void;
 //   sub-<label>_recording-<label>_desc-overlay_video.mp4
 // Files describing or rendering the same selection share every entity with it and differ only in
 // `desc-`, so they sit side by side in a listing. The original video is not renamed beyond that same
-// scheme — see deliverOriginalVideo in main.ts. The bundle those all pack into carries no entities
+// scheme — see deliverOriginalVideo in ui/selectionAssembler.ts. The bundle those all pack into carries no entities
 // at all (see `bundleFileName`), being a download rather than a file in the tree.
 
 /** The entities identifying one extraction, shared by every file it produces: which selection

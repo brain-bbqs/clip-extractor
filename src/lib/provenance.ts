@@ -204,7 +204,7 @@ function checksumField(digest: FileDigest): SidecarChecksum[] {
  * comment), and no `GeneratedBy` (BEP028) either: that already lives in `dataset_description.json`
  * (see lib/generatedBy.ts/lib/datasetDescription.ts), which is where BEP028 defines it, so repeating
  * it per-file would only be redundant. `digest` is this same file's own — always given, since the
- * primary output is always checksummed on its way up (see main.ts's `assembleSelection`). BEP047's
+ * primary output is always checksummed on its way up (see ui/selectionAssembler.ts's `assembleSelection`). BEP047's
  * own technical keys (`VideoFrameRate`, `ImageWidth`, …) are written last, grouped together at the
  * end of the file rather than interleaved with everything else, so the "what is this and where did
  * it come from" keys read together first. */
@@ -223,7 +223,7 @@ export function buildBehSidecar(input: ProvenanceInput, technical: MediaTechnica
  *
  * Only BEP047 media companions get one at all. A loaded pose file (`.slp`, `.nwb`) travels beside the
  * extract with no sidecar: both formats describe themselves from the inside, so a companion `.json`
- * would restate what opening the file already says (see main.ts's deliverAnnotationFile). */
+ * would restate what opening the file already says (see ui/selectionAssembler.ts's deliverAnnotationFile). */
 export interface CompanionSidecarInput {
   description: string;
   technical: MediaTechnicalFields;
