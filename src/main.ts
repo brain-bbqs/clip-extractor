@@ -7,17 +7,7 @@ import * as sio from "@talmolab/sleap-io.js";
 import h5wasmScript from "../node_modules/h5wasm/dist/iife/h5wasm.js?url";
 import changelog from "../CHANGELOG.md?raw";
 import { getElements, SOURCE_KINDS, type SourceKind } from "./ui/elements";
-import {
-  bindAccountMenu,
-  bindDropzone,
-  createHumanSubjectsGate,
-  getShellElements,
-  initThemeToggle,
-  initWhatsNew,
-  refreshIdentity,
-  renderAuthState,
-  renderVersion,
-} from "@brain-bbqs/ui";
+import { bindDropzone, getShellElements, initThemeToggle, initWhatsNew, renderVersion } from "@brain-bbqs/ui";
 import { fmtTime } from "./lib/format";
 import { defaultSelection, windowHalfSeconds, clamp, DEFAULT_FPS, DEFAULT_WINDOW_HALF_SECONDS } from "./lib/timeline";
 import { buildFrameOrder, drawVideoFrame } from "./lib/video";
@@ -49,30 +39,12 @@ import {
 } from "./lib/match";
 import { alignDenseFrames, probeNwbSeriesLength } from "./lib/nwb";
 import { paintBlurRegions, type BlurRegion } from "./lib/blur";
-import {
-  containsHumanSubjects,
-  EMBER_INSTANCE,
-  fetchArchiveUser,
-  fetchDraftMetadata,
-  listIncomingDandisets,
-  resolveConfig,
-  type ArchiveConfig,
-  type ArchiveUser,
-  type IncomingDandiset,
-  type OAuthTokenSet,
-} from "@brain-bbqs/ember-client";
+import { EMBER_INSTANCE, fetchArchiveUser, resolveConfig, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { oauth as productionOAuth, sandboxOAuth } from "./lib/oauth";
 import { type ArchiveSource } from "./lib/archives";
 import { isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
 import { sandboxSettingsStore, settingsStore as productionSettingsStore, THEME_KEY } from "./lib/settings";
-import {
-  EMBER_SANDBOX_INSTANCE,
-  listSandboxIncomingDandisets,
-  readSandbox,
-  rememberSandboxLogin,
-  takeSandboxLogin,
-  withSandboxParam,
-} from "./lib/sandbox";
+import { EMBER_SANDBOX_INSTANCE, readSandbox, takeSandboxLogin, withSandboxParam } from "./lib/sandbox";
 import { defaultDeliveryMode, fileBrowserUrl, selectionKind, DELIVERY_MODES, type DeliveryMode, type SelectionKind } from "./lib/delivery";
 import { behEntities } from "./lib/bidsPath";
 import { bytes, errorMessage, isInterruption, throwIfInterrupted } from "@brain-bbqs/utils";
@@ -88,9 +60,9 @@ import { saveBlob } from "./ui/download";
 import { StageStatus } from "./ui/stageStatus";
 import { createBlurTool } from "./ui/blurTool";
 import { createBrowsePane } from "./ui/browsePane";
-import { readUrlState, stashUrlState, takeStashedUrlState, writeUrlState, type UrlState } from "./lib/urlState";
+import { createDestination } from "./ui/destination";
+import { readUrlState, takeStashedUrlState, writeUrlState, type UrlState } from "./lib/urlState";
 import {
-  fakeIncomingDatasets,
   fromEmberArchiveSource,
   fromEmberSourceUrl,
   readTestInjection,
@@ -235,7 +207,7 @@ interface AppState {
    * preference rather than anything about the loaded video, so it survives opening another one. */
   windowHalf: number;
   /** Areas blurred out of everything extracted from this video, in source pixels. Placed with the
-   * blur tool under the player, which the human-subjects gate reveals (see below). */
+   * blur tool under the player, which the human-subjects gate reveals (see ui/destination.ts). */
   blurRegions: BlurRegion[];
   curBitmap: VideoFrameLike | null;
 }
@@ -931,9 +903,9 @@ function caption(at: number): string {
 // Circular areas placed over anything that identifies a subject, wired up in ui/blurTool.ts. The
 // areas themselves stay in state.blurRegions, since the player draws them, the delivery card reads
 // them and every extraction carries them; the tool below owns the rings, the controls, and what
-// happens when either is used. Whether it is offered at all is the human-subjects gate's answer,
-// further down — or an area already placed, which must stay removable however the destination
-// changed underneath it.
+// happens when either is used. Whether it is offered at all is the human-subjects gate's answer
+// (see ui/destination.ts) — or an area already placed, which must stay removable however the
+// destination changed underneath it.
 
 const blurTool = createBlurTool(els, {
   regions: () => state.blurRegions,
@@ -1189,17 +1161,17 @@ const browsePane = createBrowsePane(els, {
   appLinks: APP_LINKS,
   log,
   // Not tied to the upload destination picker: which dataset is being read is passed per call.
-  config: () => resolveConfig({ dandisetId: "", oauthAccessToken: oauthTokens?.accessToken }, archiveInstance),
+  config: () => resolveConfig({ dandisetId: "", oauthAccessToken: destination.tokens()?.accessToken }, archiveInstance),
   // Production's open-data bucket holds none of the sandbox's datasets.
   apiOnly: sandbox,
   signedIn: () => isSignedIn(),
-  hasToken: () => oauthTokens !== null,
+  hasToken: () => destination.tokens() !== null,
   ensureFreshToken: () => ensureFreshOAuth(),
-  // Resolved once and held here, since the header's avatar and each upload's provenance record want
-  // the same account the pane does.
+  // Resolved once and held in ui/destination.ts, since the header's avatar and each upload's
+  // provenance record want the same account the pane does.
   username: async (cfg) => {
-    currentUser ??= await fetchArchiveUser(cfg);
-    return currentUser?.username ?? "";
+    if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg));
+    return destination.user()?.username ?? "";
   },
   fakedListingCount,
   clearLoadMessages: () => clearLoadMessages(),
@@ -1328,19 +1300,39 @@ bindDropzone(els.slpDropzone, {
 // ============================================================
 // EMBER sign-in + upload destination (mirrors bbqs-uploader)
 // ============================================================
-// Authorization Code + PKCE against the EMBER archive, then the same "Incoming: " dataset
-// discovery the uploader uses: datasets the signed-in user owns whose title carries the BBQS
-// staging-dataset prefix and that a BBQS/EMBER admin co-owns (see `listIncomingDandisets`).
-let oauthTokens: OAuthTokenSet | null = null;
-// The dandiset id restored from a previous session, applied once the dropdown holds the signed-in
-// user's incoming datasets (a <select> can't carry a value before its options exist).
-let storedDandisetId = "";
-// The picker's current option list, kept around so currentConfig() can read the selected
-// dataset's embargo status without a second API round-trip.
-let currentDatasets: IncomingDandiset[] = [];
-// The signed-in account, resolved once for the header avatar and reused to name the uploader in
-// each upload's provenance record.
-let currentUser: ArchiveUser | null = null;
+// Sign-in, the destination picker and the human-subjects gate are wired up in ui/destination.ts,
+// which holds the tokens, the signed-in account and the list of incoming datasets. What it needs
+// from the rest of the page is below; what the rest of the page stores for it is in loadSettings and
+// saveSettings, which keep the whole page's settings under one key.
+
+const destination = createDestination(els, account, {
+  archiveInstance,
+  oauth,
+  sandbox,
+  testInjection,
+  fakedDatasetCount,
+  log,
+  saveSettings,
+  writeUrl: () => writeUrl(),
+  deliveryMode: () => deliveryMode,
+  applyDeliveryMode,
+  updateDeliveryGate,
+  clearDeliveryOutcomes,
+  syncBrowsePane: () => browsePane.syncToAuth(),
+  renderBlurTool: () => blurTool.render(),
+});
+const {
+  currentConfig,
+  isSignedIn,
+  renderAuthUI,
+  ensureFreshOAuth,
+  resumeSignIn,
+  refreshDandisetOptions,
+  humanSubjectsFlagged,
+  humanSubjectsUnconfirmed,
+  renderHumanSubjectsBanner,
+} = destination;
+
 // The Download/Upload side the visitor picked themselves, in this session or a previous one. Null
 // means they have never chosen, and the sign-in state decides (see applyDeliveryMode).
 let storedDeliveryMode: DeliveryMode | null = null;
@@ -1352,235 +1344,22 @@ function loadSettings(): void {
   state.windowHalf = windowHalfSeconds(s?.windowHalfSeconds);
   selectSeg(els.windowSeg, String(state.windowHalf));
   if (!s) return;
-  if (s.dandisetId) storedDandisetId = s.dandisetId;
-  if (s.oauth) oauthTokens = s.oauth;
+  destination.restoreSettings(s);
   if (s.deliveryMode) storedDeliveryMode = s.deliveryMode;
 }
 
 function saveSettings(): void {
-  // The picker is empty whenever it has no options yet (signed out, or still loading), which is not
-  // the same as "no dataset chosen" — keep the last known id instead of blanking it.
-  const selected = els.dandisetId.value.trim();
-  if (selected) storedDandisetId = selected;
   settingsStore.save({
-    dandisetId: storedDandisetId,
-    oauth: oauthTokens ?? undefined,
+    ...destination.settingsToSave(),
     deliveryMode: storedDeliveryMode ?? undefined,
     windowHalfSeconds: state.windowHalf,
   });
-}
-
-function currentConfig(): ArchiveConfig {
-  const selected = currentDatasets.find((d) => d.identifier === els.dandisetId.value);
-  return resolveConfig(
-    {
-      dandisetId: els.dandisetId.value,
-      oauthAccessToken: oauthTokens?.accessToken,
-      embargoed: selected?.embargoed,
-    },
-    archiveInstance,
-  );
-}
-
-/**
- * Whether every auth-dependent render should read as signed in — real tokens, or a live-smoketest
- * stand-in. `?test&signed_out` forces this false regardless of a real stored token, without touching
- * that token: it is a render-time override, not a sign-out. `?test&num_datasets=` forces it true so
- * the destination picker, the delivery toggle and the human-subjects gate can be previewed without a
- * real sign-in; `signed_out` wins if both are somehow given, since a request to look signed out is
- * the more conservative one to honor.
- */
-function isSignedIn(): boolean {
-  if (testInjection?.signedOut) return false;
-  if (fakedDatasetCount() !== null) return true;
-  return oauthTokens !== null;
-}
-
-function renderAuthUI(): void {
-  const signedIn = isSignedIn();
-  // Also retires the pre-paint script's stand-in attribute (see configs/vite.config.ts).
-  renderAuthState(account, signedIn);
-  // Upload is the only thing the delivery toggle leads to, and there is nowhere to upload to while
-  // signed out — so the choice is not offered at all rather than offered and then refused.
-  els.deliverToggleRow.hidden = !signedIn;
-}
-
-// Refreshes the access token first if it's near expiry, so the config used for the request that
-// follows always carries a live token instead of one that's about to be rejected.
-async function ensureFreshOAuth(): Promise<void> {
-  if (!oauthTokens) return;
-  const current = oauthTokens;
-  const fresh = await oauth.ensureFreshToken(current).catch(() => current);
-  if (fresh !== current) {
-    oauthTokens = fresh;
-    saveSettings();
-  }
-}
-
-// The destination picker has three mutually exclusive views: a plain-text status message (signed
-// out, loading, no datasets, error), plain text naming the one dataset there's nothing to choose
-// between, or a dropdown when there's an actual choice to make.
-function showDandisetView(view: "message" | "single" | "dropdown"): void {
-  els.dandisetMessage.hidden = view !== "message";
-  els.dandisetSingle.hidden = view !== "single";
-  els.dandisetId.hidden = view !== "dropdown";
-  updateDeliveryGate();
-}
-
-function setDandisetPlaceholder(text: string): void {
-  els.dandisetMessage.textContent = text;
-  showDandisetView("message");
-}
-
-function showDandisetSingle(dataset: IncomingDandiset): void {
-  showDandisetView("single");
-  const idCode = document.createElement("code");
-  idCode.textContent = dataset.identifier;
-  els.dandisetSingleText.replaceChildren("Uploading directly to EMBER Dandiset ", idCode, `, "${dataset.title}"`);
-}
-
-function applyDatasetList(datasets: IncomingDandiset[], unverified = 0): void {
-  currentDatasets = datasets;
-  if (!datasets.length) {
-    // "Nothing to offer" has two very different causes: the admin check answered no (or the user
-    // genuinely owns no incoming datasets), or it never answered at all. Telling someone to ask
-    // an admin for access when the service is simply unreachable sends them after the wrong bug.
-    setDandisetPlaceholder(
-      unverified > 0
-        ? "Could not verify your incoming datasets with the BBQS/EMBER admin service; datasets that cannot be verified are never offered. See the browser console for details."
-        : "You have not been added to any direct-upload datasets; please reach out to EMBER/BBQS admins to request this.",
-    );
-    return;
-  }
-  // Dropdown mode always ranks options by ascending integer id, oldest dandiset first, regardless
-  // of the order the archive returned them in.
-  const ordered = datasets.length > 1 ? [...datasets].sort((a, b) => Number(a.identifier) - Number(b.identifier)) : datasets;
-  els.dandisetId.replaceChildren(
-    ...ordered.map((d) => {
-      const opt = document.createElement("option");
-      opt.value = d.identifier;
-      opt.textContent = `(${d.identifier}) ${d.title}`;
-      return opt;
-    }),
-  );
-  const match = ordered.find((d) => d.identifier === storedDandisetId);
-  const selected = match ?? ordered[0];
-  // The select stays populated even while hidden (single-dataset view) so currentConfig() keeps
-  // reading a real dandiset id from it.
-  els.dandisetId.value = selected.identifier;
-  if (datasets.length === 1) showDandisetSingle(selected);
-  else showDandisetView("dropdown");
-}
-
-function updateViewDatasetLink(): void {
-  const cfg = currentConfig();
-  els.viewDatasetLink.hidden = !cfg.dandisetId;
-  if (cfg.dandisetId) els.viewDatasetLink.href = `${cfg.web}/dandiset/${cfg.dandisetId}/draft`;
-}
-
-async function refreshDandisetOptions(): Promise<void> {
-  if (!isSignedIn()) {
-    currentDatasets = [];
-    setDandisetPlaceholder("Please sign in to see your incoming datasets.");
-    updateViewDatasetLink();
-    applyDeliveryMode();
-    browsePane.syncToAuth();
-    return;
-  }
-  // `?test&num_datasets=` fakes the destination list in place of the real listIncomingDandisets
-  // call — the one EMBER API round trip a live smoketest must never make, since there is no real
-  // sign-in behind it. Everything downstream of applyDatasetList (the embargo warning, the
-  // human-subjects gate, the delivery toggle) is real code reading these fakes like any other list.
-  const fakedDatasets = fakedDatasetCount();
-  if (fakedDatasets !== null && testInjection) {
-    currentUser = { username: "test-user", name: "Live Smoketest" };
-    account.oauthUsername.textContent = currentUser.name;
-    applyDatasetList(fakeIncomingDatasets(fakedDatasets, testInjection.embargoed, testInjection.humanSubjects));
-    updateViewDatasetLink();
-    applyDeliveryMode();
-    void refreshHumanSubjectsGate();
-    browsePane.syncToAuth();
-    return;
-  }
-  await ensureFreshOAuth();
-  // Deliberately not awaited: the dataset listing below is the slow part visitors are waiting on,
-  // and the header avatar can fill in whenever the identity call lands.
-  const cfg = currentConfig();
-  void refreshIdentity(account, () => fetchArchiveUser(cfg)).then((user) => {
-    currentUser = user;
-  });
-  setDandisetPlaceholder("Loading your incoming datasets…");
-  try {
-    // The admin-check service answers for production's datasets, so the sandbox offers every
-    // "Incoming: " dataset the account owns there instead (see lib/sandbox.ts).
-    const { datasets, unverified } = sandbox
-      ? await listSandboxIncomingDandisets(currentConfig())
-      : await listIncomingDandisets(currentConfig());
-    applyDatasetList(datasets, unverified);
-  } catch (e) {
-    log(`Could not load your datasets: ${errorMessage(e)}`, "err");
-    currentDatasets = [];
-    setDandisetPlaceholder("Could not load your datasets");
-  }
-  saveSettings();
-  updateViewDatasetLink();
-  applyDeliveryMode();
-  void refreshHumanSubjectsGate();
-  browsePane.syncToAuth();
-}
-
-/** Finishes a sign-in that is landing on this load: the redirect back from the archive's authorize
- * page arrives as an ordinary page load carrying a `code`. Kept apart from the dataset listing that
- * follows it, so that anything needing only a token can wait for only the token (see
- * streamUrlFor, which opens a link naming an embargoed asset). */
-async function resumeSignIn(): Promise<void> {
-  const callbackTokens = await oauth.handleRedirectCallback().catch((e) => {
-    log(`OAuth sign-in callback failed: ${errorMessage(e)}`, "err");
-    return null;
-  });
-  if (callbackTokens) {
-    oauthTokens = callbackTokens;
-    saveSettings();
-    renderAuthUI();
-  }
 }
 
 async function initEmberAuth(): Promise<void> {
   await signInReady;
   await refreshDandisetOptions();
 }
-
-bindAccountMenu(account, {
-  onSignIn: () => {
-    // The archive can only return to the bare page address (see lib/oauth.ts's redirect URI), so the session in the
-    // bar is held here for the load that comes back — signing in to upload a clip is no way to lose
-    // the clip. Written out first, since a keystroke or a nudge of a handle may still be coalesced.
-    writeUrl();
-    stashUrlState(location.search);
-    void oauth.startLogin((url) => {
-      if (sandbox) rememberSandboxLogin(url);
-      window.location.assign(url);
-    });
-  },
-  onSignOut: () => {
-    const tokens = oauthTokens;
-    oauthTokens = null;
-    currentUser = null;
-    saveSettings();
-    renderAuthUI();
-    if (tokens) void oauth.revokeToken(tokens);
-    void refreshDandisetOptions();
-  },
-});
-els.dandisetId.addEventListener("change", () => {
-  // The completion line names a dataset, so it does not survive a change of destination.
-  clearDeliveryOutcomes();
-  updateDeliveryGate();
-  updateViewDatasetLink();
-  saveSettings();
-  // Whether the warning applies is a property of the dataset, so it is re-read for the new one.
-  void refreshHumanSubjectsGate();
-});
 
 // ============================================================
 // Delivery: save the extracted selection, or upload it to EMBER
@@ -1602,8 +1381,9 @@ let deliveryAbort: AbortController | null = null;
 // the Export/Upload toggle stays live while a delivery runs, so the pane on screen is not necessarily
 // the route that is running, and a "Stopping…" on the other one would be a line about nothing.
 let runningDeliveryStatus: HTMLElement | null = null;
-// Which side is on screen. Read by the human-subjects gate below, whose warning is about a
-// destination and so has nothing to say while the selection is being saved to a computer instead.
+// Which side is on screen. Read by the human-subjects gate (see ui/destination.ts), whose warning is
+// about a destination and so has nothing to say while the selection is being saved to a computer
+// instead.
 let deliveryMode: DeliveryMode = "download";
 // What the visitor last chose for "include the original content", so the blur tool can force it off
 // — a blurred selection must not travel beside an unblurred original — and hand the choice back
@@ -1631,7 +1411,7 @@ function setDeliveryMode(mode: DeliveryMode): void {
  * (see renderAuthUI), so Upload would otherwise be stuck on with no way back — and signing in again
  * still lands on the side that was picked. */
 function applyDeliveryMode(): void {
-  const mode = !isSignedIn() ? "download" : (storedDeliveryMode ?? defaultDeliveryMode(currentDatasets.length));
+  const mode = !isSignedIn() ? "download" : (storedDeliveryMode ?? defaultDeliveryMode(destination.datasetCount()));
   selectSeg(els.deliverSeg, mode);
   setDeliveryMode(mode);
 }
@@ -1652,85 +1432,6 @@ els.uploadOriginal.addEventListener("change", () => {
   // that is not a preference to remember.
   if (!els.uploadOriginal.disabled) includeOriginal = els.uploadOriginal.checked;
 });
-
-// ============================================================
-// Human-subjects gate (mirrors bbqs-uploader)
-// ============================================================
-// A dataset holding recordings of people is flagged by admins in its draft description (see
-// `containsHumanSubjects`). Picking one as the upload destination raises the same warning the uploader
-// raises, holds the Upload button until it is confirmed, and brings out the blur tool above — which
-// is what makes the "properly de-identified" the warning asks for something that can be done here.
-
-// Whether the selected dataset's draft description carries the marker phrase. The gate keeps the
-// dandiset ids already confirmed this session, so flipping between datasets does not demand
-// re-confirming one already confirmed, and redraws the blur tool and the delivery gate whenever its
-// banner changes (its "I confirm" click included). The counter guards the fetch, so a slow answer
-// cannot apply to a newer selection.
-let humanSubjectsRequired = false;
-let humanSubjectsRefreshSeq = 0;
-const humanSubjectsGate = createHumanSubjectsGate(
-  {
-    banner: els.humanSubjectsBanner,
-    unconfirmed: els.humanSubjectsUnconfirmed,
-    confirmBtn: els.humanSubjectsConfirmBtn,
-    confirmed: els.humanSubjectsConfirmed,
-  },
-  () => {
-    // The blur tool arrives with the warning, and leaves with it unless something has been blurred.
-    blurTool.render();
-    updateDeliveryGate();
-  },
-);
-
-/** True while a flagged dataset is actually in play: signed in, on the Upload side, with a dataset
- * picked. Saving a selection to a computer sends nothing anywhere, so the warning about what may be
- * uploaded to that dataset has nothing to say about it. */
-function humanSubjectsFlagged(): boolean {
-  return humanSubjectsRequired && isSignedIn() && deliveryMode === "upload" && els.dandisetId.value !== "";
-}
-
-/** True while that dataset's warning has not been confirmed for this session. */
-function humanSubjectsUnconfirmed(): boolean {
-  return humanSubjectsFlagged() && humanSubjectsGate.isBlocking(els.dandisetId.value);
-}
-
-/** Hidden for an ordinary dataset, the full warning with its "I confirm" for an unconfirmed flagged
- * one, or a slimmed "confirmed" notice once confirmed. */
-function renderHumanSubjectsBanner(): void {
-  humanSubjectsGate.render(els.dandisetId.value, humanSubjectsFlagged());
-}
-
-/**
- * Re-resolves whether the selected dataset needs the gate, by reading the marker phrase out of its
- * draft description. While the fetch is in flight the banner is hidden and the gate open; if the
- * fetch fails the gate deliberately stays open too — the marker is a best-effort convention, and
- * holding every upload on a transient metadata hiccup would be worse — with a warning left in the
- * console.
- */
-async function refreshHumanSubjectsGate(): Promise<void> {
-  const seq = ++humanSubjectsRefreshSeq;
-  humanSubjectsRequired = false;
-  renderHumanSubjectsBanner();
-  // The fake datasets from `?test&num_datasets=&human_subjects` have no real draft description to
-  // read the marker phrase out of, so the flag they were built with is applied directly instead of
-  // asking fetchDraftMetadata about an id that does not exist.
-  if (fakedDatasetCount() !== null && testInjection) {
-    humanSubjectsRequired = testInjection.humanSubjects;
-    renderHumanSubjectsBanner();
-    return;
-  }
-  const cfg = currentConfig();
-  if (!cfg.dandisetId || !oauthTokens) return;
-  try {
-    const metadata = await fetchDraftMetadata(cfg);
-    if (seq !== humanSubjectsRefreshSeq) return;
-    humanSubjectsRequired = containsHumanSubjects(metadata);
-  } catch (e) {
-    if (seq !== humanSubjectsRefreshSeq) return;
-    log(`Could not check the selected dataset for human-subjects data: ${errorMessage(e)}`, "warn");
-  }
-  renderHumanSubjectsBanner();
-}
 
 /** The three outcomes a finished delivery leaves behind: it worked, it failed, or the visitor stopped
  * it. The one list behind both the type the setters take and the test in `showsOutcome`. */
@@ -1961,7 +1662,7 @@ const { assembleSelection } = createSelectionAssembler(els, {
   blurGeneration: () => blurGeneration,
   currentEntities,
   apiRoot: () => currentConfig().api,
-  username: () => currentUser?.username ?? null,
+  username: () => destination.user()?.username ?? null,
   sourceIsMock: () => testInjection?.mockVideoFrames != null || testInjection?.mockVideoLongSeconds != null,
 });
 
@@ -2068,7 +1769,7 @@ async function runUpload(): Promise<void> {
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
         // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
         // account here if the header's own lookup has not landed (or was never made) yet.
-        currentUser ??= await fetchArchiveUser(cfg).catch(() => null);
+        if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
       // Silent once Stop has been pressed, for the same reason the save route's is.
@@ -2146,7 +1847,7 @@ async function streamUrlFor(url: string): Promise<string> {
   // Waited on rather than read straight off: this load may be the one a sign-in is landing on, and
   // a link shared out of the browse pane is very often one only a signed-in visitor can open.
   await signInReady;
-  if (!oauthTokens) return url;
+  if (!destination.tokens()) return url;
   try {
     await ensureFreshOAuth();
     return await resolveAssetStreamUrl(currentConfig(), url);
