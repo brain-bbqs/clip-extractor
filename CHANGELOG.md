@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.11
+
+#### 🏠 Internal
+
+- Moved the trim track, the overview and the frame fields out of the app's entry module into a module of their own, the third step of splitting that module up; the app behaves as before. ([#101](https://github.com/brain-bbqs/clip-extractor/pull/101))
+
 ## 1.7.10
 
 #### 🏠 Internal
