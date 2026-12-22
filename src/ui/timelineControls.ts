@@ -222,17 +222,16 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
   /** Lays out the time gradations under the track. Rebuilt whenever the stretch it covers changes,
    * since the spacing that suits a thirty-second clip is unreadable on a ten-minute one: the step is
    * chosen to land near six labelled divisions whatever the duration, then subdivided into fifths. */
-  /** How a ruler draws one gradation: which classes its tick and label take, and how close to the
-   * right-hand end a label has to be before it aligns inwards rather than centring on its tick.
-   *
-   * The two rulers below pass different `atEnd` values (0.96 and 0.97). That is preserved rather than
-   * unified — see brain-bbqs/clip-extractor#54, which is where the question of whether the difference
-   * is deliberate belongs; this only stops the loop from being written twice. */
+  /** How a ruler draws one gradation: which classes its tick and label take. */
   interface RulerStyle {
     tickClass: string;
     labelClass: string;
-    atEnd: number;
   }
+
+  /** How far across a ruler a label has to sit before it aligns inwards rather than centring on its
+   * tick. One value for both rulers: their labels are set in the same type and aligned by the same
+   * rule, so there is nothing for the two to differ on. */
+  const LABEL_AT_END = 0.96;
 
   /** Appends one gradation — always a tick, and a label too when `text` is given — placed at `t`
    * across the ruler.
@@ -257,15 +256,15 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     if (text === null) return;
     const label = document.createElement("span");
     // The outermost labels align inwards; centred, they would hang off the ends of the track.
-    const edge = edgeAt < 0.02 ? " at-start" : edgeAt > style.atEnd ? " at-end" : "";
+    const edge = edgeAt < 0.02 ? " at-start" : edgeAt > LABEL_AT_END ? " at-end" : "";
     label.className = `${style.labelClass}${edge}`;
     label.style.left = position;
     label.textContent = text;
     marks.append(label);
   }
 
-  const SEL_RULER_STYLE: RulerStyle = { tickClass: "sel-tick", labelClass: "sel-tick-label", atEnd: 0.96 };
-  const OVER_RULER_STYLE: RulerStyle = { tickClass: "over-tick", labelClass: "over-tick-label", atEnd: 0.97 };
+  const SEL_RULER_STYLE: RulerStyle = { tickClass: "sel-tick", labelClass: "sel-tick-label" };
+  const OVER_RULER_STYLE: RulerStyle = { tickClass: "over-tick", labelClass: "over-tick-label" };
 
   function buildRuler(): void {
     els.selRuler.replaceChildren();

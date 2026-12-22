@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.16
+
+#### 🐛 Bug Fix
+
+- The refusal shown when a remote video's download runs past the size limit without ever declaring its size now reads like the other refusals, with the Encoding Helper as a named link on a line of its own. ([#111](https://github.com/brain-bbqs/clip-extractor/pull/111))
+- Hour labels near the right-hand end of the overview bar now tuck inwards at the same point as the labels on the trim track. ([#111](https://github.com/brain-bbqs/clip-extractor/pull/111))
+
 ## 1.7.15
 
 #### 🏠 Internal

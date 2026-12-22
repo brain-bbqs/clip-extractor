@@ -15,6 +15,7 @@ import { openStreamingBlob, openStreamingUrl } from "./lib/streaming";
 import { withTimeout } from "./lib/timeout";
 import {
   loadTimeoutRefusal,
+  overrunRefusal,
   remoteFileSize,
   streamsEfficiently,
   unstreamableRefusal,
@@ -394,10 +395,7 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
     read += value.byteLength;
     if (read > WHOLE_FILE_LIMIT_BYTES) {
       await reader.cancel();
-      throw new Error(
-        `${name} ran past the ${bytes(WHOLE_FILE_LIMIT_BYTES)} limit on a whole-file download, having never declared its size. ` +
-          `Please use the Encoding Helper (${ENCODING_HELPER_URL}) to improve the video accessibility.`,
-      );
+      throw new Error(overrunRefusal(name));
     }
     const now = Date.now();
     if (now - lastPaint < STAGE_PROGRESS_MS) continue;

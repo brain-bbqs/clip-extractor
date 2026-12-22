@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   containerOf,
   loadTimeoutRefusal,
+  overrunRefusal,
   parseContentRangeSize,
   remoteFileSize,
   streamsEfficiently,
@@ -141,6 +142,21 @@ describe("wholeFileRefusal", () => {
     // No aside about container internals in the sentence saying the file is too large. (The link
     // in the paragraph after it has brackets of its own, so this asks only of the first.)
     expect(refusal!.split(PARAGRAPH)[0]).not.toContain("(");
+  });
+});
+
+describe("overrunRefusal", () => {
+  it("names the file and the limit its bytes ran past", () => {
+    const refusal = overrunRefusal("mice.mkv");
+    expect(refusal).toContain("mice.mkv ran past the 1.00 GB limit");
+    expect(refusal).toContain("never declared its size");
+  });
+
+  it("leaves the way out as its own paragraph, with the helper as a named link, like its siblings", () => {
+    const paragraphs = overrunRefusal("mice.mkv").split(PARAGRAPH);
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]).toBe(wholeFileRefusal(2 * GB)!.split(PARAGRAPH)[1]);
+    expect(paragraphs[1]).toContain(`[Encoding Helper](${ENCODING_HELPER_URL})`);
   });
 });
 

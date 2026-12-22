@@ -138,6 +138,18 @@ export function wholeFileRefusal(size: number | null): string | null {
 }
 
 /**
+ * Why a whole-file download was given up on partway through. A server that never says how large a
+ * file is gives {@link wholeFileRefusal} nothing to refuse it on, so the limit is held against the
+ * bytes as they arrive instead, and this is what is said once they run past it.
+ */
+export function overrunRefusal(name: string): string {
+  return (
+    `${name} ran past the ${bytes(WHOLE_FILE_LIMIT_BYTES)} limit on a whole-file download, having never ` +
+    `declared its size.${PARAGRAPH}${ADVICE}`
+  );
+}
+
+/**
  * How long a video that passed every up-front check may take to actually open before the attempt is
  * judged stuck rather than merely slow.
  *
