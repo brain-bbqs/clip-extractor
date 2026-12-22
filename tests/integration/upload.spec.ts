@@ -1,3 +1,4 @@
+import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
@@ -115,6 +116,46 @@ test("the completion link survives a look at the other pane, and retires with th
   // Moving to another frame retires both: the line named where a different selection went, and
   // this one has not been uploaded yet.
   await seekTo(page, 9);
+  await expect(status).not.toContainText("Upload complete");
+  await expect(page.locator("#btnUpload")).toBeVisible();
+});
+
+test("the completion link retires when a different destination is picked", async ({ page }) => {
+  await stubArchive(page);
+  // A second incoming dataset, so there is another destination to pick. Registered after the stub,
+  // so this listing takes precedence over its one-dataset one.
+  await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
+    route.fulfill({
+      json: {
+        count: 2,
+        next: null,
+        previous: null,
+        results: [
+          { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
+        ],
+      },
+    }),
+  );
+  await stubAdminCheck(page, "000456");
+  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+
+  await page.goto("/");
+  const destination = page.locator("#dandisetId");
+  await expect(destination).toHaveValue("000123");
+
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await seekTo(page, 5);
+  await page.locator("#selectionDescription").fill("Worth sharing with the lab.");
+  await page.locator("#btnUpload").click();
+  const status = page.locator("#uploadStatus");
+  await expect(status).toContainText("Upload complete", { timeout: 60_000 });
+  await expect(page.locator("#btnUpload")).toBeHidden();
+
+  // The line links to where the upload landed in 000123. With 000456 picked it would name a dataset
+  // the selection has not been sent to, so it goes, and Upload comes back for sending it there.
+  await destination.selectOption("000456");
   await expect(status).not.toContainText("Upload complete");
   await expect(page.locator("#btnUpload")).toBeVisible();
 });
