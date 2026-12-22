@@ -5,6 +5,7 @@
 #### 🏠 Internal
 
 - The tests and stories are now type-checked along with the app's own code, so a change that breaks one of them is caught before it merges; the app behaves as before. ([#104](https://github.com/brain-bbqs/clip-extractor/pull/104))
+- The published test-coverage figure now measures all of the app's code instead of only its library modules, so it drops from about 99% to about 61% without any test changing. ([#104](https://github.com/brain-bbqs/clip-extractor/pull/104))
 
 ## 1.7.12
 

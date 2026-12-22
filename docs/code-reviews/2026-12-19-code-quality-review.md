@@ -466,7 +466,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-2: The coverage figure leaves out the largest module <a id="nv-2"></a>
+#### NV-2: The coverage figure leaves out the largest module (APPLIED) <a id="nv-2"></a>
 
 <details>
 <summary>Decision needed: whether the coverage figure should include src/main.ts and src/ui</summary>
@@ -475,6 +475,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: the reported 96.79% of statements is over `src/lib/` only. The same run with `--coverage.include='src/**/*.ts'` gives 59.62% overall: `src/main.ts` 23.46%, `src/ui/` 44.65% (`blurTool.ts` 30.36%, `browsePane.ts` 35.89%, `download.ts` 0%). The Playwright suite exercises those files but is not measured.
 - **Why it is not a quality change**: widening the include changes the published number and what Codecov compares pull requests against.
 - **For a maintainer to decide**: whether the badge should describe all of `src/` (and whether to collect coverage from the Playwright run), or stay as it is with the scope stated beside it.
+- **Status**: APPLIED in [#104](https://github.com/brain-bbqs/clip-extractor/pull/104), after the maintainer decided on 2026-12-22 to include `src/main.ts` and `src/ui/` in the figure. `configs/vitest.config.ts` no longer narrows coverage to `src/lib/`, so the shared configuration's default, all of `src/`, applies. The figure the badge shows (lines) goes from 99.02% to 61.41%, and statements from 97.07% to 60.14%: `src/lib/` is unchanged at 99.02% of lines, `src/main.ts` is 25.6% and `src/ui/` 36.73%. All 48 source files are in the report. The same 752 unit tests run; none was added or changed. Nothing gates on the number: no thresholds are configured, and no Codecov status appears on this repository's pull requests. Coverage from the Playwright run is still not collected, so the figure counts only what the unit tests reach; collecting it is a separate decision.
 
 </details>
 
