@@ -81,7 +81,11 @@ describe("EMBER, as the browse pane reads it", () => {
   it("finds a public video on the bucket and lets the site stream it", async () => {
     const video = await firstPublicVideo();
     expect(video, `no video in the ${MAX_DATASETS_SCANNED} smallest public datasets`).toBeDefined();
-    const resp = await fetch(video!.streamUrl, { headers: { Origin: SITE_ORIGIN, Range: "bytes=0-0" } });
+    // A video read off the bucket's manifests always names its bucket URL; only an embargoed one, which
+    // the API lists instead, has none.
+    const streamUrl = video!.streamUrl;
+    expect(streamUrl).not.toBeNull();
+    const resp = await fetch(streamUrl!, { headers: { Origin: SITE_ORIGIN, Range: "bytes=0-0" } });
     await resp.body?.cancel();
     expect(resp.status).toBe(206);
     expect(resp.headers.get("access-control-allow-origin")).toBeOneOf(["*", SITE_ORIGIN]);

@@ -95,7 +95,7 @@ describe("listOwnedEmbargoedDandisets", () => {
 
 describe("listPublicDandisetIds", () => {
   it("collects every identifier across pages, calling anonymously even when the visitor is signed in", async () => {
-    const fetchMock = vi.fn((input: string) =>
+    const fetchMock = vi.fn<typeof fetch>((input) =>
       Promise.resolve(
         String(input).includes("page=2")
           ? jsonResponse({ results: [{ identifier: "000003" }], next: null })
@@ -108,7 +108,7 @@ describe("listPublicDandisetIds", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(await listPublicDandisetIds(cfg)).toEqual(new Set(["000001", "000002", "000003"]));
     for (const [, init] of fetchMock.mock.calls) {
-      expect((init as RequestInit | undefined)?.headers).not.toHaveProperty("Authorization");
+      expect(init?.headers).not.toHaveProperty("Authorization");
     }
   });
 

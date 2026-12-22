@@ -453,7 +453,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 ## Needs verification
 
-#### NV-1: No compiler configuration covers the tests <a id="nv-1"></a>
+#### NV-1: No compiler configuration covers the tests (APPLIED) <a id="nv-1"></a>
 
 <details>
 <summary>Decision needed: whether to type-check the tests and stories (24 errors today)</summary>
@@ -462,10 +462,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: `tsc --listFilesOnly -p tsconfig.json` lists none of the 75 test and story files (10,988 lines), and the shared ESLint configuration gives them the rules that need no types (`node_modules/@brain-bbqs/config/eslint.js:22-24` says so). A scratch configuration that adds them (Appendix) reports 24 errors in 9 files today. Twelve are `Uint8Array` passed as a `BlobPart` in `tests/unit/etag.test.ts`; three are `tests/unit/upload.test.ts:176`, `:219`, `:236` building a `BlobDigest` without `sha256`, a field `src/lib/upload.ts:154` requires. The tests pass because nothing reads the missing field on those paths.
 - **Why it is not a quality change**: adding the files to a checked configuration turns 24 existing mismatches into CI failures, which widens what CI enforces.
 - **For a maintainer to decide**: whether to add a `tsconfig.tests.json` and a second `tsc` step to `npm run typecheck`, fixing the 24 first. Until then, any rename or signature change under `src/` that reaches a test is unchecked, which is why several findings above are rated Medium.
+- **Status**: APPLIED in [#104](https://github.com/brain-bbqs/clip-extractor/pull/104), after the maintainer decided on 2026-12-22 to type-check the tests and fix the 24 errors. Done with one configuration instead of the two this item suggested: `configs/tsconfig.json` now includes `../tests` and `../stories`, so the existing `npm run typecheck` (which `lint.yml` already runs) and the `tsc --noEmit` in `npm run build` cover them with no second step, and an editor opening a test uses the same settings CI does. All 130 tracked TypeScript files are in the program. The 24 errors had five causes: a byte helper's return type that was wider than a `Blob` or a `Response` accepts (14, in `etag.test.ts`, `ffmpegInstance.test.ts` and `pinned.test.ts`); mocks whose recorded calls were read back without the mock being typed as what it stands in for (5, in four files); a `BlobDigest` fixture without `sha256` (3, in `upload.test.ts`); a spy's type spelled in a way the compiler rejects (1); and a nullable stream address passed to `fetch` in the live test (1). No test was skipped and no error was silenced with a cast or a comment. With the fixes set aside the widened configuration reports the same 24 errors, and with them none; 752 unit tests and 170 integration tests pass, as before at `ca74a96`. The live test's one-line change was not run locally, since it calls the real archive; the `live` job ran it on the pull request and it passed. Type-aware lint rules still apply to `src/` and `configs/` only: turning them on for the tests is a separate decision.
 
 </details>
 
-#### NV-2: The coverage figure leaves out the largest module <a id="nv-2"></a>
+#### NV-2: The coverage figure leaves out the largest module (APPLIED) <a id="nv-2"></a>
 
 <details>
 <summary>Decision needed: whether the coverage figure should include src/main.ts and src/ui</summary>
@@ -474,6 +475,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: the reported 96.79% of statements is over `src/lib/` only. The same run with `--coverage.include='src/**/*.ts'` gives 59.62% overall: `src/main.ts` 23.46%, `src/ui/` 44.65% (`blurTool.ts` 30.36%, `browsePane.ts` 35.89%, `download.ts` 0%). The Playwright suite exercises those files but is not measured.
 - **Why it is not a quality change**: widening the include changes the published number and what Codecov compares pull requests against.
 - **For a maintainer to decide**: whether the badge should describe all of `src/` (and whether to collect coverage from the Playwright run), or stay as it is with the scope stated beside it.
+- **Status**: APPLIED in [#104](https://github.com/brain-bbqs/clip-extractor/pull/104), after the maintainer decided on 2026-12-22 to include `src/main.ts` and `src/ui/` in the figure. `configs/vitest.config.ts` no longer narrows coverage to `src/lib/`, so the shared configuration's default, all of `src/`, applies. The figure the badge shows (lines) goes from 99.02% to 61.41%, and statements from 97.07% to 60.14%: `src/lib/` is unchanged at 99.02% of lines, `src/main.ts` is 25.6% and `src/ui/` 36.73%. All 48 source files are in the report. The same 752 unit tests run; none was added or changed. Nothing gates on the number: no thresholds are configured, and no Codecov status appears on this repository's pull requests. Coverage from the Playwright run is still not collected, so the figure counts only what the unit tests reach; collecting it is a separate decision.
 
 </details>
 

@@ -3,7 +3,7 @@
 // re-wiring, interruption teardown — against a stand-in for @ffmpeg/ffmpeg. Kept apart from
 // ffmpeg.test.ts, which covers the pure command-building half of the module against the real thing.
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ensureFfmpeg, FFMPEG_CORE, runFfmpeg, terminateFfmpeg } from "../../src/lib/ffmpeg";
 import { IntegrityError } from "../../src/lib/pinned";
 import { InterruptedError } from "@brain-bbqs/utils";
@@ -41,13 +41,13 @@ vi.mock("@ffmpeg/ffmpeg", () => ({ FFmpeg: FakeFFmpeg }));
 // The genuine core, from the `@ffmpeg/core` devDependency pinned to the same version the app
 // fetches: the CDN stands in for it here, so these tests also catch a pin that has drifted from it.
 const coreDir = new URL("../../node_modules/@ffmpeg/core/dist/esm/", import.meta.url);
-const GENUINE: Record<string, Uint8Array> = {
+const GENUINE: Record<string, Uint8Array<ArrayBuffer>> = {
   [FFMPEG_CORE.core.url]: new Uint8Array(readFileSync(new URL("ffmpeg-core.js", coreDir))),
   [FFMPEG_CORE.wasm.url]: new Uint8Array(readFileSync(new URL("ffmpeg-core.wasm", coreDir))),
 };
 
 /** Serves each core file the CDN is asked for, with `overrides` replacing the genuine bytes. */
-function stubCdn(overrides: Record<string, Uint8Array> = {}) {
+function stubCdn(overrides: Record<string, Uint8Array<ArrayBuffer>> = {}) {
   const fetch = vi.fn((url: string) => {
     const body = overrides[url] ?? GENUINE[url];
     return Promise.resolve(body ? new Response(body) : new Response(null, { status: 404 }));
@@ -56,7 +56,7 @@ function stubCdn(overrides: Record<string, Uint8Array> = {}) {
   return fetch;
 }
 
-let createObjectURL: ReturnType<typeof vi.spyOn<typeof URL, "createObjectURL">>;
+let createObjectURL: MockInstance<typeof URL.createObjectURL>;
 
 beforeEach(() => {
   // The module keeps one shared instance across calls; start each test without one.

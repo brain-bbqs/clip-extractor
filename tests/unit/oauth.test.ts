@@ -56,7 +56,9 @@ describe("handleRedirectCallback", () => {
   });
 
   it("exchanges the code for tokens and strips the OAuth params from the URL", async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(tokenResponse({ access_token: "at", refresh_token: "rt", expires_in: 3600 })));
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(tokenResponse({ access_token: "at", refresh_token: "rt", expires_in: 3600 })),
+    );
     vi.stubGlobal("fetch", fetchMock);
     await oauth.startLogin(() => {});
     const state = (JSON.parse(sessionStorage.getItem(OAUTH_PKCE_STORAGE_KEY) ?? "{}") as { state: string }).state;

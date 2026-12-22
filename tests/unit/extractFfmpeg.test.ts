@@ -277,7 +277,7 @@ describe("extractClip, through ffmpeg.wasm", () => {
 describe("extractClip, blurring a streamed source", () => {
   it("burns the blur into each frame through a canvas, handing the muxer a fresh sample", async () => {
     const blur = [{ x: 10, y: 10, radius: 20 }];
-    const extractRange = vi.fn(() =>
+    const extractRange = vi.fn<StreamingVideoBackend["extractRange"]>(() =>
       Promise.resolve({ blob: new Blob(["clip"], { type: "video/mp4" }), transcoded: true, start: 1, end: 2 }),
     );
     const backend = { width: 320, height: 240, technical: {}, extractRange } as unknown as StreamingVideoBackend;

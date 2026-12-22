@@ -5,6 +5,5 @@ export default defineConfig(
   createVitestConfig({
     rootDir: new URL("..", import.meta.url),
     environment: "jsdom",
-    coverageInclude: ["src/lib/**/*.ts"],
   }),
 );

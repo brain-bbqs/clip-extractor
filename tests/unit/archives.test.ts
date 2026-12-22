@@ -224,7 +224,7 @@ describe("reading a dataset's manifests", () => {
   const dandiset = publicDandiset("000265");
 
   it("reads a dataset's title from the version it indexed", async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(textResponse(JSON.stringify({ name: "Clip extractor test data" }))));
+    const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(textResponse(JSON.stringify({ name: "Clip extractor test data" }))));
     vi.stubGlobal("fetch", fetchMock);
     expect(await fetchDandisetName(dandiset)).toBe("Clip extractor test data");
     expect(fetchMock.mock.calls[0][0]).toBe(`${EMBER_ARCHIVE.origin}/dandisets/000265/draft/dandiset.jsonld`);

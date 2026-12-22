@@ -6,7 +6,7 @@ import { fetchPinned, IntegrityError } from "../../src/lib/pinned";
 const CORE_URL = "https://cdn.example.test/pkg@1.0.0/dist/core.wasm";
 const GENUINE = new TextEncoder().encode("the pinned bytes");
 
-function stubFetch(body: Uint8Array, status = 200) {
+function stubFetch(body: Uint8Array<ArrayBuffer>, status = 200) {
   const fetch = vi.fn(() => Promise.resolve(new Response(body, { status })));
   vi.stubGlobal("fetch", fetch);
   return fetch;

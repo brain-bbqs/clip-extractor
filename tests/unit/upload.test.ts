@@ -42,6 +42,7 @@ const blob = new Blob([new Uint8Array(10)], { type: "video/mp4" });
 const parts: FilePart[] = [{ number: 1, offset: 0, size: 10 }];
 const etag = `${"0".repeat(32)}-1`;
 const md5 = "1".repeat(32);
+const sha256 = "2".repeat(64);
 
 /** A working init -> complete -> validate conversation for a single-part upload. */
 function mockHappyPath(): void {
@@ -173,7 +174,7 @@ describe("uploadAsset", () => {
     await uploadAsset(cfg, {
       blob,
       path: "sourcedata/raw/clip-extractor/stamp_snippet/clip.mp4",
-      digest: { etag, md5, parts },
+      digest: { etag, md5, sha256, parts },
     });
 
     expect(vi.mocked(computeDandiEtag)).not.toHaveBeenCalled();
@@ -216,7 +217,12 @@ describe("uploadAsset", () => {
     controller.abort();
 
     await expect(
-      uploadAsset(cfg, { blob, path: "derivatives/clip-extractor/clip.mp4", digest: { etag, md5, parts }, signal: controller.signal }),
+      uploadAsset(cfg, {
+        blob,
+        path: "derivatives/clip-extractor/clip.mp4",
+        digest: { etag, md5, sha256, parts },
+        signal: controller.signal,
+      }),
     ).rejects.toThrow(InterruptedError);
 
     expect(apiFetchMock).not.toHaveBeenCalled();
@@ -233,7 +239,12 @@ describe("uploadAsset", () => {
     });
 
     await expect(
-      uploadAsset(cfg, { blob, path: "derivatives/clip-extractor/clip.mp4", digest: { etag, md5, parts }, signal: controller.signal }),
+      uploadAsset(cfg, {
+        blob,
+        path: "derivatives/clip-extractor/clip.mp4",
+        digest: { etag, md5, sha256, parts },
+        signal: controller.signal,
+      }),
     ).rejects.toThrow(InterruptedError);
 
     expect(apiFetchMock.mock.calls.some(([, path]) => path === "/dandisets/000123/versions/draft/assets/")).toBe(false);
