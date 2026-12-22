@@ -337,6 +337,26 @@ test("a recording over half an hour gets the sliding window and its width contro
   }
 });
 
+test("an hour label near the end of the overview aligns inwards, as one on the trim ruler does", async ({ page }) => {
+  // 11200 seconds puts the third hour 96.5% of the way across the overview: past the point a label
+  // stops centring on its tick, which is the same point on both rulers. Centred there, the label
+  // would run into the end of the bar.
+  await page.goto("/?test&mock_video_long=11200");
+  await expect(page.locator("#view")).toBeVisible();
+  await expect(page.locator("#overviewWrap")).toBeVisible();
+  // The hour marks are laid out against the bar's width, which is still zero when they are first
+  // asked for on load, so as things stand it takes a resize to bring them out.
+  await page.setViewportSize({ width: 1279, height: 720 });
+
+  const third = page.locator("#overruler .over-tick-label", { hasText: "3:00" });
+  await expect(third).toHaveClass(/at-end/);
+  const across = await third.evaluate((el) => parseFloat((el as HTMLElement).style.left));
+  expect(across).toBeGreaterThan(96);
+  expect(across).toBeLessThan(97);
+  // The hours before it sit well inside the bar and stay centred.
+  await expect(page.locator("#overruler .over-tick-label", { hasText: "2:00" })).not.toHaveClass(/at-end/);
+});
+
 test("a snippet selection survives a trip through frame mode", async ({ page }) => {
   await page.goto("/?test&mock_video");
   await expect(page.locator("#view")).toBeVisible();

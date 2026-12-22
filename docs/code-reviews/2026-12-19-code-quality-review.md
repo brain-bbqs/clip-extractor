@@ -533,7 +533,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-6: Two ruler thresholds rest on a deleted issue <a id="nv-6"></a>
+#### NV-6: Two ruler thresholds rest on a deleted issue (APPLIED) <a id="nv-6"></a>
 
 <details>
 <summary>Decision needed: whether the two ruler thresholds should differ</summary>
@@ -542,6 +542,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: the comment says the difference "is preserved rather than unified" and that issue 54 "is where the question of whether the difference is deliberate belongs". `gh api repos/brain-bbqs/clip-extractor/issues/54` answers HTTP 410, "This issue was deleted".
 - **Why it is not a quality change**: unifying the two values moves a label's alignment near the right-hand end of one ruler.
 - **For a maintainer to decide**: whether the two values should differ; then the comment can say why, or the two styles can share one constant.
+- **Status**: APPLIED in [#111](https://github.com/brain-bbqs/clip-extractor/pull/111), after the maintainer decided on 2026-12-22 that the two should not differ. Both rulers now read one constant, `LABEL_AT_END = 0.96` in `src/ui/timelineControls.ts` (where the code moved in [#101](https://github.com/brain-bbqs/clip-extractor/pull/101)), the more cautious of the two values, and the comment pointing at the deleted issue is gone. Only the overview changes, and only for a label between 96% and 97% of the way across. A browser test in `tests/integration/selection.spec.ts` holds a recording whose third hour falls in that band and fails with the old value. Not changed, and found while writing that test: the overview's hour marks are not laid out when a recording opens, only on a later window resize, because the bar has no width yet when they are first asked for. That predates this review (it reproduces on the commit the review was written against) and is a correctness matter, so it is reported to the maintainer rather than fixed here.
 
 </details>
 
@@ -571,7 +572,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-9: One refusal words its advice differently <a id="nv-9"></a>
+#### NV-9: One refusal words its advice differently (APPLIED) <a id="nv-9"></a>
 
 <details>
 <summary>Decision needed: whether the overrun refusal should share the common advice wording</summary>
@@ -580,6 +581,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: every refusal in `src/lib/streamable.ts` ends with a paragraph break and `ADVICE`, which carries the Encoding Helper as a markdown link. The refusal for a download that overruns the limit without declaring a size is built in `src/main.ts` and writes the same sentence by hand, in the same paragraph, with the address in parentheses instead of as a link.
 - **Why it is not a quality change**: moving it to `streamable.ts` beside its siblings is behaviour-preserving, but making it use `ADVICE` changes the message a visitor reads.
 - **For a maintainer to decide**: whether the difference is intended. If not, an `overrunRefusal(name)` in `streamable.ts` ending in `${PARAGRAPH}${ADVICE}` puts all five refusals in one place.
+- **Status**: APPLIED in [#111](https://github.com/brain-bbqs/clip-extractor/pull/111) as proposed, after the maintainer decided on 2026-12-22 that the difference was not intended. `overrunRefusal(name)` now sits beside its siblings in `src/lib/streamable.ts` and ends with the shared advice paragraph, and `src/main.ts` calls it. Its first sentence is unchanged. Two unit tests cover it, one of which fails if the advice is written by hand again.
 
 </details>
 
