@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { expectNoHorizontalOverflow } from "@brain-bbqs/test-utils/playwright";
 
 // Every live test link in docs/README.md, loaded at the phone widths a visitor is likely to hold,

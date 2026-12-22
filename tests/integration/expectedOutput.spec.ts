@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import { listTar, serveFfmpegCore } from "./helpers";
 

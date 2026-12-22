@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { recordClipBytes } from "./helpers";
 
 // A video named by URL is read over the network, so there is a stretch — the container index for a

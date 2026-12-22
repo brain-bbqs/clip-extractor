@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.14
+
+#### 🏠 Internal
+
+- The published test-coverage figure now also counts what the browser tests exercise, not only the unit tests, which brings it from about 61% to about 90%; the app behaves as before. ([#105](https://github.com/brain-bbqs/clip-extractor/pull/105))
+
 ## 1.7.13
 
 #### 🏠 Internal

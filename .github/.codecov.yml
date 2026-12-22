@@ -2,6 +2,7 @@
 comment:
   layout: "reach, diff, flags, files"
   behavior: once
+  after_n_builds: 2 # the unit and the integration report; one alone understates the total
   require_changes: true # if true: only post the comment if coverage changes
   require_base: no # [yes :: must have a base report to post]
   require_head: yes # [yes :: must have a head report to post]
@@ -22,8 +23,14 @@ ignore:
   - "dist/**"
   - "storybook-static/**"
 
+# One report from each of the two test runs, added together for the total: `unit` from lint.yml and
+# `integration` from test.yml.
 flags:
   unit:
+    paths:
+      - src/
+    carryforward: false
+  integration:
     paths:
       - src/
     carryforward: false

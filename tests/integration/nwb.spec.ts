@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
 // An ndx-pose `.nwb` goes through the same card as a `.slp`, but it says less about the video it

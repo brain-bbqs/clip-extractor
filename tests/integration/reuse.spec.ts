@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
 // Delivering one selection twice — saving a bundle and then uploading it — must not extract or

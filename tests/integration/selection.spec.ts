@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 // The snippet range is set by dragging two handles on a trim track, and read back (or typed) in the
 // In/Current/Out fields under it. These specs drive the real gestures against a real loaded video,

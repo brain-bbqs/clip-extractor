@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, recordClipBytes, seekTo } from "./helpers";
 
 // The address bar is the session (see src/lib/urlState.ts): a streamed video, the marks made in it

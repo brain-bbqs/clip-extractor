@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
 // A `.slp` records the video it was labeled against. When that is not the video in the player, the

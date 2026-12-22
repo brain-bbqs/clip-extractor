@@ -1,6 +1,6 @@
 {
   "name": "clip-extractor",
-  "version": "1.7.13",
+  "version": "1.7.14",
   "description": "A single-page video player for selecting a frame range and extracting it as an upload-ready payload, built on sleap-io.js and ffmpeg.wasm.",
   "type": "module",
   "license": "MIT",
@@ -44,6 +44,7 @@
     "chromatic": "^18.0.1",
     "eslint": "^9.39.5",
     "jsdom": "^25.0.0",
+    "monocart-coverage-reports": "^3.3.2",
     "prettier": "^3.3.0",
     "storybook": "^10.6.2",
     "typescript": "^5.6.0",

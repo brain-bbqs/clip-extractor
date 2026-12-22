@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { listTar, serveFfmpegCore } from "./helpers";
 
 // A source recording is the one thing in a delivery that can carry sound, and BEP047 names such a

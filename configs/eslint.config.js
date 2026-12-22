@@ -14,5 +14,24 @@ export default createEslintConfig({
       files: ["src/**/*.ts", "configs/**/*.ts"],
       rules: { "@typescript-eslint/no-deprecated": "error" },
     },
+    {
+      // The integration run measures coverage through the `test` in tests/integration/fixtures.ts. A
+      // spec that takes Playwright's own instead still passes, and what it exercises goes uncounted.
+      files: ["tests/integration/**/*.spec.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "@playwright/test",
+                importNames: ["test"],
+                message: "Import test from ./fixtures, which records the coverage of each test.",
+              },
+            ],
+          },
+        ],
+      },
+    },
   ],
 });

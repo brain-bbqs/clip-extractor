@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { seekTo, stubArchive } from "./helpers";
 
 // The human-subjects gate and the blur tool it brings out: the warning bbqs-uploader raises for a
