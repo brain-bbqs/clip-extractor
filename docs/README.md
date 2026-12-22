@@ -17,7 +17,7 @@
 | `?test&mock_video&mock_slp`                      | Loaded clip with a synthesized, matching pose overlay       | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_slp)                      |
 | `?test&mock_video&mock_slp&mismatch`             | Same, but refused: the SLEAP card's mismatch state          | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_slp&mismatch)             |
 | `?test&remote_listing=12`                        | Browse pane, 12 fake videos named `sub-01/ses-01/…` and up  | [Open](https://clip-extractor.brain-bbqs.org/?test&remote_listing=12)                        |
-| `?test&mock_video&mock_ready&from_local&frame`   | Selected, described, Export/Upload enabled — no clicking    | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_ready&from_local&frame)   |
+| `?test&mock_video&mock_ready&from_local&frame`   | Selected, described, Export/Upload enabled, no clicking     | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_ready&from_local&frame)   |
 | `?test&mock_video&mock_ready&from_local&snippet` | A marked range of a locally dropped video                   | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_ready&from_local&snippet) |
 | `?test&mock_video&mock_ready&from_ember&frame`   | A still frame of an archive-sourced `sub-01/ses-02` video   | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_ready&from_ember&frame)   |
 | `?test&mock_video&mock_ready&from_ember&snippet` | A marked range of that same archive-sourced video           | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video&mock_ready&from_ember&snippet) |
@@ -49,23 +49,23 @@ the clip a (near-silent) audio track, which is what makes a saved bundle name it
 the source `_audiovideo` rather than `_video` and describe the sound in that copy's sidecar; nothing
 extracted from it ever carries audio, so the derivative stays `_video`. Export works fully offline, so the
 resulting `.tar.gz` can be downloaded and unpacked to see the whole tree, without needing a real EMBER
-sign-in. Add `mock_ready` to skip the manual steps Export/Upload gate on entirely —
-marking a selection and typing a description — so the link lands directly on a saveable state, ready
+sign-in. Add `mock_ready` to skip the manual steps Export/Upload gate on entirely,
+marking a selection and typing a description, so the link lands directly on a saveable state, ready
 for one click, rather than the gated "describe it first" state `mock_video` alone previews (itself
 worth trying, since it is what a real visitor sees too). Pair it with the two choices below, the way
 the four links in the table do, rather than leaning on their defaults.
 
 **What a ready link previews**: `mock_ready` crosses two choices, and the four links in the table
 above are that grid spelled out. _Where the video came from_: `from_local` (the default) is the
-"dropped locally" case — no archive path, so the output falls back to `sub-unknown`, its derivatives
+"dropped locally" case: no archive path, so the output falls back to `sub-unknown`, its derivatives
 sit in a `recording-<label>/` directory, and `dataset_description.json` gets no `SourceDatasets`
 entry, since a local file has no URL to name. `from_ember` instead makes the same mock video look as
 though it had been opened out of the archive at `sub-01/ses-02/…`, which is what a real Browse EMBER
 selection produces: a known subject and session, a `date-<label>_time-<label>/` directory, and a real
 `URL` in `SourceDatasets`. _What is selected in it_: `frame` (the default) marks a still frame, which
-needs no ffmpeg.wasm — and so no CDN — to extract; `snippet` marks a range instead, previewing the
+needs no ffmpeg.wasm, and so no CDN, to extract; `snippet` marks a range instead, previewing the
 video sidecar's own `VideoCodec`/`VideoFrameCount` and, with `mock_slp`, a rendered overlay. Both
-land on real, mid-clip indices rather than the whole recording or the frame it opened on — frame 12,
+land on real, mid-clip indices rather than the whole recording or the frame it opened on: frame 12,
 and frames 6–21, of `mock_video`'s own 30. Name others with `frame=<n>` or `snippet=<lo>-<hi>`; both
 are held to the loaded video's own bounds, so an index past the end lands on its last frame rather
 than off it.
@@ -76,7 +76,7 @@ than off it.
 frame every ten seconds of the target duration rather than recorded in real time, so a 4-hour preview
 costs a couple of seconds rather than 4 real hours. The default is well past the half-hour threshold
 that turns the window on, since the widest window setting (`±30 min`, a full hour) would otherwise
-still cover a merely 40-minute clip in its entirety, leaving nothing for the window to show — and the
+still cover a merely 40-minute clip in its entirety, leaving nothing for the window to show, and the
 ten-second sampling matters as much as the duration: too sparse, and the trim track's own ruler ticks
 (which round a time to the nearest real frame) collapse onto the same one or two positions instead of
 spreading across it.
@@ -126,16 +126,16 @@ fails it too. It confirms that:
 
 ## Expected console noise
 
-Warnings that are known, harmless, and not fixable from this repo — don't go chasing them:
+Warnings that are known, harmless, and not fixable from this repo; don't go chasing them:
 
-- **`A VideoSample was garbage collected without first being closed.`** — logged by
+- **`A VideoSample was garbage collected without first being closed.`**: logged by
   [mediabunny](https://github.com/Vanilagy/mediabunny) once per second (it rate-limits) whenever a
   video is loaded or scrubbed. It comes from `MediaBunnyVideoBackend` inside
   `@talmolab/sleap-io.js`, which decodes a frame with
   `sample.toVideoFrame()` → `createImageBitmap(videoFrame)` → `videoFrame.close()`, but never
   closes the `VideoSample` itself. For a decoder-backed sample `toVideoFrame()` returns a _clone_
   (`new VideoFrame(this._data, …)`), so closing the clone leaves the decoder's own frame open until
-  mediabunny's `FinalizationRegistry` closes it at GC time — which is what logs the warning. The
+  mediabunny's `FinalizationRegistry` closes it at GC time, which is what logs the warning. The
   sample never crosses the backend's API boundary (this app only ever receives the `ImageBitmap`),
   so there is nothing to close on our side; the fix is a `sample.close()` upstream. Still present in
   sleap-io.js 0.5.8.

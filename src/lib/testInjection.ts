@@ -5,8 +5,8 @@ import type { SelectionKind } from "./delivery";
 
 // Live smoketest URL params (`?test&...`), mirroring brain-bbqs/bbqs-uploader's own `?test` scheme
 // (see its docs/README.md "Live Testing" section) so a link pasted into the deployed app's address
-// bar drives the UI into a specific, real state — no local video file, no real sign-in, no real
-// EMBER network call — purely so a human can eyeball every important UI state live and so Playwright
+// bar drives the UI into a specific, real state (no local video file, no real sign-in, no real
+// EMBER network call) purely so a human can eyeball every important UI state live and so Playwright
 // specs can reach the same states without heavy `page.route` stubbing.
 //
 // This module only *parses* the query string into a plan; every field here is inert until main.ts
@@ -15,7 +15,7 @@ import type { SelectionKind } from "./delivery";
 // state built this way runs through the same rendering and validation code a real one would, so a
 // screenshot of it is a screenshot of the real UI, not a mockup drawn beside it.
 //
-// `?test` alone (with none of the params below) is a no-op — every field defaults to off/null, so
+// `?test` alone (with none of the params below) is a no-op: every field defaults to off/null, so
 // nothing downstream branches away from the ordinary boot path. Safe to try at any time: nothing
 // here writes to real localStorage, nothing touches the real oauthTokens the sign-in flow holds, and
 // every fake id is chosen from a range no real EMBER dandiset occupies (see FAKE_DANDISET_ID_BASE).
@@ -39,8 +39,8 @@ export interface TestInjection {
   /** Frame count for a synthesized, canvas-recorded clip to load as if it had been dropped in. Null
    * when `mock_video` was not given; defaults to 30 when given with no value. */
   mockVideoFrames: number | null;
-  /** Duration, in seconds, of a synthesized long recording to load instead of `mockVideoFrames` —
-   * previews the sliding-window timeline (see `showsWindow` in lib/timeline.ts) without the minutes
+  /** Duration, in seconds, of a synthesized long recording to load instead of `mockVideoFrames`.
+   * Previews the sliding-window timeline (see `showsWindow` in lib/timeline.ts) without the minutes
    * of real-time capture a genuinely long `mockVideoFrames` clip would cost. Null when
    * `mock_video_long` was not given; defaults to 14400 (4 hours) when given with no value, well past
    * merely the half-hour threshold that turns the window on at all. The widest window setting
@@ -59,18 +59,18 @@ export interface TestInjection {
   /** Makes the synthesized pose deliberately describe a different recording than the mock video, so
    * the SLEAP card's mismatch refusal can be previewed instead of a clean overlay. */
   mismatch: boolean;
-  /** Skips the manual steps a human would otherwise take before Export/Upload enable — marking a real
-   * selection and typing a description — so a pasted `?test&mock_video&mock_ready` link lands
+  /** Skips the manual steps a human would otherwise take before Export/Upload enable, marking a real
+   * selection and typing a description, so a pasted `?test&mock_video&mock_ready` link lands
    * directly on a saveable state instead of the gated, "describe it first" one. Only meaningful
    * alongside `mockVideoFrames`/`mockVideoLongSeconds`; that gated state is itself worth previewing
    * plain, which is what `mock_video` without this produces. */
   mockReady: boolean;
-  /** Which selection `mockReady` marks: a still frame (`&frame`, the default — needs no ffmpeg.wasm,
+  /** Which selection `mockReady` marks: a still frame (`&frame`, the default; needs no ffmpeg.wasm,
    * and so no CDN, to extract) or a short range (`&snippet`). Meaningless without `mockReady` itself
    * set. `&frame` is the explicit spelling of the default rather than a separate case, so a link
    * naming both reads as the snippet it asked for rather than being refused. */
   mockReadyMode: SelectionKind;
-  /** Which frame `&frame` parks the playhead on — deliberately somewhere a video does not already
+  /** Which frame `&frame` parks the playhead on: deliberately somewhere a video does not already
    * open, so a preview shows a selection somebody actually made. `&frame=<n>` picks another; anything
    * past the end of the mock video is held to its last frame (see main.ts's `applyMockReady`), same
    * as every other way a frame is set in this app. */
@@ -81,7 +81,7 @@ export interface TestInjection {
   mockReadyRange: { lo: number; hi: number };
   /** Makes the mock video look, to `lib/bidsPath.ts`'s `behEntities`, as if it had been opened out of
    * EMBER at a fixed, BIDS-entity-shaped path (`sub-01/ses-02/…`, dressed the same way
-   * `fakeArchiveBrowse` names its own fake listing) rather than dropped locally — so the more advanced
+   * `fakeArchiveBrowse` names its own fake listing) rather than dropped locally, so the more advanced
    * metadata an archive-sourced delivery carries (a real `URL` in `SourceDatasets`, a known
    * subject/session, and so a `date-`/`time-` directory rather than `recording-`) can be previewed
    * too, crossed with `mockReadyMode`'s own frame/snippet choice. `&from_local` is the explicit
@@ -107,7 +107,7 @@ const MOCK_READY_RANGE = { lo: 6, hi: 21 };
 const MOCK_VIDEO_FRAMES = 30;
 const MOCK_VIDEO_LONG_SECONDS = 14400;
 
-/** A small, non-negative integer out of a query param, or `fallback` for anything else — including
+/** A small, non-negative integer out of a query param, or `fallback` for anything else, including
  * the bare flag (`&mock_video&`), whose value is the empty string. */
 function intParam(params: URLSearchParams, key: string, fallback: number): number {
   const raw = params.get(key);
@@ -116,7 +116,7 @@ function intParam(params: URLSearchParams, key: string, fallback: number): numbe
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-/** A `<lo>-<hi>` frame range out of a query param, or `fallback` for anything else — the bare flag
+/** A `<lo>-<hi>` frame range out of a query param, or `fallback` for anything else, the bare flag
  * (`&snippet`) included. Ends the wrong way round are put back in order rather than refused, the same
  * way main.ts's `applyUrlMarks` treats a hand-written `?in=`/`?out=` pair. */
 function rangeParam(params: URLSearchParams, key: string, fallback: { lo: number; hi: number }): { lo: number; hi: number } {
@@ -127,7 +127,7 @@ function rangeParam(params: URLSearchParams, key: string, fallback: { lo: number
 }
 
 /**
- * Reads `?test&...` out of a query string, or null when the page was not asked to fake anything —
+ * Reads `?test&...` out of a query string, or null when the page was not asked to fake anything:
  * the ordinary case, which every caller should treat as "boot for real".
  */
 export function readTestInjection(search: string): TestInjection | null {
@@ -160,7 +160,7 @@ export function readTestInjection(search: string): TestInjection | null {
   };
 }
 
-/** The first fake numeric identifier this module hands out. Six digits, like a real dandiset id —
+/** The first fake numeric identifier this module hands out. Six digits, like a real dandiset id:
  * `resolveConfig`'s own `dandisetId` regex only matches runs of six or more plain digits, and a fake
  * id has to survive the same parsing a real one does to drive a truthful preview of the
  * upload-destination UI (and, since a saved bundle is named after its dataset, of what Export writes).
@@ -178,24 +178,24 @@ export function fakeIncomingDatasets(count: number, embargoed: boolean, humanSub
   }));
 }
 
-/** Video files a fake browse listing spreads across each fake dataset — few enough that a small
+/** Video files a fake browse listing spreads across each fake dataset: few enough that a small
  * `remote_listing=N` still lands in one dataset, the common case worth eyeballing first. */
 const FAKE_VIDEOS_PER_DATASET = 4;
 
 /** Zero-padded two digits, matching the `sub-01`/`ses-01` style BIDS entities are conventionally
- * written with — `lib/bidsPath.ts` itself does not require padding (`sub-1` is equally valid), but a
+ * written with; `lib/bidsPath.ts` itself does not require padding (`sub-1` is equally valid), but a
  * fake listing reads as more true-to-life dressed the way a real one almost always is. */
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/** A fixed `sub-01/ses-02` — a distinct subject *and* session, unlike `fakeArchiveBrowse`'s own first
- * fake video (`sub-01/ses-01`) — so `from_ember` previews the archive-sourced case with one fixed,
+/** A fixed `sub-01/ses-02`: a distinct subject *and* session, unlike `fakeArchiveBrowse`'s own first
+ * fake video (`sub-01/ses-01`), so `from_ember` previews the archive-sourced case with one fixed,
  * known-good path rather than a hand-typed subject/session, and with nothing to mistake for a bug
  * where the two entities happen to share a number. */
 const FROM_EMBER_PATH_PREFIX = "sub-01/ses-02";
 
-/** The fake dandiset an EMBER-sourced mock video reads as having come out of — deliberately NOT one
+/** The fake dandiset an EMBER-sourced mock video reads as having come out of: deliberately NOT one
  * of the {@link FAKE_DANDISET_ID_BASE} destination datasets, so a preview keeps its source and its
  * destination visibly distinct (a bundle named `200123.tar.gz` destined for a `214000` upload), the
  * way a real extraction's usually are. Same reasoning as that base otherwise: six digits like a real
@@ -214,7 +214,7 @@ export function fromEmberArchiveSource(injection: TestInjection, filename: strin
   return { dandisetId: FROM_EMBER_DANDISET_ID, path: `${FROM_EMBER_PATH_PREFIX}/${filename}`, blobId: null };
 }
 
-/** A fake asset URL for the same video {@link fromEmberArchiveSource} places — resolving nowhere
+/** A fake asset URL for the same video {@link fromEmberArchiveSource} places, resolving nowhere
  * real, like every other test-injection URL (see `fakeArchiveBrowse`), but non-null wherever that
  * source is, so an EMBER-sourced mock video also previews the address a real streamed selection
  * carries rather than reading as a local drop. */
@@ -227,9 +227,9 @@ export function fromEmberSourceUrl(injection: TestInjection, filename: string): 
  * Fakes the EMBER browse pane's listing: `n` video files, spread across as many fake datasets as it
  * takes to hold `FAKE_VIDEOS_PER_DATASET` each, bypassing the real bucket listing and manifest reads.
  * Each video's own path is BIDS-entity-shaped (`sub-01/ses-01/...`), the same structure a real
- * dandiset's own asset paths carry — so a listing built this way previews `lib/bidsPath.ts`'s
+ * dandiset's own asset paths carry, so a listing built this way previews `lib/bidsPath.ts`'s
  * `behEntities` parsing the same way a real Browse EMBER selection would. The video URLs resolve
- * nowhere real — clicking one shows the ordinary "cannot be opened" refusal, which is a truthful
+ * nowhere real: clicking one shows the ordinary "cannot be opened" refusal, which is a truthful
  * answer for a source this module invented, not a dead button.
  */
 export function fakeArchiveBrowse(n: number): { datasets: ArchiveDandiset[]; videos: Map<string, ArchiveVideo[]> } {
@@ -259,7 +259,7 @@ export function fakeArchiveBrowse(n: number): { datasets: ArchiveDandiset[]; vid
 }
 
 /** Frame size for a synthesized mock video, matching what `tests/integration/helpers.ts`'s
- * `loadRecordedVideo` records — kept the same so a spec migrated onto `?test&mock_video` still
+ * `loadRecordedVideo` records, kept the same so a spec migrated onto `?test&mock_video` still
  * exercises the same 320×240 aspect the blur tool's radius defaults were tuned against. */
 const MOCK_VIDEO_WIDTH = 320;
 const MOCK_VIDEO_HEIGHT = 240;
@@ -277,8 +277,8 @@ function mockCanvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2
  * the picture so a screenshot of a mock video is recognizable as one rather than indistinguishable
  * from any other solid-colour test clip.
  *
- * `hueStep` differs between the mocks — the long recording steps further per frame, its frames being
- * far apart in time — so it is the caller's to pass rather than fixed here.
+ * `hueStep` differs between the mocks (the long recording steps further per frame, its frames being
+ * far apart in time) so it is the caller's to pass rather than fixed here.
  */
 function paintMockFrame(ctx: CanvasRenderingContext2D, i: number, hueStep: number, caption: string): void {
   ctx.fillStyle = `hsl(${i * hueStep} 80% 50%)`;
@@ -290,7 +290,7 @@ function paintMockFrame(ctx: CanvasRenderingContext2D, i: number, hueStep: numbe
 
 /**
  * Synthesizes a short VP8 clip with MediaRecorder and hands it back as a File, ready to be passed to
- * the app's own `loadVideo` — the same technique `tests/integration/helpers.ts`'s `recordClipBytes`
+ * the app's own `loadVideo`: the same technique `tests/integration/helpers.ts`'s `recordClipBytes`
  * uses from outside the page, run here from inside it so a pasted `?test&mock_video` URL needs no
  * local file and no Playwright driving it.
  */
@@ -309,13 +309,13 @@ export async function synthesizeVideoFile(frames: number, filename = "test-injec
     recorder.stop();
   });
   // The bytes are real VP8/WebM (MediaRecorder has no other option here), but the mock stands in for
-  // what the app would actually see out of an archive-sourced recording — an mp4 container, h264
-  // inside — so the name and MIME type are deliberately mislabeled to match, same as the forced
+  // what the app would actually see out of an archive-sourced recording: an mp4 container, h264
+  // inside, so the name and MIME type are deliberately mislabeled to match, same as the forced
   // `VideoCodec: "h264"` override applies to this same mock elsewhere.
   return new File(chunks, filename, { type: "video/mp4" });
 }
 
-/** Frame rate and sound of the audio-bearing mock — 30fps to match what `synthesizeVideoFile`
+/** Frame rate and sound of the audio-bearing mock: 30fps to match what `synthesizeVideoFile`
  * captures at, and one quiet mono tone at the rate Opus itself works in, so nothing is resampled on
  * the way into the encoder. */
 const MOCK_AUDIO_FPS = 30;
@@ -324,7 +324,7 @@ const MOCK_AUDIO_HZ = 440;
 const MOCK_AUDIO_GAIN = 0.05;
 
 /**
- * Synthesizes the same short clip with an Opus audio track alongside its pictures — the one shape of
+ * Synthesizes the same short clip with an Opus audio track alongside its pictures: the one shape of
  * recording this app treats differently, since a source that carries sound is copied into
  * `sourcedata/` as BEP047's `_audiovideo` rather than `_video`, with its own sidecar describing the
  * sound (see lib/audioFormat.ts). What is extracted from it never carries audio at all, so this is
@@ -332,7 +332,7 @@ const MOCK_AUDIO_GAIN = 0.05;
  *
  * Written through mediabunny rather than recorded through MediaRecorder like `synthesizeVideoFile`
  * above, because the only way to hand MediaRecorder a live audio track is an `AudioContext`, and a
- * page that boots straight into a synthesized recording has had no user gesture to start one with —
+ * page that boots straight into a synthesized recording has had no user gesture to start one with:
  * Chrome's autoplay policy leaves such a context suspended, and a recorder waiting on a track that
  * never produces data writes nothing at all. Encoding samples directly needs no context, no gesture
  * and no real time.
@@ -355,7 +355,7 @@ export async function synthesizeAudioVideoFile(frames: number, filename = "test-
     await audio.add(toneSample(timestamp, step));
   }
   await output.finalize();
-  // Same deliberate mislabeling as the two synthesizers above — real WebM bytes, named and typed as
+  // Same deliberate mislabeling as the two synthesizers above: real WebM bytes, named and typed as
   // the mp4 this mock stands in for.
   return new File([target.buffer!], filename, { type: "video/mp4" });
 }
@@ -371,15 +371,15 @@ function toneSample(timestamp: number, duration: number): AudioSample {
 }
 
 /** How densely a synthesized long recording is sampled, in seconds per real frame. `showsWindow`
- * (see lib/timeline.ts) only needs `fps` — derived by `MediaBunnyVideoBackend.initialize()` in
- * `@talmolab/sleap-io.js` from `(frameCount - 1) / (lastPacketTimestamp - firstPacketTimestamp)` —
+ * (see lib/timeline.ts) only needs `fps`, derived by `MediaBunnyVideoBackend.initialize()` in
+ * `@talmolab/sleap-io.js` from `(frameCount - 1) / (lastPacketTimestamp - firstPacketTimestamp)`,
  * to clear a low bar, so a first attempt here used a fixed handful of frames regardless of duration.
  * That broke the trim track's own ruler: it turns a tick's *time* into a *frame index* by rounding
  * `seconds * fps` (see `rulerMarks`), and at a fps that low, every gradation across the default
  * ±30-minute window rounded to the same one or two frames, collapsing every label onto the same two
  * screen positions instead of spreading across the track. One frame every ten seconds keeps that
  * quantization well under a pixel at any window width offered (down to the narrowest, ±5 minutes),
- * while still costing a fraction of a second to encode — nothing close to the real-time cost
+ * while still costing a fraction of a second to encode, nothing close to the real-time cost
  * `synthesizeVideoFile` above would pay for the same duration. */
 const LONG_MOCK_SECONDS_PER_FRAME = 10;
 
@@ -408,7 +408,7 @@ export async function synthesizeLongVideoFile(durationSeconds: number, filename 
     await source.add(timestamp, step);
   }
   await output.finalize();
-  // Same deliberate mislabeling as `synthesizeVideoFile` above — real WebM bytes, named and typed as
+  // Same deliberate mislabeling as `synthesizeVideoFile` above: real WebM bytes, named and typed as
   // the mp4/h264 this mock stands in for.
   return new File([target.buffer!], filename, { type: "video/mp4" });
 }

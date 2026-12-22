@@ -23,7 +23,7 @@ export function rulerStep(seconds: number): { major: number; minor: number } {
   return { major, minor: major / 5 };
 }
 
-/** A gradation's time as `m:ss`, or `h:mm:ss` once there are hours to tell apart — a ten-hour mark
+/** A gradation's time as `m:ss`, or `h:mm:ss` once there are hours to tell apart: a ten-hour mark
  * reading "600:00" is a division nobody can place at a glance. */
 export function rulerLabel(seconds: number): string {
   const whole = Math.round(seconds);

@@ -1,4 +1,4 @@
-// What a PNG says about its own pixels, read straight off its IHDR header — the encoder's word,
+// What a PNG says about its own pixels, read straight off its IHDR header: the encoder's word,
 // not an assumption about what canvas.toBlob produced. Browsers are free to write RGB or RGBA,
 // so the extracted frame's `ImagePixelFormat`/`ImageBitDepth` sidecar keys (BEP047) come from the
 // bytes actually written rather than from a guess either way.
@@ -19,9 +19,9 @@ const PIX_FMT_NAMES: Partial<Record<number, Partial<Record<number, string>>>> = 
   16: { 0: "gray16be", 2: "rgb48be", 4: "ya16be", 6: "rgba64be" },
 };
 
-/** Reads the pixel format and per-channel bit depth off a PNG's IHDR — the first chunk, at a fixed
+/** Reads the pixel format and per-channel bit depth off a PNG's IHDR: the first chunk, at a fixed
  * offset, so only the first 26 bytes are ever pulled out of the blob. Null for anything that is not
- * a PNG, or a layout FFmpeg's vocabulary has no name for — omitted from the sidecar rather than
+ * a PNG, or a layout FFmpeg's vocabulary has no name for: omitted from the sidecar rather than
  * invented, per `TechnicalDetail`'s own rule (lib/provenance.ts). */
 export async function pngFormatInfo(blob: Blob): Promise<PngFormat | null> {
   const head = new Uint8Array(await blob.slice(0, 26).arrayBuffer());

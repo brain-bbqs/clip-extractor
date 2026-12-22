@@ -2,8 +2,8 @@ import type { SelectorMode } from "./types";
 
 // What the address bar carries, so that a session is a link.
 //
-// Everything the page can put back on its own — the remote video and pose file it was streaming,
-// the marks made in them, and the description typed for the delivery — is written into the query
+// Everything the page can put back on its own (the remote video and pose file it was streaming,
+// the marks made in them, and the description typed for the delivery) is written into the query
 // string as it changes and read back on the next load. A reload, a bookmark and a link pasted to a
 // colleague are then the same thing: whoever opens it lands on the frames that were being talked
 // about rather than on an empty stage and a URL to paste by hand.
@@ -11,7 +11,7 @@ import type { SelectorMode } from "./types";
 // Only a *remote* source can travel this way. A local file sits behind a picker no page can re-open
 // on its own, so a local session writes nothing at all rather than writing marks into a link that
 // would open on nothing. `?url=` and `?pose=` (and `?slp=`, its older spelling) predate this and
-// still mean what they always did — this only adds the rest of the session beside them, and keeps
+// still mean what they always did; this only adds the rest of the session beside them, and keeps
 // them up to date rather than leaving them at whatever was first opened.
 
 /** The part of a session a link can carry. */
@@ -24,7 +24,7 @@ export interface UrlState {
   /** The snippet's ends, null for an end nothing has been marked at. */
   inF: number | null;
   outF: number | null;
-  /** Where the playhead is — which in frame mode is the selection itself. */
+  /** Where the playhead is, which in frame mode is the selection itself. */
   frame: number | null;
   /** Whether the pose overlay is drawn over the picture. On is the default, so only off travels. */
   overlay: boolean;
@@ -43,8 +43,8 @@ export const EMPTY_URL_STATE: UrlState = {
   description: "",
 };
 
-/** The params this module owns. Anything else in the query string belongs to somebody else — the
- * OAuth callback's `code`/`state` most of all — and is carried through untouched. */
+/** The params this module owns. Anything else in the query string belongs to somebody else, the
+ * OAuth callback's `code`/`state` most of all, and is carried through untouched. */
 const OWNED_PARAMS = ["url", "pose", "slp", "mode", "in", "out", "frame", "overlay", "description"] as const;
 
 /** Where the query string is kept across the sign-in round trip (see stashUrlState). */
@@ -75,7 +75,7 @@ export function readUrlState(search: string): UrlState {
     outF: frameParam(params, "out"),
     frame: frameParam(params, "frame"),
     // Drawn unless the link says otherwise, since that is what the switch does when nobody has
-    // touched it — and a link written before this param existed means the overlay as it was then.
+    // touched it, and a link written before this param existed means the overlay as it was then.
     overlay: text(params, "overlay") !== "0",
     description: params.get("description") ?? "",
   };
@@ -85,7 +85,7 @@ export function readUrlState(search: string): UrlState {
  * The query string `state` should be reflected in, given the one currently in the bar.
  *
  * Params this module does not own keep their place and their value; the ones it does are rewritten
- * from `state` — including being dropped, so a local file loaded over a streamed one takes the
+ * from `state`, including being dropped, so a local file loaded over a streamed one takes the
  * streamed one's link down with it rather than leaving a stale address behind.
  *
  * Nothing but the source is written without a source: marks and a description with no video named
@@ -111,7 +111,7 @@ export function writeUrlState(search: string, state: UrlState): string {
   }
   // URLSearchParams serializes a bare flag (`&debug`) as `&debug=`. This module never writes an
   // empty value of its own, so every `=` before a separator is a carried-through flag getting its
-  // spelling changed for nothing — put it back.
+  // spelling changed for nothing: put it back.
   const query = params.toString().replace(/=(?=&|$)/g, "");
   return query ? `?${query}` : "";
 }
@@ -120,7 +120,7 @@ export function writeUrlState(search: string, state: UrlState): string {
  * Keeps a query string across the sign-in round trip.
  *
  * Signing in leaves the page for the archive's authorize screen and comes back to the redirect URI
- * registered with it, which is the bare page address — a query string cannot ride along. So the one
+ * registered with it, which is the bare page address: a query string cannot ride along. So the one
  * being left behind is put here first, and taken back out on the load that returns, rather than
  * having a session end at the moment somebody signs in to upload it.
  */

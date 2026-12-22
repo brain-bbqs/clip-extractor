@@ -1,8 +1,8 @@
 // Reading and writing the three `dataset_description.json` files one delivery touches: the dataset
 // root's own (BIDS's modality-agnostic file, `DatasetType: "raw"`), `derivatives/clip-extractor/`'s
 // (BIDS derivatives requires every pipeline to have one), and `sourcedata/rawbids/`'s (its own
-// `DatasetType: "raw"`, so that subtree validates independently — see lib/bidsPath.ts). All three
-// are fixed, dataset-level files rather than per-delivery ones — unlike everything else this app
+// `DatasetType: "raw"`, so that subtree validates independently; see lib/bidsPath.ts). All three
+// are fixed, dataset-level files rather than per-delivery ones: unlike everything else this app
 // writes, a second delivery does not get a second copy of any of them; it folds its own
 // `GeneratedBy` entry (BEP028) into whichever is already there, crediting the signed-in archive
 // account as an `Author` too, when there is one, and cross-linking the root and the derivatives file
@@ -31,7 +31,7 @@ export const SOURCEDATA_DESCRIPTION_PATH = `sourcedata/${SOURCEDATA_RAWBIDS}/dat
 
 // The three `DatasetLinks` aliases `mergedDatasetDescriptions` below writes: the study root's own
 // `clip` and `source`, naming the derivatives pipeline's directory and sourcedata/rawbids/ directly
-// (no `../../` needed — both sit right under the root), and the derivatives file's own `raw`, naming
+// (no `../../` needed: both sit right under the root), and the derivatives file's own `raw`, naming
 // its way back to sourcedata/rawbids/ relative from two levels down (`derivatives/clip-extractor/`),
 // the same way any other BIDS-relative path in this app is written.
 const DERIVATIVES_DIRECTORY = `derivatives/${DERIVATIVES_PIPELINE}`;
@@ -58,7 +58,7 @@ async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise
 }
 
 /** Reads whichever of the three files the destination dandiset already holds. Left to genuinely fail
- * on a network or parse error, rather than treating that the same as "not registered yet" — folding
+ * on a network or parse error, rather than treating that the same as "not registered yet": folding
  * this delivery's entry into a *wrongly assumed empty* file would silently erase whatever another
  * pipeline had already recorded there. */
 export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promise<ExistingDatasetDescriptions> {
@@ -71,18 +71,18 @@ export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promi
 }
 
 /** Folds this delivery's `GeneratedBy` entry into all three files, creating any one fresh only when
- * `existing` says nothing is registered there yet — named after `mode` alone, and carrying no
+ * `existing` says nothing is registered there yet, named after `mode` alone, and carrying no
  * timestamp, so the name the first delivery leaves behind still fits everything added to the same
  * dataset afterwards (see lib/generatedBy.ts's `studyName`). `sourceDataset` folds into the
  * derivatives file's own `SourceDatasets` (see `mergeSourceDataset`) when this delivery's video has a
- * real `URL` to name — one entry per distinct such video this tool version has ever run against,
+ * real `URL` to name: one entry per distinct such video this tool version has ever run against,
  * accumulated across deliveries rather than fixed at whichever delivery created the file; null (a
  * locally dropped file) leaves `SourceDatasets` untouched. `username` credits the signed-in archive
- * account on all three too (see `mergeAuthor`) — null for a local Export or an anonymous upload, which
+ * account on all three too (see `mergeAuthor`); null for a local Export or an anonymous upload, which
  * leaves `Authors` as it was found rather than inventing an entry. All three also get their own
- * `DatasetLinks` aliases (see `mergeDatasetLinks`) —
+ * `DatasetLinks` aliases (see `mergeDatasetLinks`):
  * `clip` and `source` on the root, naming the derivatives directory and sourcedata/rawbids/ directly,
- * and `raw` on the derivatives file, naming its way back to sourcedata/rawbids/ — so any of the three
+ * and `raw` on the derivatives file, naming its way back to sourcedata/rawbids/, so any of the three
  * can be followed from either of the others without spelling its path out. */
 export function mergedDatasetDescriptions(
   existing: ExistingDatasetDescriptions,

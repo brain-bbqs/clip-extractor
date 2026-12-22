@@ -62,7 +62,7 @@ describe("mergedDatasetDescriptions", () => {
       "snippet",
       null,
     );
-    // Named after this delivery, and DatasetType: "study" — this root organizes sourcedata/rawbids/
+    // Named after this delivery, and DatasetType: "study"; this root organizes sourcedata/rawbids/
     // (raw) and derivatives/ (derived) together, per BIDS's own convention for that.
     expect(root).toEqual({
       Name: "Snippet extracted using the Clip Extractor",
@@ -76,16 +76,16 @@ describe("mergedDatasetDescriptions", () => {
     // Its own alias back the other way, so either file can be followed without spelling the other's
     // path out.
     expect(derivatives.DatasetLinks).toEqual({ raw: "../../sourcedata/rawbids" });
-    // This delivery's own video, named on the derivatives file — nowhere else.
+    // This delivery's own video, named on the derivatives file, nowhere else.
     expect(derivatives.SourceDatasets).toEqual([sourceDataset]);
     expect(root.SourceDatasets).toBeUndefined();
-    // Its own DatasetType: "raw" too — sourcedata/rawbids/ is meant to validate as a complete raw
+    // Its own DatasetType: "raw" too; sourcedata/rawbids/ is meant to validate as a complete raw
     // BIDS dataset by itself, independent of the dandiset it sits inside.
     expect(sourcedata.DatasetType).toBe("raw");
     expect(sourcedata.GeneratedBy).toEqual([entry]);
     // No signed-in visitor named, so nobody is credited.
     expect(root.Authors).toBeUndefined();
-    // sourcedata/rawbids/ has nothing to link back to — it is the leaf, not the root or the
+    // sourcedata/rawbids/ has nothing to link back to: it is the leaf, not the root or the
     // derivative naming where its content came from.
     expect(sourcedata.DatasetLinks).toBeUndefined();
   });
@@ -119,7 +119,7 @@ describe("mergedDatasetDescriptions", () => {
       null,
     );
     expect(second.derivatives.SourceDatasets).toEqual([sourceDataset, otherVideo]);
-    // GeneratedBy itself is still just the one entry — the same tool, the same version.
+    // GeneratedBy itself is still just the one entry: the same tool, the same version.
     expect(second.derivatives.GeneratedBy).toEqual([entry]);
   });
 

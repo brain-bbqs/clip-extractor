@@ -106,13 +106,13 @@ export interface AssembleParams {
   /** Captured by the caller: `state.backend` is mutable, so a load mid-delivery must not swap what
    * these steps are reading frames from. */
   backend: SleapVideoBackend;
-  /** Runs once after extraction, before the first file is handed over — where the upload route
+  /** Runs once after extraction, before the first file is handed over, where the upload route
    * refreshes its token, so a long encode cannot age it out mid-transfer. */
   onReady?: () => Promise<void>;
   /** Reads whichever of the three `dataset_description.json` files (see lib/datasetDescription.ts)
    * already exist at the destination, so this delivery's `GeneratedBy` entry folds into them rather
    * than replacing whatever another pipeline already recorded there. Omitted for a saved bundle,
-   * which has no archive to read one from — its three files are always written fresh. */
+   * which has no archive to read one from: its three files are always written fresh. */
   existingDescriptions?: () => Promise<ExistingDatasetDescriptions>;
   deliver: DeliverFile;
   onProgress: ExtractProgress;
@@ -173,7 +173,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     });
   }
 
-  /** BEP047's own picture keys for whichever of a snippet or a still frame is being described — a
+  /** BEP047's own picture keys for whichever of a snippet or a still frame is being described: a
    * frame has no duration or frame rate to report, so it takes the shorter set (see
    * lib/provenance.ts). `detail` is whatever was read off the file itself. */
   function pictureTechnicalFields(kind: SelectionKind, frameCount: number, detail: TechnicalDetail) {
@@ -182,7 +182,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
       : videoTechnicalFields(state.fps, state.width, state.height, frameCount, detail);
   }
 
-  /** An extracted file together with the digest it will be stored under — cached as a pair, since
+  /** An extracted file together with the digest it will be stored under, cached as a pair, since
    * whatever is worth not encoding twice is worth not hashing twice either. */
   interface ChecksummedMedia {
     media: ExtractedMedia;
@@ -223,8 +223,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     const pose = els.slpToggle.checked ? state.pose : null;
     if (!pose) return;
     const label = "the pose overlay";
-    // Drawing an overlay is the slowest thing this app does — every frame decoded, drawn and encoded
-    // — so a second delivery of the same selection and the same pose re-uses the one already drawn.
+    // Drawing an overlay is the slowest thing this app does (every frame decoded, drawn and encoded)
+    // so a second delivery of the same selection and the same pose re-uses the one already drawn.
     const { media, digest } = await overlayOnce(`${selectionKey(entities)}|pose-${host.poseGeneration()}`, async () => {
       const media = await extractOverlay({
         backend,
@@ -262,7 +262,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
   /** Checksums the source video, and hands it over when the toggle asks for it. The checksum is taken
    * either way: recording which video a clip came from is only useful if that video can be identified
-   * again later — and `sourceDigestOnce` holds it for whatever asks next, so nothing is handed back
+   * again later, and `sourceDigestOnce` holds it for whatever asks next, so nothing is handed back
    * from here. */
   async function deliverOriginalVideo(
     deliver: DeliverFile,
@@ -287,7 +287,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // `_video` whatever the source held. Read off the file itself rather than assumed from its
     // container or its name (see lib/audioFormat.ts); one that cannot be opened at all reads as silent.
     const audio = await audioFormatInfo(original);
-    // BEP047 entity-shaped, like everything else this app writes — not the name it arrived with — but
+    // BEP047 entity-shaped, like everything else this app writes, not the name it arrived with, but
     // with no disambiguator at all (see lib/bidsPath.ts's own header comment and
     // `sourcedataOriginalFilename`): re-delivering the same source is expected to overwrite this copy,
     // not duplicate it.
@@ -301,14 +301,14 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
       digest: originalDigest,
     });
 
-    // The technical properties of the source itself — already read off its own container when it was
-    // loaded (see main.ts's loadVideo), not re-derived here — so the raw file sitting in `sourcedata` carries the
+    // The technical properties of the source itself, already read off its own container when it was
+    // loaded (see main.ts's loadVideo), not re-derived here, so the raw file sitting in `sourcedata` carries the
     // same kind of sidecar a BEP047 media file does, without needing a probing library of its own.
     // Codec, its RFC 6381 string, pixel format and bit depth are only known when the streaming backend
     // itself named them; the sleap-io.js fallback backends never expose any of this to this app, so
     // nothing is claimed rather than guessed. A `?test&mock_video` preview is the one exception: its
     // synthesized clip is really VP8 (see lib/testInjection.ts's synthesizeVideoFile), an implementation
-    // detail of the mock rather than anything worth previewing — the values below are h264's own typical
+    // detail of the mock rather than anything worth previewing; the values below are h264's own typical
     // ones instead, which is what a real delivery's own source almost always reports, spelled the way
     // that source would be read back (mediabunny names H.264 `"avc"`).
     const sourceDetail: TechnicalDetail = host.sourceIsMock()
@@ -331,8 +331,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
    * checksummed either way. Placed in `derivatives/` alongside the extract, not `sourcedata/`: it is
    * itself the output of a pose estimation pipeline run over the source video, not the raw recording.
    *
-   * It travels without a sidecar of its own. Both formats are self-describing — a `.slp` and an `.nwb`
-   * each carry their own skeleton, their own frame indices and their own provenance inside the file —
+   * It travels without a sidecar of its own. Both formats are self-describing (a `.slp` and an `.nwb`
+   * each carry their own skeleton, their own frame indices and their own provenance inside the file)
    * so a companion `.json` naming the format and pointing back at the video would only restate what
    * opening the file says better. The video and image assets this app produces still get theirs: those
    * are BEP047 media files, where the sidecar is where the technical keys are defined to live. */
@@ -353,7 +353,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
   /** Writes a companion sidecar beside an already-delivered file: same base name, `.json` in place of
    * its extension. For the copy of the source video, which is not itself a BEP047 media file this app
-   * produced — see lib/provenance.ts's buildCompanionSidecar. The pose file gets none, for the reason
+   * produced; see lib/provenance.ts's buildCompanionSidecar. The pose file gets none, for the reason
    * `deliverAnnotationFile` gives. */
   async function deliverSidecar(
     deliver: DeliverFile,
@@ -369,8 +369,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
   }
 
   /** Serializes `doc` and hands it to `deliver` as a JSON asset at `path`, hashing it on the way like
-   * every other file. Every JSON a delivery writes — the extract's own sidecar, the companions', and
-   * the three `dataset_description.json` files — goes out through here, so all of them are written
+   * every other file. Every JSON a delivery writes (the extract's own sidecar, the companions', and
+   * the three `dataset_description.json` files) goes out through here, so all of them are written
    * with the same two-space indentation and the same content type. */
   async function deliverJson(
     deliver: DeliverFile,
@@ -418,7 +418,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // Copied, not referenced: every file this delivery writes has to be blurred the same way, and the
     // areas on screen are editable until the moment the controls are disabled.
     const blur = state.blurRegions.map((region) => ({ ...region }));
-    // Re-used when this selection has already been extracted — saving a bundle and then uploading it
+    // Re-used when this selection has already been extracted: saving a bundle and then uploading it
     // encodes nothing the second time round.
     const { media, digest: mediaDigest } = await extractOnce(selectionKey(entities), async () => {
       const media = await extractSelection(backend, entities, blur, onProgress, signal);
@@ -427,8 +427,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     await params.onReady?.();
     const directories = deliveryDirectories(beh);
 
-    // The extracted selection goes first: it is the point of the delivery, and the original — which
-    // can be orders of magnitude larger — is a recommended companion, not a prerequisite for it.
+    // The extracted selection goes first: it is the point of the delivery, and the original, which
+    // can be orders of magnitude larger, is a recommended companion, not a prerequisite for it.
     const mediaPath = behAssetPath(directories.derivatives, media.filename);
     await deliver({ blob: media.blob, path: mediaPath, contentType: media.mime, label: `the ${kind}`, digest: mediaDigest });
 
@@ -448,9 +448,9 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // when everything it describes was carried over from the last one.
     await deliverJson(deliver, sidecarPath, "the sidecar record", sidecar, onProgress, signal);
 
-    // Every `dataset_description.json` this delivery's tool identity belongs in — the dataset root's
+    // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
     // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
-    // complete raw BIDS dataset by itself) — folded in rather than overwritten (see
+    // complete raw BIDS dataset by itself), folded in rather than overwritten (see
     // lib/datasetDescription.ts). A bundle has no archive to read existing ones from, so it always
     // writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
     // hand, same as any other file a bundle might collide with.

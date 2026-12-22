@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
 import { listTar, loadRecordedVideo, seekTo } from "./helpers";
 
-// Save writes the same files an upload would have registered, packed into one gzipped tar — so this
+// Save writes the same files an upload would have registered, packed into one gzipped tar, so this
 // drives a real save and unpacks what lands on disk. A single frame is used as the selection because
 // that path needs no ffmpeg.wasm (and so no CDN) to produce a real file.
 
 // No archive path names a locally dropped video, so its subject entity falls back to `sub-unknown`
-// (see lib/bidsPath.ts's behEntities), and the recording entity is stamped from Save's own instant —
+// (see lib/bidsPath.ts's behEntities), and the recording entity is stamped from Save's own instant;
 // only its shape (17 digits) is pinned down here. It names both this delivery's own directory under
-// derivatives/ and every filename inside it (see lib/bidsPath.ts's derivativesDirectory) — but not
+// derivatives/ and every filename inside it (see lib/bidsPath.ts's derivativesDirectory), but not
 // the bundle's own name, which carries none of BEP047's entities at all.
 const RECORDING = "\\d{17}";
 
@@ -81,7 +81,7 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   expect(rootDescription.Name).toBe("Frame extracted using the Clip Extractor");
   const generatedBy = rootDescription.GeneratedBy as { Name: string }[];
   expect(generatedBy[0].Name).toBe("clip-extractor");
-  // Nobody signed in for a local Save, so nobody is credited — not even the field added.
+  // Nobody signed in for a local Save, so nobody is credited, not even the field added.
   expect(rootDescription.Authors).toBeUndefined();
   // Names its own derivatives directory and sourcedata/rawbids/ directly, so either can be followed
   // without spelling its path out.
@@ -94,7 +94,7 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   expect(derivativesDescription.SourceDatasets).toBeUndefined();
   // Names its own way back to sourcedata/rawbids/, the other half of the same pair.
   expect(derivativesDescription.DatasetLinks).toEqual({ raw: "../../sourcedata/rawbids" });
-  // sourcedata/rawbids's own — DatasetType: "raw" too, so that subtree validates independently.
+  // sourcedata/rawbids's own, DatasetType: "raw" too, so that subtree validates independently.
   const sourcedataDescription = JSON.parse(entries[6].text) as Record<string, unknown>;
   expect(sourcedataDescription.DatasetType).toBe("raw");
   expect(sourcedataDescription.Name).toBe(`${rootDescription.Name} (Original)`);
@@ -129,19 +129,19 @@ test("leaving the original out saves the extract and its sidecar alone, plus all
   const sidecar = JSON.parse(entries[1].text) as Record<string, unknown>;
   expect(sidecar.Description).toBe("A clean frame, kept as a reference.");
 
-  // Left out of the bundle, and no SourceDatasets entry either — a local file belongs to no dataset,
+  // Left out of the bundle, and no SourceDatasets entry either: a local file belongs to no dataset,
   // so nothing here ties the frame back to it once the original is excluded.
   const derivativesDescription = JSON.parse(entries[3].text) as Record<string, unknown>;
   expect(derivativesDescription.SourceDatasets).toBeUndefined();
 });
 
 // The four live-test links `?test&mock_video&mock_ready` crosses: where the video came from
-// (`&from_local`, dropped locally — sub-unknown, belonging to no dataset and so no SourceDatasets
+// (`&from_local`, dropped locally: sub-unknown, belonging to no dataset and so no SourceDatasets
 // entry at all, see lib/provenance.ts's buildSourceDatasetEntry; `&from_ember`, opened out of a fixed
-// dandiset and path — SourceDatasets' own URL and a known subject/session, so a date-/time-
+// dandiset and path: SourceDatasets' own URL and a known subject/session, so a date-/time-
 // recording-) against what is selected in it (`&frame`, a still frame; `&snippet`, a range). Each
 // lands on a saveable state with no manual selection or description, and each marks a real,
-// mid-clip selection rather than the whole recording or the frame it opened on — frame 12 and
+// mid-clip selection rather than the whole recording or the frame it opened on: frame 12 and
 // frames 6–21 of `mock_video`'s own 30 (see lib/testInjection.ts's MOCK_READY_FRAME/_RANGE).
 //
 // The two `&snippet` cases stop at the state Save would write from rather than pressing it: what is
@@ -153,7 +153,7 @@ test("leaving the original out saves the extract and its sidecar alone, plus all
 
 const MOCK_FRAME = "12";
 const MOCK_RANGE = { in: "6", out: "21" };
-/** The selector's snippet side — `video` is what lib/types.ts's SelectorMode calls it. */
+/** The selector's snippet side; `video` is what lib/types.ts's SelectorMode calls it. */
 const SNIPPET_MODE_BUTTON = '#modeSeg button[data-mode="video"]';
 
 test("?test&mock_video&mock_ready&from_local&frame saves a still frame of a locally dropped video", async ({ page }) => {
@@ -167,7 +167,7 @@ test("?test&mock_video&mock_ready&from_local&frame saves a still frame of a loca
 
   const entries = listTar(readFileSync((await download.path())!));
   // Dropped locally: the sub-unknown fallback, a recording- directory, and no dataset for
-  // SourceDatasets to name — unlike the from_ember cases below.
+  // SourceDatasets to name, unlike the from_ember cases below.
   expect(entries[0].path).toMatch(
     new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-(${RECORDING})/sub-unknown_recording-\\1_image\\.png$`),
   );
@@ -193,7 +193,7 @@ test("?test&mock_video&mock_ready&from_local&snippet marks a real range of a loc
 
 test("?test&mock_video&mock_ready&from_ember&frame saves a still frame of an archive-sourced video", async ({ page }) => {
   // `from_ember` (see lib/testInjection.ts) makes the mock video look, to behEntities, as if it were
-  // opened from sub-01/ses-02/… — a known subject and session, so its derivatives directory gets a
+  // opened from sub-01/ses-02/…: a known subject and session, so its derivatives directory gets a
   // date-/time- disambiguator (not recording-), while the bundle name carries neither.
   await page.goto("/?test&mock_video&mock_ready&from_ember&frame");
   await expect(page.locator("#btnDownload")).toBeEnabled();
@@ -209,7 +209,7 @@ test("?test&mock_video&mock_ready&from_ember&frame saves a still frame of an arc
   const derivativesDescription = JSON.parse(
     entries.find((e) => e.path.endsWith("derivatives/clip-extractor/dataset_description.json"))!.text,
   );
-  // The dandiset it came out of, and the asset path within it — this reads as opened out of EMBER,
+  // The dandiset it came out of, and the asset path within it: this reads as opened out of EMBER,
   // not dropped locally, which is the "more advanced metadata" from_ember exists to preview.
   expect(derivativesDescription.SourceDatasets).toEqual([
     {
@@ -233,11 +233,11 @@ test("?test&mock_video&mock_ready&from_ember&snippet marks a real range of an ar
 test("the bundle stays named after its source dandiset even with an upload destination picked", async ({ page }) => {
   // `num_datasets=1` picks the fake destination dandiset 214000 (see lib/testInjection.ts's
   // FAKE_DANDISET_ID_BASE), while from_ember's own source is 200123. The bundle names where the
-  // recording came FROM, not where it is going — the destination is the archive's business, and it
+  // recording came FROM, not where it is going: the destination is the archive's business, and it
   // is what would swallow the files were this an upload instead of a save.
   await page.goto("/?test&mock_video&mock_ready&from_ember&frame&num_datasets=1");
   await expect(page.locator("#dandisetSingleText")).toContainText("214000");
-  // With a dataset to upload to, that is the side the delivery card leads with — so Save has to be
+  // With a dataset to upload to, that is the side the delivery card leads with, so Save has to be
   // asked for before its button is the one on screen.
   await page.locator('#deliverSeg button[data-deliver="download"]').click();
   await expect(page.locator("#downloadPreviewName")).toHaveText("200123.tar.gz");

@@ -24,7 +24,7 @@ describe("buildGeneratedByEntry", () => {
     expect(entry.CodeURL).toBe("https://github.com/brain-bbqs/clip-extractor");
   });
 
-  it("orders its keys Name, Description, then the version-y fields — object literals preserve this through JSON.stringify", () => {
+  it("orders its keys Name, Description, then the version-y fields: object literals preserve this through JSON.stringify", () => {
     expect(Object.keys(buildGeneratedByEntry())).toEqual(["Name", "Description", "Version", "CodeURL"]);
   });
 });
@@ -54,7 +54,7 @@ describe("freshRootDescription / freshDerivativesDescription", () => {
     expect(doc.Name).toBe(`${freshRootDescription("snippet").Name} (Original)`);
   });
 
-  it("has no SourceDatasets of its own — a delivery folds its own entry in afterwards", () => {
+  it("has no SourceDatasets of its own: a delivery folds its own entry in afterwards", () => {
     expect(freshDerivativesDescription("snippet").SourceDatasets).toBeUndefined();
   });
 });
@@ -81,7 +81,7 @@ describe("mergeGeneratedBy", () => {
   });
 
   it("does not duplicate it even for a second delivery of a different video, at the same tool version", () => {
-    // GeneratedBy only ever names the tool and its version — which videos it ran against is
+    // GeneratedBy only ever names the tool and its version; which videos it ran against is
     // SourceDatasets' own job (see the mergeSourceDataset suite below), so a second video does not
     // get a second GeneratedBy entry the way it gets a second SourceDatasets one.
     const existing = { Name: "000123", BIDSVersion: "1.9.0", DatasetType: "study" as const, GeneratedBy: [entry] };
@@ -104,7 +104,7 @@ describe("mergeSourceDataset", () => {
     expect(mergeSourceDataset(doc, video)).toEqual({ ...doc, SourceDatasets: [video] });
   });
 
-  it("leaves the document untouched — not even adding the field — for an empty entry", () => {
+  it("leaves the document untouched, not even adding the field, for an empty entry", () => {
     expect(mergeSourceDataset(doc, {})).toBe(doc);
     expect(mergeSourceDataset(doc, null)).toBe(doc);
   });
@@ -127,7 +127,7 @@ describe("mergeSourceDataset", () => {
 describe("mergeAuthor", () => {
   const doc = { Name: "000123", BIDSVersion: "1.9.0", DatasetType: "study" as const };
 
-  it("leaves the document untouched — not even adding the field — when nobody is signed in", () => {
+  it("leaves the document untouched, not even adding the field, when nobody is signed in", () => {
     expect(mergeAuthor(doc, null)).toBe(doc);
   });
 

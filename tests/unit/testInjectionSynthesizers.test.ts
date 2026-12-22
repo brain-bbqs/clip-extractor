@@ -1,6 +1,6 @@
 // The three mock-recording synthesizers in lib/testInjection.ts, against stand-ins for the
 // machinery jsdom does not have: a recording canvas, MediaRecorder, and mediabunny's encoder. What
-// is asserted is the shape a `?test&mock_video` preview depends on — the frames drawn, the
+// is asserted is the shape a `?test&mock_video` preview depends on: the frames drawn, the
 // timestamps written, and the deliberate mp4 mislabeling every synthesizer applies.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { synthesizeAudioVideoFile, synthesizeLongVideoFile, synthesizeVideoFile } from "../../src/lib/testInjection";
@@ -86,7 +86,7 @@ class FakeMediaRecorder {
   }
 }
 
-/** Draw calls the fake 2D context saw — enough to count frames and read their captions. */
+/** Draw calls the fake 2D context saw, enough to count frames and read their captions. */
 const drawn = { captions: [] as string[] };
 
 function fakeCanvas(): unknown {

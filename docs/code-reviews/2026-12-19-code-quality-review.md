@@ -545,7 +545,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-7: The em-dash rule and the text <a id="nv-7"></a>
+#### NV-7: The em-dash rule and the text (APPLIED) <a id="nv-7"></a>
 
 <details>
 <summary>Decision needed: whether the em-dash limit applies to existing text</summary>
@@ -554,6 +554,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: counted with `git ls-files -- 'src/*.ts' | xargs grep -o $'\u2014' | wc -l` and the same for the other paths. Nearly all are in comments. Seven are inside strings a visitor can read, for example `src/lib/bundle.ts:91`, `src/lib/etag.ts:10`, `src/lib/upload.ts:66`, `src/ui/blurTool.ts:182`. The rule entered `CLAUDE.md` with pull request 36 (2026-08-18).
 - **Why it is not a quality change**: "limit" sets no threshold, so whether 449 is over it is a judgment; and the seven strings are user-visible text.
 - **For a maintainer to decide**: whether the rule is meant for new text only or for the existing comments too. If the latter, the comment rewrites are a behaviour-preserving cleanup, and a `pygrep` pre-commit hook over changed lines would keep new text within it.
+- **Status**: APPLIED in [#110](https://github.com/brain-bbqs/clip-extractor/pull/110), after the maintainer asked on 2026-12-22 for a pass over the existing text, to be reviewed case by case. 677 of the 681 em-dashes in tracked files are gone, across 91 files; the count above was of 680, taken three days and several pull requests earlier. Each was replaced by what its sentence was doing: commas or parentheses around an aside, a colon before an elaboration, a semicolon or a full stop between two statements. No sentence was otherwise reworded, except one comment in `src/lib/upload.ts` that gained a "since". The strings a visitor reads number ten rather than seven: three tooltips on the frame fields, the blur hint, the browse pane's "narrow the filter" note and five error messages; one unit test that quoted such a message changed with it. A production build before and after differs in those ten strings and the changelog text and in nothing else. Kept on purpose: the `&mdash;` placeholder of the three frame-index fields with the one comment that quotes it (`src/ui/timelineControls.ts`), which is a glyph for "no value" rather than punctuation, and three test strings standing in for a description a visitor typed (`tests/integration/save.spec.ts`, `interrupt.spec.ts`), which keep a multi-byte character travelling through the sidecar and the upload. Not added: the pre-commit hook; nothing yet stops a new em-dash.
 
 </details>
 

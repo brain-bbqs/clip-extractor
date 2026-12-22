@@ -123,7 +123,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   }
 
   /**
-   * Whether every auth-dependent render should read as signed in — real tokens, or a live-smoketest
+   * Whether every auth-dependent render should read as signed in: real tokens, or a live-smoketest
    * stand-in. `?test&signed_out` forces this false regardless of a real stored token, without touching
    * that token: it is a render-time override, not a sign-out. `?test&num_datasets=` forces it true so
    * the destination picker, the delivery toggle and the human-subjects gate can be previewed without a
@@ -141,7 +141,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     // Also retires the pre-paint script's stand-in attribute (see configs/vite.config.ts).
     renderAuthState(account, signedIn);
     // Upload is the only thing the delivery toggle leads to, and there is nowhere to upload to while
-    // signed out — so the choice is not offered at all rather than offered and then refused.
+    // signed out, so the choice is not offered at all rather than offered and then refused.
     els.deliverToggleRow.hidden = !signedIn;
   }
 
@@ -228,7 +228,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
       return;
     }
     // `?test&num_datasets=` fakes the destination list in place of the real listIncomingDandisets
-    // call — the one EMBER API round trip a live smoketest must never make, since there is no real
+    // call, the one EMBER API round trip a live smoketest must never make, since there is no real
     // sign-in behind it. Everything downstream of applyDatasetList (the embargo warning, the
     // human-subjects gate, the delivery toggle) is real code reading these fakes like any other list.
     const fakedDatasets = host.fakedDatasetCount();
@@ -288,7 +288,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   bindAccountMenu(account, {
     onSignIn: () => {
       // The archive can only return to the bare page address (see lib/oauth.ts's redirect URI), so the session in the
-      // bar is held here for the load that comes back — signing in to upload a clip is no way to lose
+      // bar is held here for the load that comes back: signing in to upload a clip is no way to lose
       // the clip. Written out first, since a keystroke or a nudge of a handle may still be coalesced.
       host.writeUrl();
       stashUrlState(location.search);
@@ -321,7 +321,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   // ---- Human-subjects gate (mirrors bbqs-uploader) ----
   // A dataset holding recordings of people is flagged by admins in its draft description (see
   // `containsHumanSubjects`). Picking one as the upload destination raises the same warning the uploader
-  // raises, holds the Upload button until it is confirmed, and brings out the blur tool — which
+  // raises, holds the Upload button until it is confirmed, and brings out the blur tool, which
   // is what makes the "properly de-identified" the warning asks for something that can be done here.
 
   // Whether the selected dataset's draft description carries the marker phrase. The gate keeps the
@@ -366,8 +366,8 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   /**
    * Re-resolves whether the selected dataset needs the gate, by reading the marker phrase out of its
    * draft description. While the fetch is in flight the banner is hidden and the gate open; if the
-   * fetch fails the gate deliberately stays open too — the marker is a best-effort convention, and
-   * holding every upload on a transient metadata hiccup would be worse — with a warning left in the
+   * fetch fails the gate deliberately stays open too (the marker is a best-effort convention, and
+   * holding every upload on a transient metadata hiccup would be worse) with a warning left in the
    * console.
    */
   async function refreshHumanSubjectsGate(): Promise<void> {
@@ -403,7 +403,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
 
   function settingsToSave(): StoredArchiveSettings {
     // The picker is empty whenever it has no options yet (signed out, or still loading), which is not
-    // the same as "no dataset chosen" — keep the last known id instead of blanking it.
+    // the same as "no dataset chosen". Keep the last known id instead of blanking it.
     const selected = els.dandisetId.value.trim();
     if (selected) storedDandisetId = selected;
     return { dandisetId: storedDandisetId, oauth: oauthTokens ?? undefined };

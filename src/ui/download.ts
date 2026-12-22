@@ -1,5 +1,5 @@
 /**
- * Hands a generated Blob to the browser's own download flow — the app is fully static, so an
+ * Hands a generated Blob to the browser's own download flow: the app is fully static, so an
  * object URL on a synthetic <a download> is the only "save to disk" path available to it.
  */
 export function saveBlob(blob: Blob, filename: string): void {

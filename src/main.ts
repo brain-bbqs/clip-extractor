@@ -96,7 +96,7 @@ initWhatsNew(els.whatsNew, { changelog });
 const testInjection = readTestInjection(location.search);
 
 /** How many datasets `?test&num_datasets=` asks the destination picker to fake, or null when it was
- * not given — which is every ordinary load. Read in place of the raw field so the "was it given?"
+ * not given, which is every ordinary load. Read in place of the raw field so the "was it given?"
  * question is asked one way rather than four. */
 function fakedDatasetCount(): number | null {
   return testInjection?.numDatasets ?? null;
@@ -130,10 +130,10 @@ const EMPTY_STAGE_DEFAULT = els.emptyStage.textContent;
 
 // The links the app may put in a message. A message can quote a name taken from the `?url=`
 // parameter or an error a server wrote, so what is turned into a link is chosen from this list
-// rather than from whatever in the text reads like a URL — see ui/linkify.ts.
+// rather than from whatever in the text reads like a URL; see ui/linkify.ts.
 const APP_LINKS: readonly string[] = [ENCODING_HELPER_URL];
 
-// Load/seek diagnostics go to the browser console — the interface deliberately has no on-page
+// Load/seek diagnostics go to the browser console; the interface deliberately has no on-page
 // log panel.
 type LogClass = "err" | "ok" | "warn" | "";
 function log(msg: string, cls: LogClass = ""): void {
@@ -143,7 +143,7 @@ function log(msg: string, cls: LogClass = ""): void {
 }
 
 // Since the console is the only place the log goes, it is also the only place anything says a video
-// is on its way — so the waiting itself is reported on the stage instead (see ui/stageStatus.ts).
+// is on its way, so the waiting itself is reported on the stage instead (see ui/stageStatus.ts).
 const stageStatus = new StageStatus({ root: els.stageBusy, label: els.stageBusyLabel, detail: els.stageBusyDetail });
 
 const ctx2d = els.view.getContext("2d");
@@ -170,7 +170,7 @@ interface AppState {
   sourceName: string;
   sourceUrl: string | null;
   sourceFile: File | null;
-  /** Where in the archive this video came from, when it was opened out of the browse pane — the
+  /** Where in the archive this video came from, when it was opened out of the browse pane: the
    * dandiset, its path within it, and the blob its bytes are stored as. Null for a locally dropped
    * file or an arbitrary streamed URL, neither of which the archive has any of this for. The path is
    * where a delivery's `sub-`/`ses-` entities come from (see lib/bidsPath.ts's behEntities; one that
@@ -183,10 +183,10 @@ interface AppState {
   playing: boolean;
   speed: number;
   pose: PoseModel | null;
-  /** The pose file behind `pose`, when it came from a local file — kept so it can ride along with
+  /** The pose file behind `pose`, when it came from a local file, kept so it can ride along with
    * an upload. Null for one fetched from a URL, whose bytes were never held locally. */
   poseFile: File | null;
-  /** Where `pose` was fetched from, when it came from a URL — the other half of poseFile above, and
+  /** Where `pose` was fetched from, when it came from a URL: the other half of poseFile above, and
    * the only half a link can carry. Null for a local file, and whenever `pose` is null. */
   poseUrl: string | null;
   /** Display name of the loaded pose file, including one loaded from a URL, so a later mismatch can
@@ -256,7 +256,7 @@ const state: AppState = {
 };
 
 // Bumped by every successful load, so anything derived from the bytes behind the player (or behind
-// the pose) can be keyed to the load it came from — two files can share a name, and re-dropping an
+// the pose) can be keyed to the load it came from: two files can share a name, and re-dropping an
 // edited one must not look like the same source. See the delivery caches below.
 let sourceGeneration = 0;
 let poseGeneration = 0;
@@ -289,7 +289,7 @@ function urlState(): UrlState {
  * not a trail of pages to press Back through. Defaults to the one on screen; the restore below
  * passes the link it was opening when that link did not open. */
 function writeUrl(next: UrlState = urlState()): void {
-  // A test-injection link belongs to its own harness, flags and all — several of them (`frame`,
+  // A test-injection link belongs to its own harness, flags and all: several of them (`frame`,
   // `mode`) collide with this module's params, and re-serializing would strip those and turn every
   // bare `&flag` into `&flag=`. A mock session is not one anybody links back into anyway.
   if (testInjection) return;
@@ -299,8 +299,8 @@ function writeUrl(next: UrlState = urlState()): void {
 }
 
 // How long the writes are coalesced for. Every seek, every drag of a handle and every keystroke in
-// the description moves the session, and browsers do not take an address change per animation frame
-// — Safari counts them and throws once a hundred land inside thirty seconds. Trailing-only, so a
+// the description moves the session, and browsers do not take an address change per animation frame:
+// Safari counts them and throws once a hundred land inside thirty seconds. Trailing-only, so a
 // drag, or a stretch of playback, writes once when it comes to rest.
 const URL_SYNC_MS = 400;
 let urlSyncTimer: ReturnType<typeof setTimeout> | undefined;
@@ -323,13 +323,13 @@ interface OpenedSource {
 }
 
 // Decoded frames the backend keeps as ImageBitmaps. Each one costs width*height*4 bytes of
-// (non-JS-heap) memory, so at 1080p a 96-frame cache is ~800MB — enough that a large .slp on the
+// (non-JS-heap) memory, so at 1080p a 96-frame cache is ~800MB, enough that a large .slp on the
 // heap alongside it pushes the tab into thrashing. 32 still covers the read-ahead window (see
 // ui/transport.ts).
 const FRAME_CACHE_SIZE = 32;
 // What that count was standing in for: the memory those 32 frames take at 1080p. The streaming
 // backend is sized to this rather than to the count, so a smaller picture keeps more frames for the
-// same memory (see lib/streaming.ts's frameCacheSize) — enough that a short looping range fits in
+// same memory (see lib/streaming.ts's frameCacheSize), enough that a short looping range fits in
 // the cache whole and plays round without decoding anything twice. The count stays as the floor,
 // and as the size of the sleap-io.js fallback backends, which take nothing else.
 const FRAME_CACHE_BYTES = 256 * 1024 * 1024;
@@ -365,7 +365,7 @@ function indexProgress(name: string): (bytesRead: number) => void {
  * a single frame can be drawn, so it is the last place that should look like nothing happening.
  *
  * Refused for a file past {@link WHOLE_FILE_LIMIT_BYTES}, both on the length the server declares and
- * on the bytes that actually arrive — a server that declares no length, or a wrong one, would
+ * on the bytes that actually arrive: a server that declares no length, or a wrong one, would
  * otherwise fill the tab's memory on the strength of a header nobody checked. */
 async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
   const resp = await fetch(url);
@@ -377,7 +377,7 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
   const declared = wholeFileRefusal(total || null);
   if (declared) {
     // The headers are in but the body is not, and an abandoned one goes on being received until
-    // the collector gets to it — which for the recordings this refuses is the whole problem.
+    // the collector gets to it, which for the recordings this refuses is the whole problem.
     void resp.body?.cancel();
     throw new Error(declared);
   }
@@ -435,7 +435,7 @@ async function openLocalBackend(file: File, name: string): Promise<SleapVideoBac
  * Refuses a remote source that cannot be read a piece at a time before a byte of it is fetched.
  *
  * Only a container known not to stream is checked, and only that check costs a request: a size is
- * asked of the server for it, because a URL — unlike a video picked out of the archive — arrives
+ * asked of the server for it, because a URL, unlike a video picked out of the archive, arrives
  * with nothing but a name. Everything else goes straight to the streaming open, which settles the
  * question by trying it, and falls through to the whole-file guard in {@link fetchWholeVideo} when
  * the answer is no.
@@ -458,7 +458,7 @@ async function openVideoBackend(source: File | string, name: string): Promise<Op
         cacheBytes: FRAME_CACHE_BYTES,
         onIndexProgress: indexProgress(name),
         // A URL's frames are found by reading the container, and a file whose container does not
-        // say where they are leaves reading the file itself as the only way — which over a network
+        // say where they are leaves reading the file itself as the only way, which over a network
         // is the recording pulled through it whole, silently, for as long as that takes.
         maxIndexBytes: WHOLE_FILE_LIMIT_BYTES,
       });
@@ -522,7 +522,7 @@ async function loadVideo(
   name: string,
   url: string | null = null,
   report: LoadFailureReport = stageFailure,
-  /** Where in the archive it was opened from, when it was — see AppState.sourceArchive. */
+  /** Where in the archive it was opened from, when it was; see AppState.sourceArchive. */
   archive: ArchiveSource | null = null,
 ): Promise<void> {
   stopPlay();
@@ -531,17 +531,17 @@ async function loadVideo(
   // Raised before the indicator below, which lives on the stage: with nothing loaded the stage is
   // off screen, and a wait reported onto a hidden element is a wait reported nowhere.
   els.stage.hidden = false;
-  // Raised before the first await, and lowered once there is a frame on the stage — or an error in
-  // the console — so the wait is never unaccounted for.
+  // Raised before the first await, and lowered once there is a frame on the stage, or an error in
+  // the console, so the wait is never unaccounted for.
   stageStatus.show(`Loading ${name}…`);
   try {
-    // A file that reaches here already looks like it should play — its container streams, or it
-    // arrived as bytes the picker accepted — so nothing beyond this point is expected to run long.
+    // A file that reaches here already looks like it should play (its container streams, or it
+    // arrived as bytes the picker accepted) so nothing beyond this point is expected to run long.
     // A hang inside it (a stalled request, a decoder waiting on a frame that never comes) would
     // otherwise look exactly like an ordinary wait for as long as nobody cuts it off.
     const { backend, file } = await withTimeout(openVideoBackend(source, name), LOAD_TIMEOUT_MS, loadTimeoutRefusal(name));
-    // Dropping the reference to the outgoing backend frees neither its decoded frames — ImageBitmaps
-    // hold memory the collector does not account for — nor, for a streamed URL, the requests its
+    // Dropping the reference to the outgoing backend frees neither its decoded frames (ImageBitmaps
+    // hold memory the collector does not account for) nor, for a streamed URL, the requests its
     // source still has in flight. Closed only once the replacement is open, so a load that fails
     // leaves the video that was on screen playable.
     state.backend?.close?.();
@@ -559,13 +559,13 @@ async function loadVideo(
     state.sourceUrl = url;
     state.sourceArchive = archive;
     // loadVideo fully owns source state: this is either the dropped File, the one the stream
-    // fallback materialized, or null for a live-streamed URL — never a previous load's leftover.
+    // fallback materialized, or null for a live-streamed URL, never a previous load's leftover.
     state.sourceFile = file;
     sourceGeneration++;
     clearDeliveryOutcomes();
     // A recording opens with a snippet already marked out on it rather than with bare handles and a
     // range that silently means all of it, and with the playhead on that snippet's first frame
-    // rather than back at the start of the recording — see resetSelection.
+    // rather than back at the start of the recording; see resetSelection.
     resetSelection();
     // Blur areas are placed in the pixels of the video that was on screen when they were drawn.
     // Another recording puts something else under them, so they are dropped rather than carried
@@ -587,13 +587,13 @@ async function loadVideo(
     recheckPose();
     // Forced, since resetSelection has already put state.cur where the playhead belongs and there is
     // no frame on the stage yet to match it; and never as a shift-extend, since nothing was scrubbed
-    // over — a key held down while a video loaded is not a gesture on the marks it arrives with.
+    // over: a key held down while a video loaded is not a gesture on the marks it arrives with.
     await seek(state.cur, true, false);
     updateSelUI();
   } catch (e) {
     log(`Video error: ${errorMessage(e)}`, "err");
     console.error(e);
-    // Nothing opened, so the card goes back to being the picker — the refusal below is reported
+    // Nothing opened, so the card goes back to being the picker; the refusal below is reported
     // onto it, or onto the stage, which stageFailure raises again for the purpose.
     syncVideoStep();
     // A load that failed has to say so where it was asked for: otherwise the indicator comes down
@@ -620,8 +620,8 @@ function syncVideoStep(): void {
   els.playerControls.hidden = !loaded;
   els.deliverCard.hidden = !loaded;
   els.loadedSourceName.textContent = state.sourceName;
-  // The name is elided to whatever the row leaves it, so the whole of it — the URL, where it was
-  // streamed from one — goes where hovering will show it.
+  // The name is elided to whatever the row leaves it, so the whole of it (the URL, where it was
+  // streamed from one) goes where hovering will show it.
   els.loadedSourceName.title = state.sourceUrl ?? state.sourceName;
   // The overlay switch is part of the picture, so it comes and goes with it.
   syncPoseStepEnabled();
@@ -633,7 +633,7 @@ function syncVideoStep(): void {
  * Everything marked in the video goes with it: the snippet, the blur areas placed on its pixels and
  * the description written for the selection all describe a recording that is no longer on screen,
  * and a description carried over onto the next one would travel with a clip it was never about. The
- * pose file is left alone — it is its own step, with its own way back, and it is re-checked against
+ * pose file is left alone: it is its own step, with its own way back, and it is re-checked against
  * whatever opens next exactly as it would be if it had been dropped in afterwards.
  */
 function unloadVideo(): void {
@@ -745,7 +745,7 @@ function showPoseError(headline: string, reasons: string[]): void {
   renderFrame();
 }
 
-/** Flags differences that did not stop the `.slp` loading — the pose is on screen, and this says
+/** Flags differences that did not stop the `.slp` loading: the pose is on screen, and this says
  * what about the pair is worth a second look before anything is extracted from it. */
 function showPoseWarnings(name: string, video: LoadedVideoMeta, warnings: string[]): void {
   els.slpWarning.hidden = warnings.length === 0;
@@ -764,7 +764,7 @@ function rejectPose(name: string, kind: PoseFileKind, video: LoadedVideoMeta, mi
   log(`SLP mismatch: ${name} does not match ${video.name} (${mismatches.map((m) => m.field.toLowerCase()).join(", ")})`, "err");
 }
 
-/** Re-runs the comparison after a video is opened under an already-loaded pose file — the pair can
+/** Re-runs the comparison after a video is opened under an already-loaded pose file: the pair can
  * be assembled in either order, and swapping the video out is just as able to break the match. */
 function recheckPose(): void {
   // Any notice still on the card was raised against the video that just went away, so both are
@@ -798,8 +798,8 @@ function poseFileKind(name: string): PoseFileKind {
   return poseFileKindOf(name) ?? ".slp";
 }
 
-/** An `.nwb`'s bytes, whether it was dropped in or named by a URL. Unlike the `.slp` path — where
- * sleap-io.js streams a remote file over range requests — the whole file is pulled down, because
+/** An `.nwb`'s bytes, whether it was dropped in or named by a URL. Unlike the `.slp` path, where
+ * sleap-io.js streams a remote file over range requests, the whole file is pulled down, because
  * the labels and the pose series length are read from it separately and both readers want the
  * bytes; fetching once and handing the same buffer to each is cheaper than opening it twice. */
 async function nwbBytes(source: File | string): Promise<ArrayBuffer> {
@@ -811,7 +811,7 @@ async function nwbBytes(source: File | string): Promise<ArrayBuffer> {
 
 async function loadPoseFile(source: File | string, name: string): Promise<void> {
   // A pose file can arrive via the main dropzone or a URL param while the annotations step is still
-  // toggled off — reveal the step so the load has somewhere visible to land.
+  // toggled off: reveal the step so the load has somewhere visible to land.
   enablePoseStep();
   const kind = poseFileKind(name);
   log(`Parsing ${POSE_FILE_KINDS[kind].label}: ${name}…`);
@@ -904,7 +904,7 @@ function caption(at: number): string {
 // areas themselves stay in state.blurRegions, since the player draws them, the delivery card reads
 // them and every extraction carries them; the tool below owns the rings, the controls, and what
 // happens when either is used. Whether it is offered at all is the human-subjects gate's answer
-// (see ui/destination.ts) — or an area already placed, which must stay removable however the
+// (see ui/destination.ts), or an area already placed, which must stay removable however the
 // destination changed underneath it.
 
 const blurTool = createBlurTool(els, {
@@ -961,8 +961,8 @@ function lastFrame(): number {
   return Math.max(0, state.totalFrames - 1);
 }
 
-/** The stretch that will be extracted. Both ends are set together or not at all — every route to a
- * range writes both — so the fallbacks below stand for "nothing marked yet", which is the whole
+/** The stretch that will be extracted. Both ends are set together or not at all (every route to a
+ * range writes both) so the fallbacks below stand for "nothing marked yet", which is the whole
  * recording, rather than for one end of a half-marked one. */
 function selRange(): [number, number] {
   const a = state.inF != null ? state.inF : 0;
@@ -970,8 +970,8 @@ function selRange(): [number, number] {
   return [Math.min(a, b), Math.max(a, b)];
 }
 
-/** Puts the snippet's ends back where a freshly opened recording starts them — a fifth of the trim
- * track in from each of its ends (see lib/timeline.ts's defaultSelection) — and the playhead on the
+/** Puts the snippet's ends back where a freshly opened recording starts them: a fifth of the trim
+ * track in from each of its ends (see lib/timeline.ts's defaultSelection), and the playhead on the
  * In it just set. Both the opening range and what "Reset range" goes back to, so the two are the
  * same range and the player is never left in a state no load produces.
  *
@@ -1044,7 +1044,7 @@ const { view, followPlayhead, updateSelUI, buildRuler, refreshOverview } = creat
 });
 
 // How much of the recording the track covers. Re-centred on the playhead rather than kept where it
-// was, so the frame being looked at stays on screen at the new scale instead of sliding off it —
+// was, so the frame being looked at stays on screen at the new scale instead of sliding off it,
 // and so no seek is owed, since the playhead cannot end up outside a window centred on it.
 wireSeg(els.windowSeg, (value) => {
   state.windowHalf = windowHalfSeconds(Number(value));
@@ -1062,7 +1062,7 @@ function setMode(mode: SelectorMode): void {
   state.mode = mode;
   clearDeliveryOutcomes();
   els.playerCard.classList.toggle("mode-frame", mode === "frame");
-  // A frame selection is just the current frame, so frame mode hides the in/out controls — but it
+  // A frame selection is just the current frame, so frame mode hides the in/out controls, but it
   // deliberately leaves state.inF/outF alone. Looking at a single frame is a detour people take in
   // the middle of trimming a snippet, and throwing the range away on the way there means marking it
   // all over again on the way back.
@@ -1113,7 +1113,7 @@ function wireChoiceSeg<T extends string>(segEl: HTMLElement, choices: readonly T
   });
 }
 
-// Marks the button carrying `value` active — used by wireSeg and by programmatic switches
+// Marks the button carrying `value` active. Used by wireSeg and by programmatic switches
 // (e.g. a ?url= param selecting the EMBER pane). aria-pressed carries the same state to screen
 // readers, which otherwise hear an unremarkable row of buttons.
 function selectSeg(segEl: HTMLElement, value: string | undefined): void {
@@ -1152,8 +1152,8 @@ els.emberUrl.addEventListener("keydown", (e) => {
 // Browsing EMBER
 // ============================================================
 // The pane itself is ui/browsePane.ts; what it needs from the rest of the page is below. It reads
-// the archive two ways — the public S3 bucket for what is public, the API for what a signed-in
-// visitor owns — and neither of those is this file's business; what is, is the sign-in state it
+// the archive two ways (the public S3 bucket for what is public, the API for what a signed-in
+// visitor owns) and neither of those is this file's business; what is, is the sign-in state it
 // reads, the player a picked video opens in, and the stage that answers for a video asked for
 // anywhere else.
 
@@ -1365,11 +1365,11 @@ async function initEmberAuth(): Promise<void> {
 // Delivery: save the extracted selection, or upload it to EMBER
 // ============================================================
 // Extraction runs on demand, when either button is pressed, so what leaves the page always matches
-// the selection currently on screen — there is no stale "extracted" artifact to invalidate.
+// the selection currently on screen: there is no stale "extracted" artifact to invalidate.
 //
 // Both routes assemble the same set of files (see assembleSelection): Upload registers each one as
 // an asset in the destination dataset, Export packs the same tree into a single `.tar.gz`. So an exported
-// bundle is not a lesser copy of an upload — unpacked, it is the upload.
+// bundle is not a lesser copy of an upload: unpacked, it is the upload.
 
 // Guards both actions while an extraction or upload is in flight.
 let deliveryBusy = false;
@@ -1386,7 +1386,7 @@ let runningDeliveryStatus: HTMLElement | null = null;
 // instead.
 let deliveryMode: DeliveryMode = "download";
 // What the visitor last chose for "include the original content", so the blur tool can force it off
-// — a blurred selection must not travel beside an unblurred original — and hand the choice back
+// (a blurred selection must not travel beside an unblurred original) and hand the choice back
 // once the blur areas are gone.
 let includeOriginal = els.uploadOriginal.checked;
 // True from the press of Upload until that upload either fails or is retired by a change to what it
@@ -1402,13 +1402,13 @@ function setDeliveryMode(mode: DeliveryMode): void {
   updateDeliveryGate();
 }
 
-/** Shows the side the visitor last picked — including across a refresh, which is why the choice is
+/** Shows the side the visitor last picked, including across a refresh, which is why the choice is
  * persisted rather than kept in memory. With no choice on record, Upload leads whenever it is
  * actually usable (signed in, with at least one incoming dataset) and Download leads otherwise,
  * since there would be nowhere to upload to.
  *
  * Signing out forces Download without touching the stored choice: the toggle is off screen then
- * (see renderAuthUI), so Upload would otherwise be stuck on with no way back — and signing in again
+ * (see renderAuthUI), so Upload would otherwise be stuck on with no way back, and signing in again
  * still lands on the side that was picked. */
 function applyDeliveryMode(): void {
   const mode = !isSignedIn() ? "download" : (storedDeliveryMode ?? defaultDeliveryMode(destination.datasetCount()));
@@ -1451,7 +1451,7 @@ function setStatus(el: HTMLElement, message: string, cls: StatusClass = ""): voi
   applyHintClass(el, cls);
 }
 
-/** Same, followed by a link — so an outcome can hand over somewhere to go next. */
+/** Same, followed by a link, so an outcome can hand over somewhere to go next. */
 function setStatusLink(el: HTMLElement, message: string, href: string, linkText: string, cls: StatusClass = ""): void {
   const link = document.createElement("a");
   try {
@@ -1467,8 +1467,8 @@ function setStatusLink(el: HTMLElement, message: string, href: string, linkText:
   applyHintClass(el, cls);
 }
 
-/** True while a status line is showing a finished delivery's outcome — where the bundle was saved,
- * where the upload landed, or why one failed — rather than a caption about what to do next. Those
+/** True while a status line is showing a finished delivery's outcome (where the bundle was saved,
+ * where the upload landed, or why one failed) rather than a caption about what to do next. Those
  * are the only lines worth keeping: everything else is recomputed on any UI change. */
 function showsOutcome(el: HTMLElement): boolean {
   return OUTCOME_CLASSES.some((cls) => el.classList.contains(cls));
@@ -1478,7 +1478,7 @@ function showsOutcome(el: HTMLElement): boolean {
  * selection, a different source, a different destination, or another delivery starting. Merely
  * looking at the other pane is not one of those, which is why the panes do not clear them. */
 function clearDeliveryOutcomes(): void {
-  // Nothing to retire is the common case — this runs on every seek in frame mode — so it costs a
+  // Nothing to retire is the common case (this runs on every seek in frame mode) so it costs a
   // couple of reads rather than a whole re-derivation of the card.
   if (!uploadSubmitted && !showsOutcome(els.downloadStatus) && !showsOutcome(els.uploadStatus)) return;
   for (const el of [els.downloadStatus, els.uploadStatus]) if (showsOutcome(el)) setStatus(el, "");
@@ -1504,7 +1504,7 @@ function setUploadProgress(fraction: number | null, done = false): void {
 }
 
 /** In frame mode the current frame is always a valid selection; a snippet needs at least one of the
- * in/out points marked, since with neither the range silently means "the entire video" — which is
+ * in/out points marked, since with neither the range silently means "the entire video", which is
  * not something to hand off under the name of a clip. A load marks both (see resetSelection), so
  * this now only refuses a recording too short to bound a snippet in at all. */
 function hasSelection(): boolean {
@@ -1591,7 +1591,7 @@ function updateDeliveryGate(): void {
 }
 
 /** The entities identifying whatever the selector currently points at, shared by every file the next
- * delivery writes (and by the bundle that holds them) — `beh` (subject, session, and this delivery's
+ * delivery writes (and by the bundle that holds them): `beh` (subject, session, and this delivery's
  * own `recording-<label>` stamp, see lib/bidsPath.ts) is stamped fresh from `now`, since only the
  * actual moment of delivery should end up in a file name, not whenever a preview happened to redraw. */
 function currentEntities(now: Date): AssetEntities {
@@ -1600,10 +1600,10 @@ function currentEntities(now: Date): AssetEntities {
   return { sourceName: state.sourceName, mode, inFrame: lo, outFrame: hi, beh: behEntities(now, state.sourceArchive?.path ?? null) };
 }
 
-/** Names the file the Export button is about to produce — the name alone, since it already spells out
+/** Names the file the Export button is about to produce: the name alone, since it already spells out
  * the frame or the frame range. Refreshed on every seek too, frame mode's output following the
  * current frame, hence the long-lived child element rather than rebuilt markup. A preview only, so
- * its own `recording-<label>` stamp is whatever moment it happened to redraw at — the actual
+ * its own `recording-<label>` stamp is whatever moment it happened to redraw at; the actual
  * delivery restamps it at the instant Export or Upload is pressed. */
 function updateDeliveryPreview(): void {
   const show = state.backend !== null && hasSelection();
@@ -1640,8 +1640,8 @@ function setRunningDelivery(abort: AbortController | null): void {
   blurTool.render();
 }
 
-/** Stops the running delivery. What is under way carries on until its next checkpoint — an
- * in-flight part finishes, an overlay frame is drawn — so the line says the interrupt has been asked
+/** Stops the running delivery. What is under way carries on until its next checkpoint (an
+ * in-flight part finishes, an overlay frame is drawn) so the line says the interrupt has been asked
  * for rather than that it has landed; the outcome is written by whichever route unwinds. */
 function interruptDelivery(): void {
   if (!deliveryAbort || deliveryAbort.signal.aborted) return;
@@ -1690,13 +1690,13 @@ async function uploadOne(cfg: ArchiveConfig, file: DeliverableFile, signal: Abor
 }
 
 /** Exports the selection as a `.tar.gz` holding the same files, at the same paths, an upload would
- * have written — so what is on disk can be unpacked, read, or handed to someone else without having
+ * have written, so what is on disk can be unpacked, read, or handed to someone else without having
  * to reconstruct what the archive would have seen. */
 async function runDownload(): Promise<void> {
   const backend = state.backend;
   if (!backend) return;
   // The interrupt this delivery runs under, held locally: the unwind below still needs it after the
-  // flag — and the controller with it — has been dropped.
+  // flag, and the controller with it, has been dropped.
   const signal = beginDelivery();
   runningDeliveryStatus = els.downloadStatus;
   try {
@@ -1748,14 +1748,14 @@ async function runUpload(): Promise<void> {
   if (!backend) return;
   // See runDownload: the interrupt this delivery runs under, held past the point the flag is dropped.
   const signal = beginDelivery();
-  // Set after beginDelivery, which retires the previous delivery — and would otherwise retire this
+  // Set after beginDelivery, which retires the previous delivery, and would otherwise retire this
   // one's flag with it.
   uploadSubmitted = true;
   updateDeliveryGate();
   setUploadProgress(0);
   runningDeliveryStatus = els.uploadStatus;
-  // What a stop would leave behind. Registered assets are not withdrawn — the bytes are in the
-  // dataset the moment the archive validates them — so the count is what the outcome line reports.
+  // What a stop would leave behind. Registered assets are not withdrawn (the bytes are in the
+  // dataset the moment the archive validates them) so the count is what the outcome line reports.
   let registered = 0;
   try {
     const { directories } = await assembleSelection({
@@ -1836,7 +1836,7 @@ void initEmberAuth();
  * The address a remote video's bytes are read from, which is not always the address a link names.
  *
  * The archive's own asset URL is what a link carries (see lib/embargoed.ts), but its bytes sit
- * behind a redirect — and for an embargoed file, behind a signature the archive only issues to a
+ * behind a redirect, and for an embargoed file, behind a signature the archive only issues to a
  * signed-in token. So a signed-in visitor makes the same exchange the browse pane makes when a row
  * is picked, and streams from the bucket the archive points at. Anything else, and any exchange
  * that fails, is opened at the address given: that is what a URL param has always done, and a
@@ -1859,7 +1859,7 @@ async function streamUrlFor(url: string): Promise<string> {
   }
 }
 
-/** A file name for a URL: its last path segment, or `fallback` where that names nothing — the
+/** A file name for a URL: its last path segment, or `fallback` where that names nothing. The
  * archive's asset endpoints end in `/download/`, which is not a file name. */
 function nameFromUrl(url: string, fallback: string): string {
   const last = url.split("?")[0].split("#")[0].split("/").filter(Boolean).pop() ?? "";
@@ -1875,8 +1875,8 @@ async function applyUrlMarks(link: UrlState): Promise<void> {
   const held = (frame: number | null): number | null => (frame === null ? null : clamp(frame, 0, last));
   const lo = held(link.inF);
   const hi = held(link.outF);
-  // A link naming no marks at all is a link to the video and nothing more — the older `?url=`
-  // spelling is exactly that — so it keeps the range the load already marked out rather than
+  // A link naming no marks at all is a link to the video and nothing more (the older `?url=`
+  // spelling is exactly that) so it keeps the range the load already marked out rather than
   // stripping it back off again.
   if (lo !== null || hi !== null) {
     // Ends the wrong way round are put back in order rather than refused: which is In and which is
@@ -1903,7 +1903,7 @@ async function applyUrlMarks(link: UrlState): Promise<void> {
  * and the description typed for the delivery (see lib/urlState.ts).
  *
  * `?url=` and `?pose=` on their own are the older, hand-written spelling of the same thing (`?slp=`
- * older still) and still mean what they always did — a video and a pose file, with nothing marked.
+ * older still) and still mean what they always did: a video and a pose file, with nothing marked.
  */
 async function initFromUrl(): Promise<void> {
   // Read before anything below can rewrite it, and before the first coalesced write lands.
@@ -1919,11 +1919,11 @@ async function initFromUrl(): Promise<void> {
   }
   // Set before the video, so the first frame is drawn the way the link asks for. On its own this
   // changes nothing on screen: with no pose loaded there is no overlay and no switch to see. It is
-  // what the switch reads once one arrives — including a local pose file dropped in beside a link
+  // what the switch reads once one arrives, including a local pose file dropped in beside a link
   // to a streamed recording, which is the pairing a link cannot carry by itself.
   els.showPose.checked = link.overlay;
   if (link.url) {
-    // A remote URL is the EMBER-stream path — reflect it in the source toggle.
+    // A remote URL is the EMBER-stream path: reflect it in the source toggle.
     selectSeg(els.srcSeg, "ember");
     setSrcPane("ember");
     els.emberUrl.value = link.url;
@@ -1933,22 +1933,22 @@ async function initFromUrl(): Promise<void> {
     await applyUrlMarks(link);
   }
   if (link.pose) await loadPoseFile(link.pose, nameFromUrl(link.pose, "labels.slp"));
-  // Whatever was restored is now the session, so the bar says so — it may have come out of the
+  // Whatever was restored is now the session, so the bar says so: it may have come out of the
   // sign-in stash rather than out of the bar itself. A video that did not open leaves the link
   // there all the same: a reload is then another go at it rather than the end of it.
   writeUrl(state.sourceUrl ? urlState() : link);
 }
 
 // ============================================================
-// `?test&mock_video`/`&mock_slp` — see lib/testInjection.ts
+// `?test&mock_video`/`&mock_slp`; see lib/testInjection.ts
 // ============================================================
 // The single highest-value injection: most of the others are only interesting once a video is on
 // screen, and this is the only one that puts one there without a local file or a real stream.
 
 /** `mock_ready`'s own step: marks a selection and types a description, the two things Export/Upload
- * gate on (see updateDeliveryGate), so the mock video lands directly on a saveable state — the whole
+ * gate on (see updateDeliveryGate), so the mock video lands directly on a saveable state, the whole
  * point of the injection being to preview real Export/Upload *output* without doing that by hand each
- * time. `&snippet` marks a real range instead of the default `&frame`'s still frame — frame mode
+ * time. `&snippet` marks a real range instead of the default `&frame`'s still frame; frame mode
  * needs no ffmpeg.wasm (and so no CDN) to extract, which is why it is the default, but a snippet is
  * worth previewing live too (`extracted`'s own `VideoCodec`/etc, an overlay if `mock_slp` is given).
  *
@@ -1980,12 +1980,12 @@ async function applyMockReady(injection: TestInjection): Promise<void> {
 
 /** Loads a synthesized clip exactly as if it had been dropped onto the picker, so every real load
  * path (frame decode, timeline, delivery panes) runs against it unmodified. `mock_video_long` takes
- * the sparse, fast-to-build path instead (see `synthesizeLongVideoFile`) — the two are mutually
+ * the sparse, fast-to-build path instead (see `synthesizeLongVideoFile`); the two are mutually
  * exclusive, since both stand in for the same drop. `&from_ember` gives the mock video a fixed,
  * BIDS-entity-shaped source path/URL instead (see lib/testInjection.ts's `fromEmberArchiveSource`
  * and `fromEmberSourceUrl`),
- * previewing the more advanced metadata an archive-sourced delivery carries — a real `URL` in
- * `SourceDatasets`, a known subject/session in the derivatives path — rather than the `sub-unknown`,
+ * previewing the more advanced metadata an archive-sourced delivery carries: a real `URL` in
+ * `SourceDatasets`, a known subject/session in the derivatives path, rather than the `sub-unknown`,
  * no-URL fallback `&from_local` (the default, and still the common "dropped locally" case) previews. */
 async function applyMockVideo(): Promise<void> {
   if (testInjection?.mockVideoFrames != null) {
@@ -2019,7 +2019,7 @@ async function applyMockVideo(): Promise<void> {
 /**
  * Synthesizes a pose model over the mock video and runs it through the real match-checking code
  * (`poseVideoMismatches`/`poseVideoWarnings`) rather than a fake DOM overlay, so the SLEAP card, the
- * pose overlay and — with `&mismatch` — the mismatch refusal all behave exactly as they would for a
+ * pose overlay and, with `&mismatch`, the mismatch refusal all behave exactly as they would for a
  * real `.slp`. Building the HDF5 bytes of an actual `.slp` in-page is not worth doing for a preview:
  * this constructs the same in-memory `PoseModel`/`PoseSourceMeta` shapes `loadPoseFile` would have
  * derived from one, and hands them to the same downstream code.
@@ -2088,7 +2088,7 @@ function applyMockPose(): void {
 }
 
 // `?test&remote_listing=N` fakes what the browse pane would show, but the pane itself is only ever
-// opened by hand — so on its own the fake listing would sit unseen behind the local-file dropzone.
+// opened by hand, so on its own the fake listing would sit unseen behind the local-file dropzone.
 // Switching to it here is what makes the URL alone the whole smoketest.
 if (fakedListingCount() !== null) {
   selectSeg(els.srcSeg, "browse");

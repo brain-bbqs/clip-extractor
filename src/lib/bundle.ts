@@ -1,5 +1,5 @@
 // Packs the files an upload would have written into a single gzip-compressed tar, so the Export route
-// hands over exactly what the Upload route would have sent — unpacking a bundle reproduces the very
+// hands over exactly what the Upload route would have sent: unpacking a bundle reproduces the very
 // directory tree the archive would have held, provenance sidecar and all.
 //
 // tar is written here rather than pulled in as a dependency: the format is a 512-byte header per
@@ -68,7 +68,7 @@ function tarHeader(path: string, size: number, modified: Date): Uint8Array<Array
   writeText(block, 257, 6, "ustar"); // magic, NUL-terminated by the zeroed block
   writeText(block, 263, 2, "00"); // version
   writeText(block, 345, PREFIX_LENGTH, prefix);
-  // Six octal digits, a NUL, then a space — the one field that is not plain writeOctal.
+  // Six octal digits, a NUL, then a space: the one field that is not plain writeOctal.
   const sum = block.reduce((total, byte) => total + byte, 0);
   writeText(block, 148, 8, `${sum.toString(8).padStart(6, "0")}\0 `);
   return block;
@@ -88,7 +88,7 @@ async function writeBlob(writer: WritableStreamDefaultWriter<BufferSource>, blob
 export async function tarGzip(entries: BundleEntry[], modified: Date): Promise<Blob> {
   if (typeof CompressionStream === "undefined") {
     throw new Error(
-      "This browser cannot compress a saved bundle (CompressionStream is unavailable) — try a current Chrome, Firefox or Safari.",
+      "This browser cannot compress a saved bundle (CompressionStream is unavailable). Try a current Chrome, Firefox or Safari.",
     );
   }
   const gzip = new CompressionStream("gzip");
@@ -109,7 +109,7 @@ export async function tarGzip(entries: BundleEntry[], modified: Date): Promise<B
     await writer.close();
   } catch (e) {
     await writer.abort(e).catch(() => {});
-    // Aborting errors the compressed side too, and nothing is going to await it now — left
+    // Aborting errors the compressed side too, and nothing is going to await it now: left
     // unobserved, that surfaces as an unhandled rejection rather than the failure below.
     await compressed.catch(() => {});
     throw e;
