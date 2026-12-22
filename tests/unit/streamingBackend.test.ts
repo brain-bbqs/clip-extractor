@@ -3,7 +3,7 @@ import { StreamingVideoBackend, openStreamingBlob, openStreamingUrl } from "../.
 import { InterruptedError } from "@brain-bbqs/utils";
 
 // Covers the backend against a stand-in for mediabunny: what it asks the container for while
-// opening a file (the whole point of the module — see its header), and how it serves frames out of
+// opening a file (the whole point of the module; see its header), and how it serves frames out of
 // what it decoded.
 
 interface FakeSample {
@@ -24,7 +24,7 @@ const harness = vi.hoisted(() => ({
   packetRate: 0,
   /** The options the backend passed to `EncodedPacketSink.packets()`. */
   packetOptions: null as Record<string, unknown> | null,
-  /** How many packets the backend actually walked — the cost the constant-rate path avoids. */
+  /** How many packets the backend actually walked: the cost the constant-rate path avoids. */
   packetsWalked: 0,
   /** How many packets `computePacketStats()` was asked to measure over. */
   statsTarget: null as number | null,
@@ -38,14 +38,14 @@ const harness = vi.hoisted(() => ({
   gate: null as null | { next: () => Promise<FakeSample | null> },
   /** Whoever the backend has watching the source's reads. */
   readListeners: [] as ((range: { start: number; end: number }) => void)[],
-  /** Bytes the fake container reports reading per packet it is asked for — how a seek that is
+  /** Bytes the fake container reports reading per packet it is asked for: how a seek that is
    * really a walk through the file shows up from outside. */
   bytesPerPacket: 0,
   /** What the source says the whole file is, or null for one that will not say. */
   sourceSize: null as number | null,
   /** The WebCodecs pixel format decoded samples carry, or null for a fake that names none. */
   sampleFormat: null as string | null,
-  /** Timestamps `getKeyPacket()` was asked for — the seeks a stream copy starts from. */
+  /** Timestamps `getKeyPacket()` was asked for: the seeks a stream copy starts from. */
   keyPacketAsked: [] as number[],
   /** Where the fake container puts the keyframe at or before any asked timestamp, or null for a
    * container that reports none. */
@@ -257,7 +257,7 @@ afterEach(() => {
 async function open(): Promise<StreamingVideoBackend> {
   const backend = await openStreamingBlob(new Blob([]));
   // Opening probes one frame for its pixel format (see lib/streaming.ts's `open`), which is itself a
-  // `getSample()` call — reset here so tests below assert only on the `getSample()` calls their own
+  // `getSample()` call; reset here so tests below assert only on the `getSample()` calls their own
   // getFrame()/prefetch() make, not this unrelated one from opening.
   harness.sampled = [];
   return backend;
@@ -305,7 +305,7 @@ describe("StreamingVideoBackend.open, against a budget on what indexing may read
   // What a long archived recording does when its container does not say where its frames are: the
   // model cannot be built from the header, and finding the frames by reading them means reading the
   // recording. Over a URL that is hours of a byte count going up with no frame ever drawn, so it is
-  // bounded — and what is left is a file that will not open, which someone can at least be told.
+  // bounded, and what is left is a file that will not open, which someone can at least be told.
   beforeEach(() => {
     harness.metadataDuration = null;
     harness.bytesPerPacket = 400;
@@ -313,7 +313,7 @@ describe("StreamingVideoBackend.open, against a budget on what indexing may read
 
   it("refuses a file too large to index the moment its header turns out not to say where its frames are", async () => {
     // The case the archive's long recordings hit: the header carries no duration, so the frames
-    // could only be found by reading them. Answered from the header, before a packet is walked —
+    // could only be found by reading them. Answered from the header, before a packet is walked:
     // the same refusal, and just as cheap, as the one a container on the unstreamable list gets.
     harness.sourceSize = 300 * 1024 ** 3;
     await expect(openStreamingUrl("https://videos.test/recording.mkv", { maxIndexBytes: 1024 ** 3 })).rejects.toThrow(
@@ -356,7 +356,7 @@ describe("StreamingVideoBackend.open, against a budget on what indexing may read
   });
 
   it("bounds the checks against a recorded rate too, which walk the file just as far", async () => {
-    // The rate is recorded here, so the model is built and then probed — and on a container with
+    // The rate is recorded here, so the model is built and then probed, and on a container with
     // nothing to seek by, those probes are themselves a walk from one end to the other.
     harness.metadataDuration = 0.5;
     await expect(openStreamingUrl("https://videos.test/recording.mkv", { maxIndexBytes: 500 })).rejects.toThrow(
@@ -489,7 +489,7 @@ describe("StreamingVideoBackend.prefetch", () => {
     expect(harness.windows[0].end).toBeCloseTo(0.35, 9);
     expect(bitmaps).toHaveLength(3);
     expect(await backend.getFrame(3)).toBe(bitmaps[2]);
-    // Served from what the window decoded — nothing went back to the decoder for a single frame.
+    // Served from what the window decoded: nothing went back to the decoder for a single frame.
     expect(harness.sampled).toEqual([]);
   });
 

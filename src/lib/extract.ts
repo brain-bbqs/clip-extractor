@@ -25,7 +25,7 @@ export interface ExtractedMedia {
    * command for a snippet, or the encoder used for a frame. */
   encoding: string;
   /** What this file's own codec and pixel layout turned out to be, filling BEP047's `VideoCodec`,
-   * `VideoCodecRFC6381`, `ImagePixelFormat` and `ImageBitDepth` sidecar keys — see `producedDetail`
+   * `VideoCodecRFC6381`, `ImagePixelFormat` and `ImageBitDepth` sidecar keys; see `producedDetail`
    * for where each of them is established. Empty where nothing established any of them, a key
    * nothing answered for being left out rather than guessed. */
   technical: TechnicalDetail;
@@ -35,8 +35,8 @@ export interface ExtractedMedia {
 export type ExtractProgress = (message: string, fraction?: number) => void;
 
 // Every file this app produces is named per BEP047 (see lib/bidsPath.ts), and every delivery's own
-// files land together in one directory of their own — `.../beh/<recording-<label>|date-..._time-...>/`
-// (see `derivativesDirectory`) — whose disambiguating entity each of them also carries, so a file
+// files land together in one directory of their own, `.../beh/<recording-<label>|date-..._time-...>/`
+// (see `derivativesDirectory`), whose disambiguating entity each of them also carries, so a file
 // stays self-describing away from that directory:
 //   sub-<label>_recording-<label>_image.png
 //   sub-<label>_recording-<label>_image.json
@@ -45,12 +45,12 @@ export type ExtractProgress = (message: string, fraction?: number) => void;
 //   sub-<label>_recording-<label>_desc-overlay_video.mp4
 // Files describing or rendering the same selection share every entity with it and differ only in
 // `desc-`, so they sit side by side in a listing. The original video is not renamed beyond that same
-// scheme — see deliverOriginalVideo in ui/selectionAssembler.ts. The bundle those all pack into carries no entities
+// scheme; see deliverOriginalVideo in ui/selectionAssembler.ts. The bundle those all pack into carries no entities
 // at all (see `bundleFileName`), being a download rather than a file in the tree.
 
 /** The entities identifying one extraction, shared by every file it produces: which selection
  * (`sourceName`/`mode`/frame bounds, for the extraction logic itself) and which subject, session
- * and delivery it belongs to (`beh`, for naming the files — see lib/bidsPath.ts). */
+ * and delivery it belongs to (`beh`, for naming the files; see lib/bidsPath.ts). */
 export interface AssetEntities {
   sourceName: string;
   mode: SelectionKind;
@@ -79,7 +79,7 @@ export function sidecarFileName(beh: BehEntities, mode: SelectionKind, desc?: st
 /** The saved bundle: every file an upload would have written, tarred and gzipped into one download.
  *
  * Named for the dandiset the source video came out of, or `local-dataset` for a video that came from
- * no dataset at all — a locally dropped file. Deliberately carries none of BEP047's entities — not
+ * no dataset at all: a locally dropped file. Deliberately carries none of BEP047's entities, not
  * the subject, not this delivery's own stamp: it is a download, and the moment it is unpacked it
  * stops existing, leaving the entity-named tree inside it. Naming it after the source dandiset says
  * the one thing about it worth knowing before unpacking: which dataset's recording is inside. */
@@ -87,7 +87,7 @@ export function bundleFileName(sourceDandisetId: string | null): string {
   return `${sourceDandisetId?.trim() || "local-dataset"}.tar.gz`;
 }
 
-/** The same selection with the pose drawn into the pixels — `desc-overlay` where the plain extract
+/** The same selection with the pose drawn into the pixels: `desc-overlay` where the plain extract
  * carries no `desc-` at all, the derivatives entity BIDS already defines for "a different output of
  * the same recording". */
 export function overlayFileName(beh: BehEntities, mode: SelectionKind): string {
@@ -123,7 +123,7 @@ export interface ExtractClipParams {
  * What a clip this app just wrote holds, for its sidecar's BEP047 technical keys.
  *
  * Two things know part of the answer and neither knows all of it, so both are asked. The file itself
- * is opened and read (lib/videoFormat.ts), which is the only way to learn the codec strings — a
+ * is opened and read (lib/videoFormat.ts), which is the only way to learn the codec strings: a
  * `-c copy` carries whatever the source held, and neither ffmpeg nor mediabunny is told the profile
  * and level that end up in `VideoCodecRFC6381`. And `guaranteed` is what producing the clip that way
  * pinned down regardless: the `-pix_fmt` a re-encode was given, or, for frames copied over
@@ -131,7 +131,7 @@ export interface ExtractClipParams {
  *
  * A guarantee wins over the read where they overlap. It is the stronger of the two: reading a pixel
  * format means decoding a frame and asking the *decoder* what layout it handed back, which is not
- * always the layout the file stores — and on a browser that cannot decode H.264 at all, is not an
+ * always the layout the file stores, and on a browser that cannot decode H.264 at all, is not an
  * answer to be had.
  */
 async function producedDetail(blob: Blob, guaranteed: TechnicalDetail): Promise<TechnicalDetail> {
@@ -272,7 +272,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
     // ffmpeg's last report lands on the final frame's timestamp, which is a frame short of the whole
     // duration. The encode is over once exec returns, so say so rather than stopping just under it.
     onProgress?.("Encoding snippet… 100%", 1);
-    const blob = await readMp4(ff, outName, "ffmpeg produced an empty clip — try a different selection");
+    const blob = await readMp4(ff, outName, "ffmpeg produced an empty clip; try a different selection");
     const technical = await producedDetail(blob, ffmpegGuarantees(backend, trim, blur));
     return { blob, filename: clipFileName(beh), mime: "video/mp4", encoding: command, technical };
   } finally {
@@ -355,7 +355,7 @@ export async function extractOverlay(params: ExtractOverlayParams): Promise<Extr
     ctx.clearRect(0, 0, width, height);
     drawVideoFrame(decoded, ctx, width, height);
     // Before the pose, so the skeleton stays legible on top of the blur rather than being smeared
-    // by it — and so no blurred area is left readable under a gap in the drawing.
+    // by it, and so no blurred area is left readable under a gap in the drawing.
     paintBlurRegions(ctx, blur, width, height);
     drawPose(ctx, pose.byFrame.get(frame), pose.skeleton, width);
     return canvasPng(canvas, "The browser could not encode the overlay frame as a PNG");

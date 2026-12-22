@@ -3,7 +3,7 @@ import { paintBlurRegions } from "../../src/lib/blur";
 
 // The canvas half of lib/blur.ts, against a recording stand-in for a 2D context: jsdom has no canvas
 // implementation, and the browser specs cover what the pixels end up looking like. What is worth
-// pinning down here is the shape of the calls — that the blur is clipped to the circles rather than
+// pinning down here is the shape of the calls: that the blur is clipped to the circles rather than
 // smeared over the frame, and above all that a browser without canvas filters takes the mosaic
 // path instead of quietly drawing the picture back unblurred.
 
@@ -106,8 +106,8 @@ describe("paintBlurRegions", () => {
     });
     paintBlurRegions(fakeContext([]), [{ x: 320, y: 240, radius: 60 }], 640, 480);
     expect(scratch.filters).toEqual(["blur(20px)", "none"]);
-    // Nine draws build the padded, edge-extended copy — the frame, four stretched edges, four
-    // corners — and the tenth is that copy drawn through the filter.
+    // Nine draws build the padded, edge-extended copy (the frame, four stretched edges, four
+    // corners) and the tenth is that copy drawn through the filter.
     const padded = calls.filter((c) => c.name === "drawImage");
     expect(padded.length).toBe(10);
   });

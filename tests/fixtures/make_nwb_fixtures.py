@@ -2,8 +2,8 @@
 
     pip install h5py numpy && python tests/fixtures/make_nwb_fixtures.py
 
-The files are minimal hand-built ndx-pose `PoseEstimation` (predictions) layouts — the containers
-and attributes sleap-io.js's reader actually walks, and nothing else — so they stay a few tens of
+The files are minimal hand-built ndx-pose `PoseEstimation` (predictions) layouts: the containers
+and attributes sleap-io.js's reader actually walks, and nothing else, so they stay a few tens of
 kilobytes rather than the multi-megabyte export a real recording would produce. Writing them by
 hand also keeps pynwb out of the toolchain: nothing here is validated against the ndx-pose schema,
 only against what the reader and `src/lib/nwb.ts` look for.

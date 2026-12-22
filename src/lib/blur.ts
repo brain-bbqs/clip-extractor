@@ -1,10 +1,10 @@
-// Circular blur areas the person extracting places over anything that identifies a subject — a
-// face, a badge, a whiteboard — before a selection leaves the browser. The regions are geometry
+// Circular blur areas the person extracting places over anything that identifies a subject (a
+// face, a badge, a whiteboard) before a selection leaves the browser. The regions are geometry
 // only: this module says where they are, how strongly they blur, and how to burn them into a canvas
 // (the player, the extracted frame, the pose overlay) or into ffmpeg's filter graph (the extracted
 // snippet). Nothing here decides when the tool is offered; main.ts does that.
 
-/** One blurred circle, in *source* pixels — never display pixels, so a region survives the player
+/** One blurred circle, in *source* pixels, never display pixels, so a region survives the player
  * being resized and lands on the same pixels in every file an extraction writes. */
 export interface BlurRegion {
   x: number;
@@ -21,7 +21,7 @@ export function maxBlurRadius(width: number, height: number): number {
   return Math.max(MIN_BLUR_RADIUS, Math.round(Math.min(width, height) / 2));
 }
 
-/** The radius a freshly placed area starts at — a tenth of the shorter side, which is roughly a
+/** The radius a freshly placed area starts at: a tenth of the shorter side, which is roughly a
  * head in a typical behavioral recording and is meant to be adjusted rather than accepted. */
 export function defaultBlurRadius(width: number, height: number): number {
   const radius = Math.round(Math.min(width, height) * 0.1);
@@ -34,8 +34,8 @@ export function radiusSigma(radius: number): number {
   return Math.max(2, Math.round(radius / 3));
 }
 
-/** The strength every region is blurred at. One blurred copy of the frame serves all of them — both
- * on canvas and in the filter graph — so the strongest wins: over-blurring a smaller circle hides
+/** The strength every region is blurred at. One blurred copy of the frame serves all of them, both
+ * on canvas and in the filter graph, so the strongest wins: over-blurring a smaller circle hides
  * more than asked for, which is the safe direction to err in. Zero when there is nothing to blur. */
 export function blurSigma(regions: BlurRegion[]): number {
   return regions.reduce((strongest, region) => Math.max(strongest, radiusSigma(region.radius)), 0);
@@ -62,7 +62,7 @@ export interface FrameFit {
 }
 
 /**
- * How a `width`×`height` frame fits a `boxWidth`×`boxHeight` element under `object-fit: contain` —
+ * How a `width`×`height` frame fits a `boxWidth`×`boxHeight` element under `object-fit: contain`:
  * scaled up until one axis fills the box, and centred in the other.
  *
  * The player's canvas is not always its video's shape (see `#view` in style.css), so a blur area's
@@ -89,7 +89,7 @@ export function blurSummary(regions: BlurRegion[]): string {
  * circle and the original everywhere else.
  *
  * `X`/`Y` are the coordinates of the plane being filtered, which for the chroma planes of a 4:2:0
- * frame are half-scale — hence `X/SW` and `Y/SH`, which are luma (source) coordinates on every
+ * frame are half-scale, hence `X/SW` and `Y/SH`, which are luma (source) coordinates on every
  * plane. Without that the colour of a face would be blurred over a circle a quarter of the size of
  * the one blurring its detail.
  */
@@ -126,7 +126,7 @@ function scratchCanvas(slot: number, width: number, height: number): HTMLCanvasE
 
 /** Draws `source` into a canvas padded by `pad` on every side, with its edge row and column
  * stretched out into the padding. The blur below reaches `pad` pixels past the frame, and without
- * something there it would pull in transparent black — darkening exactly the regions placed against
+ * something there it would pull in transparent black, darkening exactly the regions placed against
  * an edge. Stretching the edge out instead matches what ffmpeg's `gblur` does at a frame boundary. */
 function drawEdgeExtended(target: CanvasRenderingContext2D, source: CanvasImageSource, pad: number, width: number, height: number): void {
   target.drawImage(source, 0, 0, width, height, pad, pad, width, height);

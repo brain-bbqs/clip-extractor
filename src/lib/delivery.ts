@@ -30,7 +30,7 @@ export function selectionKind(mode: keyof typeof KIND_OF_SELECTOR): SelectionKin
 
 /**
  * The two directories one delivery writes into, per BEP047 (see lib/bidsPath.ts): the app's own
- * output as a `derivatives/clip-extractor/` entry, and — when the source travels along too — the
+ * output as a `derivatives/clip-extractor/` entry, and, when the source travels along too, the
  * original it was cut from as `sourcedata/`. A saved bundle holds the exact same two directories,
  * one level inside the `.tar.gz`, so unpacking it reproduces the very tree an upload would have
  * written into the dandiset.
@@ -51,7 +51,7 @@ export function fileBrowserUrl(web: string, dandisetId: string, directory: strin
   return `${web}/dandiset/${dandisetId}/draft/files?location=${encodeURIComponent(directory)}`;
 }
 
-/** Upload is the default whenever it is actually usable — signed in with at least one incoming
+/** Upload is the default whenever it is actually usable: signed in with at least one incoming
  * dataset to upload to; otherwise there is nothing to upload to and Download leads instead. */
 export function defaultDeliveryMode(availableDatasets: number): DeliveryMode {
   return availableDatasets > 0 ? "upload" : "download";

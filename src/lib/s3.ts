@@ -37,7 +37,7 @@ function uploadPartToS3(url: string, blob: Blob, onProgress: (loaded: number) =>
 }
 
 /** PUTs one part, retrying transient failures with backoff. An interruption or a missing (CORS-
- * blocked) ETag header is final — retrying either just repeats the same outcome. */
+ * blocked) ETag header is final: retrying either just repeats the same outcome. */
 export async function uploadPartWithRetry(
   url: string,
   blob: Blob,

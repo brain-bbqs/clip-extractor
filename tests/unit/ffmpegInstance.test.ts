@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The shared ffmpeg.wasm instance's lifecycle — lazy load, the core's integrity check, handler
-// re-wiring, interruption teardown — against a stand-in for @ffmpeg/ffmpeg. Kept apart from
+// The shared ffmpeg.wasm instance's lifecycle (lazy load, the core's integrity check, handler
+// re-wiring, interruption teardown) against a stand-in for @ffmpeg/ffmpeg. Kept apart from
 // ffmpeg.test.ts, which covers the pure command-building half of the module against the real thing.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";

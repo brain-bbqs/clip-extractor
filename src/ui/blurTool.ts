@@ -4,8 +4,8 @@ import { clampRegion, defaultBlurRadius, frameFit, maxBlurRadius, MIN_BLUR_RADIU
 // Circular areas placed over anything that identifies a subject. The blurred pixels themselves are
 // painted into the player's canvas by main.ts's renderFrame and into every file by lib/extract.ts;
 // everything here is the rings over the top of the picture, the controls beside it, and the
-// bookkeeping that keeps the two in step. Whether the tool is offered at all is the host's to say —
-// the human-subjects gate decides it — as is what to do once the areas change, since a moved ring
+// bookkeeping that keeps the two in step. Whether the tool is offered at all is the host's to say
+// (the human-subjects gate decides it) as is what to do once the areas change, since a moved ring
 // changes every pixel an extraction would write.
 
 /** What the tool needs from the page around it. The regions themselves stay in the host's own state
@@ -15,7 +15,7 @@ import { clampRegion, defaultBlurRadius, frameFit, maxBlurRadius, MIN_BLUR_RADIU
 export interface BlurToolHost {
   /** The areas, in source-video pixels. Mutated in place by everything below. */
   regions: () => BlurRegion[];
-  /** Replaces the areas outright — the one change `regions()` cannot express. */
+  /** Replaces the areas outright, the one change `regions()` cannot express. */
   setRegions: (regions: BlurRegion[]) => void;
   /** The frame the areas are placed on, and whether there is one at all. */
   frame: () => { loaded: boolean; width: number; height: number };
@@ -34,7 +34,7 @@ export interface BlurToolHost {
 }
 
 export interface BlurTool {
-  /** Drops every area — because Clear all was pressed, or because a different video is now under
+  /** Drops every area, because Clear all was pressed, or because a different video is now under
    * them and their coordinates no longer point at anything anybody has looked at. */
   clearRegions: () => void;
   /** Sizes the controls to the video just loaded. */
@@ -70,7 +70,7 @@ export function createBlurTool(els: ClipExtractorElements, host: BlurToolHost): 
     return regions[index];
   }
 
-  /** How large an area is allowed to be, which only means anything once a video is loaded — the
+  /** How large an area is allowed to be, which only means anything once a video is loaded: the
    * bounds are the frame. The fallback matches the markup's own, for the disabled controls. */
   function blurRadiusBounds(): { min: number; max: number } {
     const { loaded, width, height } = host.frame();
@@ -179,7 +179,7 @@ export function createBlurTool(els: ClipExtractorElements, host: BlurToolHost): 
       ? "Click the picture to place a blur area there."
       : count === 0
         ? "Add a blur area and drag it over a face, a badge, or anything else identifying. Whatever it covers is blurred in every file this page produces."
-        : `${count} blur area${count === 1 ? "" : "s"} — drag to move, arrow keys to nudge, + and − to resize. The blur is burned into the snippet, the frame and the pose overlay alike.`;
+        : `${count} blur area${count === 1 ? "" : "s"}: drag to move, arrow keys to nudge, + and − to resize. The blur is burned into the snippet, the frame and the pose overlay alike.`;
   }
 
   function renderBlurTools(): void {
@@ -278,7 +278,7 @@ export function createBlurTool(els: ClipExtractorElements, host: BlurToolHost): 
   }
 
   /** Lays the rings over the canvas. They are positioned against the stage in display pixels,
-   * through the same fit that maps a pointer back to the frame — the canvas box is not always the
+   * through the same fit that maps a pointer back to the frame: the canvas box is not always the
    * video's shape, and a ring placed by the box's width alone would sit off the circle it stands
    * for, in a shape the circle is not. This re-runs whenever the canvas is resized. */
   function positionBlurHandles(): void {

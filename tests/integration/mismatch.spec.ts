@@ -39,7 +39,7 @@ test("a .slp naming a different video is loaded, with a warning rather than a re
 
   await page.goto("/");
   // This fixture stores no shape and its 30 labeled frames fit inside the clip, so the recorded
-  // name is the only thing separating the two — and a name alone is not grounds to refuse.
+  // name is the only thing separating the two, and a name alone is not grounds to refuse.
   await loadRecordedVideo(page, "some_other_recording.webm", SLP_CLIP_FRAMES);
   await page.locator("#slpFile").setInputFiles(SLP_FIXTURE);
 

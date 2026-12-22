@@ -3,7 +3,7 @@ import { test, expect, type Page } from "./fixtures";
 // The snippet range is set by dragging two handles on a trim track, and read back (or typed) in the
 // In/Current/Out fields under it. These specs drive the real gestures against a real loaded video,
 // since the whole point of the handles is that they are pointer targets. `?test&mock_video` loads
-// it — a 30-frame synthesized clip, in place of the loadRecordedVideo() helper — since nothing here
+// it, a 30-frame synthesized clip, in place of the loadRecordedVideo() helper, since nothing here
 // depends on the loaded file's name or exact content, only on there being one to drag handles over.
 
 /** The last frame index of the loaded video, which the Current readout already carries as its max. */
@@ -20,7 +20,7 @@ async function defaultRange(page: Page): Promise<[number, number]> {
   return [Math.round(last * 0.2), Math.round(last * 0.8)];
 }
 
-/** Page x of a frame on the trim track — the same mapping the app reads a pointer through. The
+/** Page x of a frame on the trim track: the same mapping the app reads a pointer through. The
  * track sits below the fold on a default viewport, and `page.mouse` works in viewport coordinates,
  * so every measurement is taken with it scrolled into view. */
 async function xOfFrame(page: Page, frame: number): Promise<{ x: number; y: number }> {
@@ -112,7 +112,7 @@ test("a trim marker stays grabbable with the playhead parked on it", async ({ pa
 
   // A video opens with the playhead on the In mark, so the playhead's line runs straight down
   // through that marker from the moment it loads. The line is a readout rather than a target, so the
-  // press has to reach the marker underneath it — otherwise a mark cannot be moved off the frame
+  // press has to reach the marker underneath it; otherwise a mark cannot be moved off the frame
   // being looked at.
   const [defaultIn] = await defaultRange(page);
   await expect(page.locator("#curVal")).toHaveValue(String(defaultIn));
@@ -150,7 +150,7 @@ test("the playhead is a marker on the same track, dragged and pressed for", asyn
   await expect(page.locator("#curVal")).toHaveValue("12");
   await expect(page.locator("#overlayInfo")).toContainText("frame 12 /");
 
-  // Pressing the track moves the playhead, not a trim end — the one gesture whose meaning does not
+  // Pressing the track moves the playhead, not a trim end: the one gesture whose meaning does not
   // change with the selector mode. Frame 20 is inside the band the video opened with, so this also
   // covers the case the band would otherwise swallow: a press on it that never became a drag.
   const target = await xOfFrame(page, 20);
@@ -292,7 +292,7 @@ test("a recording under half an hour carries no overview bar", async ({ page }) 
 
   // The overview only earns its row past half an hour of recording. A clip a second long is entirely
   // on the track already at a scale that can be aimed, so neither the bar nor the width control that
-  // goes with it appears — and every marker below stays a marker on a track that reaches it.
+  // goes with it appears, and every marker below stays a marker on a track that reaches it.
   await expect(page.locator("#overviewWrap")).toBeHidden();
   await expect(page.locator("#windowSeg")).toBeHidden();
   // The width control still carries a width, ready for a recording long enough to want one.
@@ -305,7 +305,7 @@ test("a recording under half an hour carries no overview bar", async ({ page }) 
 
 test("a recording over half an hour gets the sliding window and its width control", async ({ page }) => {
   // `?test&mock_video_long` (default 14400s = 4 hours) synthesizes a clip sampled once every ten
-  // seconds of the target duration — see synthesizeLongVideoFile in lib/testInjection.ts. Two things
+  // seconds of the target duration; see synthesizeLongVideoFile in lib/testInjection.ts. Two things
   // about it matter as much as crossing the half-hour threshold, and both broke this once: the
   // widest window setting is a full hour (`±30 min`), so a duration too close to the threshold would
   // leave the window covering the entire clip, indistinguishable from no window at all; and too
@@ -321,7 +321,7 @@ test("a recording over half an hour gets the sliding window and its width contro
   await expect(page.locator("#overbar")).toBeVisible();
 
   // The window itself has to be a genuine fraction of the recording, not the whole of it stretched
-  // out — otherwise the sliding window and the un-windowed case would look identical.
+  // out; otherwise the sliding window and the un-windowed case would look identical.
   const overbarBox = (await page.locator("#overbar").boundingBox())!;
   const overwinBox = (await page.locator("#overwin").boundingBox())!;
   expect(overwinBox.width).toBeLessThan(overbarBox.width * 0.5);

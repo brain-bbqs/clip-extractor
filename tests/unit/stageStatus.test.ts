@@ -53,7 +53,7 @@ describe("showAfter", () => {
     expect(els.label.textContent).toBe("Loading frame…");
   });
 
-  it("leaves what is already on screen alone — a load outranks the seek it makes on arrival", () => {
+  it("leaves what is already on screen alone: a load outranks the seek it makes on arrival", () => {
     const { status, els } = makeStatus();
     status.show("Loading mice.mp4…", "12.4 MB read");
     status.showAfter(250, "Loading frame…");

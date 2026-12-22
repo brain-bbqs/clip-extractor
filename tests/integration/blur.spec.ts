@@ -8,7 +8,7 @@ import { seekTo, stubArchive } from "./helpers";
 // file, while going through the same canvas the blur is painted onto.
 //
 // The gate and the tool only care that the *selected dataset* is flagged, not that anything real is
-// behind it — so every test except the one that actually uploads (and so has to verify what really
+// behind it, so every test except the one that actually uploads (and so has to verify what really
 // landed on the stub archive) reaches its state through `?test&mock_video&num_datasets=1[&human_subjects]`
 // instead of a stubbed archive and a synthesized-in-Playwright video. The fake destination is
 // `FAKE_DANDISET_ID_BASE` from lib/testInjection.ts, "214000".
@@ -88,7 +88,7 @@ test("blur areas are placed, resized and removed on the picture", async ({ page 
 
 test("a blurred selection is uploaded without the original", async ({ page }) => {
   // The one test in this file that actually uploads, so it needs the real stubbed archive to verify
-  // what landed on it — `?test&mock_video` only replaces the video-loading half of the setup.
+  // what landed on it: `?test&mock_video` only replaces the video-loading half of the setup.
   const { registered } = await stubArchive(page, { humanSubjects: true });
   await page.goto("/?test&mock_video");
   await expect(page.locator("#dandisetSingleText")).toContainText("000123");
@@ -107,7 +107,7 @@ test("a blurred selection is uploaded without the original", async ({ page }) =>
   await page.locator("#btnUpload").click();
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
 
-  // The frame, its sidecar, and all three dataset_description.json files — no actual sourcedata
+  // The frame, its sidecar, and all three dataset_description.json files; no actual sourcedata
   // content beside them (sourcedata/rawbids's own description is still written, same as the other
   // two: all three are dataset-level, not tied to what any one delivery actually put underneath).
   expect(registered).toHaveLength(5);

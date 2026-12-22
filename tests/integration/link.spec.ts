@@ -2,8 +2,8 @@ import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, recordClipBytes, seekTo } from "./helpers";
 
 // The address bar is the session (see src/lib/urlState.ts): a streamed video, the marks made in it
-// and the description typed for the delivery all go into the query string, so a reload — or a link
-// pasted to somebody else — opens on the same frames. These specs drive the real controls and then
+// and the description typed for the delivery all go into the query string, so a reload, or a link
+// pasted to somebody else, opens on the same frames. These specs drive the real controls and then
 // reload the page onto whatever the app wrote.
 
 const CLIP_URL = "https://videos.test/linked-clip.webm";
@@ -60,7 +60,7 @@ test("the overlay switch travels in the link, and waits for a pose file to matte
   await expect(page.locator("#view")).toBeVisible();
   // Nothing on screen followed it back: with no pose loaded there is no overlay and no switch.
   await expect(page.locator("#showPoseRow")).toBeHidden();
-  // It is what the switch reads once a pose does arrive — a file dropped in, or the step reopened.
+  // It is what the switch reads once a pose does arrive: a file dropped in, or the step reopened.
   await page.locator("#slpToggle").check();
   await expect(page.locator("#showPose")).not.toBeChecked();
 });
@@ -96,7 +96,7 @@ test("a test-injection link is left exactly as pasted, bare flags and all", asyn
   await page.goto(`/${search}`);
   await expect(page.locator("#view")).toBeVisible();
   // Give the coalesced URL write (400ms after anything moves) time to have fired if it was going
-  // to: the harness owns this address, so nothing may rewrite it — no `frame` stripped as a session
+  // to: the harness owns this address, so nothing may rewrite it; no `frame` stripped as a session
   // param, no `&flag` respelled as `&flag=`.
   await page.waitForTimeout(700);
   expect(new URL(page.url()).search).toBe(search);

@@ -46,7 +46,7 @@ describe("parseSourceSubjectSession", () => {
     expect(parseSourceSubjectSession("mice.mp4")).toEqual({ sub: null, ses: null });
   });
 
-  it("returns both null for no path at all — a local drop or an arbitrary URL", () => {
+  it("returns both null for no path at all (a local drop or an arbitrary URL)", () => {
     expect(parseSourceSubjectSession(null)).toEqual({ sub: null, ses: null });
   });
 
@@ -107,7 +107,7 @@ const knownBeh: BehEntities = { sub: "1", ses: null, known: true, recording: "20
 const knownBehWithSession: BehEntities = { ...knownBeh, ses: "2" };
 
 describe("sourcedataDirectory / derivativesDirectory", () => {
-  it("mirror sub/ses under their own root — sourcedata under its rawbids subtree, derivatives with its own per-delivery subdirectory", () => {
+  it("mirror sub/ses under their own root: sourcedata under its rawbids subtree, derivatives with its own per-delivery subdirectory", () => {
     expect(sourcedataDirectory(knownBeh)).toBe("sourcedata/rawbids/sub-1/beh");
     expect(derivativesDirectory(knownBeh)).toBe("derivatives/clip-extractor/sub-1/beh/date-20260810_time-012356");
   });
@@ -123,7 +123,7 @@ describe("sourcedataDirectory / derivativesDirectory", () => {
 });
 
 describe("sourcedataOriginalFilename", () => {
-  it("names it entity-shaped, with no disambiguator — a known subject/session's copy overwrites, not duplicates", () => {
+  it("names it entity-shaped, with no disambiguator: a known subject/session's copy overwrites, not duplicates", () => {
     expect(sourcedataOriginalFilename(knownBeh, "mice.mp4", false)).toBe("sub-1_video.mp4");
     expect(sourcedataOriginalFilename(knownBehWithSession, "mice.mp4", false)).toBe("sub-1_ses-2_video.mp4");
   });
@@ -136,7 +136,7 @@ describe("sourcedataOriginalFilename", () => {
     expect(sourcedataOriginalFilename(unknownBeh, "mice.mp4", true)).toBe("sub-unknown_audiovideo.mp4");
   });
 
-  it("keeps sub-unknown undisambiguated too — nothing else tells apart two locally dropped files", () => {
+  it("keeps sub-unknown undisambiguated too: nothing else tells apart two locally dropped files", () => {
     expect(sourcedataOriginalFilename(unknownBeh, "mice.mp4", false)).toBe("sub-unknown_video.mp4");
   });
 

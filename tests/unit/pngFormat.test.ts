@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Blob.slice().arrayBuffer() — how pngFormatInfo reads the header — is unimplemented in jsdom, so
+// Blob.slice().arrayBuffer() (how pngFormatInfo reads the header) is unimplemented in jsdom, so
 // these run against node's own Blob, the same way etag.test.ts does.
 import { describe, expect, it } from "vitest";
 import { pngFormatInfo } from "../../src/lib/pngFormat";
@@ -16,7 +16,7 @@ function pngHead(bitDepth: number, colorType: number): Blob {
 }
 
 describe("pngFormatInfo", () => {
-  it("names the layout browsers usually write — 8-bit RGBA", async () => {
+  it("names the layout browsers usually write: 8-bit RGBA", async () => {
     expect(await pngFormatInfo(pngHead(8, 6))).toEqual({ pixelFormat: "rgba", bitDepth: 8 });
   });
 

@@ -19,7 +19,7 @@ describe("withTimeout", () => {
     // Never settles: standing in for a fetch nothing answers, or a decoder waiting on a frame that
     // never arrives.
     const stuck = withTimeout(new Promise(() => {}), 30_000, "took too long");
-    // The rejection has to be caught in the same tick it is created, before the clock ever moves —
+    // The rejection has to be caught in the same tick it is created, before the clock ever moves:
     // catching it only afterwards would leave the promise briefly unhandled, which Node flags even
     // once it is caught here.
     const failure = stuck.catch((e: unknown) => e as Error);
