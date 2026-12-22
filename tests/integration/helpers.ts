@@ -71,6 +71,22 @@ export function listTar(gzipped: Buffer): { path: string; size: number; text: st
 
 const API = "**/api-dandi.emberarchive.org/api/**";
 
+/** What the stubbed bucket answers every request with. A real bucket has to expose ETag to the page
+ * for a browser upload to work at all (see lib/s3.ts), so the stub does too — along with answering
+ * the PUT's cross-origin preflight. Exported for a spec that puts its own route in front of the
+ * stub's and still has to answer the way the stub would. */
+export const S3_STUB_RESPONSE = {
+  status: 200,
+  headers: {
+    ETag: '"part-etag"',
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "PUT, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Expose-Headers": "ETag",
+  },
+  body: "",
+};
+
 export interface StubbedArchive {
   /** Asset paths the app registers, in the order it registers them. */
   registered: string[];
@@ -131,24 +147,12 @@ export async function stubArchive(page: Page, { humanSubjects = false }: StubArc
     draftDescription: humanSubjects ? "Incoming staging dataset. CONTAINS HUMAN SUBJECTS." : "Incoming staging dataset.",
   });
 
-  // A real bucket has to expose ETag to the page for a browser upload to work at all (see
-  // lib/s3.ts), so the stub does too — along with answering the PUT's cross-origin preflight.
   await page.route("https://s3.test/**", (route) => {
     if (route.request().method() === "PUT") {
       const body = route.request().postDataBuffer();
       if (body) uploaded.push(body);
     }
-    return route.fulfill({
-      status: 200,
-      headers: {
-        ETag: '"part-etag"',
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "PUT, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-        "Access-Control-Expose-Headers": "ETag",
-      },
-      body: "",
-    });
+    return route.fulfill(S3_STUB_RESPONSE);
   });
 
   return { registered, uploaded };
@@ -163,8 +167,9 @@ export function recordRequests(page: Page): string[] {
 }
 
 /** Records a short VP8 clip in-page and hands its bytes back, so a spec can serve a real video from
- * a stubbed URL without a binary fixture in the repository. Base64 rather than a byte array because
- * the bridge out of the page carries it as JSON either way, and one string beats 100k numbers. */
+ * a stubbed URL, or pick one into the file input (see loadRecordedVideo), without a binary fixture in
+ * the repository. Base64 rather than a byte array because the bridge out of the page carries it as
+ * JSON either way, and one string beats 100k numbers. */
 export async function recordClipBytes(page: Page, frames = 20): Promise<Buffer> {
   const base64 = await page.evaluate(async (frames) => {
     const canvas = document.createElement("canvas");
@@ -193,39 +198,14 @@ export async function recordClipBytes(page: Page, frames = 20): Promise<Buffer> 
   return Buffer.from(base64, "base64");
 }
 
-/** Records a short VP8 clip in-page and hands it to the file input, as if it had been dropped. A
- * synthesized video keeps a multi-megabyte fixture out of the repository.
+/** Records a short VP8 clip in-page and picks it into the file input, the way the specs pick a pose
+ * file into its own. A synthesized video keeps a multi-megabyte fixture out of the repository.
  *
  * `frames` is how many are *drawn*; the recorder drops one or two, so a spec that pairs the clip
  * with the `.slp` fixture has to draw comfortably more than the 30 frames it labels — a clip that
  * ends before the last labeled frame is one the SLEAP card is right to refuse. */
 export async function loadRecordedVideo(page: Page, filename: string, frames = 30): Promise<void> {
-  await page.evaluate(
-    async ({ name, frames }) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 320;
-      canvas.height = 240;
-      const ctx = canvas.getContext("2d")!;
-      const chunks: Blob[] = [];
-      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: "video/webm;codecs=vp8" });
-      recorder.ondataavailable = (e) => chunks.push(e.data);
-      recorder.start();
-      for (let i = 0; i < frames; i++) {
-        ctx.fillStyle = `hsl(${i * 10} 80% 50%)`;
-        ctx.fillRect(0, 0, 320, 240);
-        await new Promise((r) => setTimeout(r, 33));
-      }
-      await new Promise<void>((resolve) => {
-        recorder.onstop = () => resolve();
-        recorder.stop();
-      });
-      const input = document.querySelector<HTMLInputElement>("#videoFile")!;
-      const transfer = new DataTransfer();
-      transfer.items.add(new File(chunks, name, { type: "video/webm" }));
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change"));
-    },
-    { name: filename, frames },
-  );
+  const buffer = await recordClipBytes(page, frames);
+  await page.locator("#videoFile").setInputFiles({ name: filename, mimeType: "video/webm", buffer });
   await expect(page.locator("#view")).toBeVisible();
 }

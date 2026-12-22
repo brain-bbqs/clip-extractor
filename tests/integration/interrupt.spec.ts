@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
+import { loadRecordedVideo, seekTo, stubArchive, S3_STUB_RESPONSE } from "./helpers";
 
 // Stopping a delivery that is already running (see @brain-bbqs/utils). What makes this worth a real
 // browser rather than a unit test is the part nothing else covers: that the card actually comes back
@@ -19,17 +19,7 @@ test("a running upload can be stopped, and the card comes back ready for an adju
       transfersStarted++;
       await held;
     }
-    await route.fulfill({
-      status: 200,
-      headers: {
-        ETag: '"part-etag"',
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "PUT, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-        "Access-Control-Expose-Headers": "ETag",
-      },
-      body: "",
-    });
+    await route.fulfill(S3_STUB_RESPONSE);
   });
 
   await page.goto("/");
