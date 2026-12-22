@@ -9,7 +9,7 @@ import { InterruptedError } from "@brain-bbqs/utils";
 
 const MB = 2 ** 20;
 
-function filled(size: number): Uint8Array {
+function filled(size: number): Uint8Array<ArrayBuffer> {
   return new Uint8Array(size).map((_, i) => i % 251);
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.13
+
+#### 🏠 Internal
+
+- The tests and stories are now type-checked along with the app's own code, so a change that breaks one of them is caught before it merges; the app behaves as before. ([#104](https://github.com/brain-bbqs/clip-extractor/pull/104))
+
 ## 1.7.12
 
 #### 🏠 Internal
