@@ -554,7 +554,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-8: The Storybook stories re-implement the page's rendering <a id="nv-8"></a>
+#### NV-8: The Storybook stories re-implement the page's rendering (PARTLY APPLIED) <a id="nv-8"></a>
 
 <details>
 <summary>Decision needed: whether to snapshot the real page instead of hand-mirrored stories</summary>
@@ -563,6 +563,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: the three stories load `index.html` as static markup and then reproduce by hand what `src/main.ts` would do: four comments begin "Mirrors what main.ts ..." (`:13`, `:52`, `:73`, `:78`). One has already drifted in wording: `:38` says "Save/Upload toggle" where the page says Export. The same three states are reachable through the real code with `/`, the annotations toggle, and `/?test&num_datasets=2`, and the Playwright Chromatic suite, which snapshots the real page, has one test.
 - **Why it is not a quality change**: replacing the stories with Playwright snapshots of `?test` addresses changes the visual baselines and which Chromatic project holds them.
 - **For a maintainer to decide**: whether the hand-mirrored states should become snapshots of the real page in those states.
+- **Status**: PARTLY APPLIED in [#109](https://github.com/brain-bbqs/clip-extractor/pull/109), after the maintainer said on 2026-12-22 that real pages are preferred. `tests/chromatic/app.chromatic.test.ts` now snapshots the real page in the two states only the stories covered, at the same five viewports as the default one: the annotations switch on, and signed in with two upload destinations to pick from. The second differs from the proposal: `/?test&num_datasets=2` alone shows no destination picker, because the page keeps the delivery card hidden until a recording is open, so the snapshot also loads the mock recording and a ready selection. It uses the encoded mock rather than the recorded one, whose frame count and timings varied between runs (one run in six came out a frame-time different). Not changed: the three stories and the "Chromatic (Storybook)" workflow remain, pending a decision on whether to retire them; the Storybook tooling itself has to stay either way, because the Playwright Chromatic build is made with it.
 
 </details>
 
