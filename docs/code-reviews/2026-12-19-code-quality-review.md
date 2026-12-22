@@ -485,7 +485,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 </details>
 
-#### NV-3: Five workflows run an end-of-life Node.js <a id="nv-3"></a>
+#### NV-3: Five workflows run an end-of-life Node.js (APPLIED) <a id="nv-3"></a>
 
 <details>
 <summary>Decision needed: which Node.js line CI builds on, and where it is stated</summary>
@@ -494,10 +494,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: https://nodejs.org/en/about/previous-releases, read 2026-12-19, lists v20 as EOL (last updated Mar 24, 2026) and v22, v24 and v26 as LTS. The production bundle is therefore built and deployed with a runtime that no longer receives fixes, and type-checked against the types of a different major than the one that runs it. The version is written in 8 places with two values and no single source.
 - **Why it is not a quality change**: the Node.js version CI builds with is a toolchain decision.
 - **For a maintainer to decide**: which line to build on (v24 or v26 are the LTS lines with the longest remaining support), and whether to state it once, in an `.nvmrc` that every `setup-node` step reads through `node-version-file`. The three Chromatic workflows come from an organization template (see Not changed).
+- **Status**: APPLIED in [#108](https://github.com/brain-bbqs/clip-extractor/pull/108), after the maintainer decided on 2026-12-22 to move every workflow to Node 22 and state it once. A new `.nvmrc` holds `22`, and all ten `setup-node` steps in the eight workflows read it through `node-version-file` (`chromatic-publish.yml` from `main/.nvmrc`, where it checks the default branch out). The integration job had already moved to 22 in [#105](https://github.com/brain-bbqs/clip-extractor/pull/105), because the coverage tool needs 22.18 or later. Not changed: `package.json` still has no `engines` field, so `.nvmrc` is the only statement of the version.
 
 </details>
 
-#### NV-4: Dependencies are behind, with 18 published advisories <a id="nv-4"></a>
+#### NV-4: Dependencies are behind, with 18 published advisories (WONTFIX) <a id="nv-4"></a>
 
 <details>
 <summary>Decision needed: how dependency updates arrive, and the order of the major moves</summary>
@@ -515,10 +516,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 - **Why it is not a quality change**: bumping dependencies changes the toolchain and, for the shipped ones, the bundle.
 - **For a maintainer to decide**: whether to add an `npm` entry to `.github/dependabot.yml` so version updates arrive the way the action updates do (security updates already do, as pull requests 87 and 91 show); and the order of the major moves (TypeScript and ESLint depend on the shared configuration package).
+- **Status**: WONTFIX for now, by the maintainer's decision on 2026-12-22: Dependabot manages these updates, on a slow cycle that stays as it is until con/spectus is further along. No change to `.github/dependabot.yml`.
 
 </details>
 
-#### NV-5: The BIDS version written into every output is two releases old <a id="nv-5"></a>
+#### NV-5: The BIDS version written into every output is two releases old (WONTFIX) <a id="nv-5"></a>
 
 <details>
 <summary>Decision needed: which BIDS version the outputs declare</summary>
@@ -527,6 +529,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: https://github.com/bids-standard/bids-specification/releases/latest, read 2026-12-19, shows v1.11.2 as the latest release. The proposal the file layout follows (BEP047, pull request 2231 there) is still open, so no released version describes the `_video` and `_audiovideo` names the app writes.
 - **Why it is not a quality change**: the constant is part of the files the app produces; changing it changes every bundle and upload.
 - **For a maintainer to decide**: whether to track the released specification, and what to declare while the proposal the layout depends on is unmerged.
+- **Status**: WONTFIX for now, by the maintainer's decision on 2026-12-22: the declared version is to be revisited once BEP047 is merged and released, since no released version describes the layout before then.
 
 </details>
 
