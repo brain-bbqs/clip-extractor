@@ -18,12 +18,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # 22 rather than the 20 the other jobs use: the coverage tool this run reports through
-      # (monocart-coverage-reports, see tests/integration/coverage.ts) needs it.
+      # The coverage tool this run reports through (monocart-coverage-reports, see
+      # tests/integration/coverage.ts) needs Node 22.18 or later, which .nvmrc has to keep satisfying.
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies

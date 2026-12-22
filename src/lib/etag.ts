@@ -7,7 +7,7 @@ import { createEtag } from "@brain-bbqs/ember-client";
 // yields to the event loop between chunks, so the page stays responsive without bbqs-uploader's
 // worker pool.
 const etag = createEtag({
-  fileChanged: "The source file changed while hashing — please re-load it.",
+  fileChanged: "The source file changed while hashing. Please re-load it.",
 });
 
 export const { hashPart, computeDandiEtag, computeMd5 } = etag;

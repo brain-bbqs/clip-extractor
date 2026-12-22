@@ -32,7 +32,7 @@ test("a source video carrying sound is copied in as _audiovideo, described down 
   // The source copy, and its sidecar beside it, both renamed for the sound they carry.
   expect(paths).toContain(`${SOURCE_DIR}/sub-unknown_audiovideo.mp4`);
   expect(paths).toContain(`${SOURCE_DIR}/sub-unknown_audiovideo.json`);
-  // And nothing left under the silent spelling — the suffix replaces `_video`, it does not join it.
+  // And nothing left under the silent spelling: the suffix replaces `_video`, it does not join it.
   expect(paths.filter((path) => path.startsWith(`${SOURCE_DIR}/sub-unknown_video`))).toEqual([]);
 
   // The clip cut out of that same source: still `_video`, its audio dropped by the extraction.
@@ -49,7 +49,7 @@ test("a source video carrying sound is copied in as _audiovideo, described down 
   // Compressed audio states no sample width in its codec name, and nothing here decodes the stream
   // to find one out, so the optional key is left out rather than guessed.
   expect(sourceSidecar).not.toHaveProperty("AudioBitDepth");
-  // The picture keys are unaffected — the audio keys are added beside them, not in place of them.
+  // The picture keys are unaffected: the audio keys are added beside them, not in place of them.
   expect(sourceSidecar.ImageWidth).toBe(320);
   expect(sourceSidecar.ImageHeight).toBe(240);
 

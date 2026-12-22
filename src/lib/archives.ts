@@ -17,7 +17,7 @@ import { EMBER_INSTANCE } from "@brain-bbqs/ember-client";
 // datasets also reports each manifest's byte size, which is what lets the sweep below decide up
 // front whether scanning the whole archive is cheap or ruinous.
 //
-// An embargoed dataset is the one thing this file cannot see — or rather, cannot see correctly. Its
+// An embargoed dataset is the one thing this file cannot see, or rather, cannot see correctly. Its
 // manifests are listed in the public bucket alongside everyone else's, and reading them does *not*
 // reliably fail the way an embargo is meant to enforce: the bucket's read permissions turned out not
 // to track the archive's own embargo state. So this file only discovers *candidate* datasets; which
@@ -128,7 +128,7 @@ export interface ArchiveDandiset {
 }
 
 /**
- * Which version of a dataset to read. `draft` is preferred wherever it exists — every dataset in
+ * Which version of a dataset to read. `draft` is preferred wherever it exists: every dataset in
  * the archive has one, and it tracks what the dataset holds *now*, so a video uploaded since the
  * last publication is still offered. Published versions are named `0.<date>.<time>`, which sorts
  * chronologically as text, so the last one is the newest.
@@ -191,7 +191,7 @@ export async function fetchDandisetName(dandiset: ArchiveDandiset, signal?: Abor
   }
 }
 
-/** Where in the archive a video came from — enough to name it again later without re-reading a
+/** Where in the archive a video came from: enough to name it again later without re-reading a
  * manifest. Built by {@link archiveSourceOf} from a listing entry, and recorded in a delivery's
  * derivatives `SourceDatasets` (see lib/provenance.ts's `buildSourceDatasetEntry`). */
 export interface ArchiveSource {
@@ -199,8 +199,8 @@ export interface ArchiveSource {
   /** The asset's own path within that dandiset, e.g. `sub-1/mice.mp4`. */
   path: string;
   /** The id of the blob its bytes are stored as, read off the bucket URL those bytes stream from
-   * (`…/blobs/<x>/<y>/<blob id>`). Null when that URL is not shaped that way, or is not known at all
-   * — an embargoed asset's is signed on demand rather than listed (see lib/embargoed.ts) — since a
+   * (`…/blobs/<x>/<y>/<blob id>`). Null when that URL is not shaped that way, or is not known at all:
+   * an embargoed asset's is signed on demand rather than listed (see lib/embargoed.ts), since a
    * blob id guessed off some other URL shape would be worse than none. */
   blobId: string | null;
 }
@@ -308,8 +308,8 @@ export const SWEEP_BUDGET_BYTES = 32 * 1024 * 1024;
  * considerate client rather than about local work. */
 const SWEEP_CONCURRENCY = 8;
 
-/** Extra attempts at one dataset's read before its failure is trusted. A cold cache — incognito, a
- * first visit, a cleared cache — turns every one of the SWEEP_CONCURRENCY-wide reads below into a
+/** Extra attempts at one dataset's read before its failure is trusted. A cold cache (incognito, a
+ * first visit, a cleared cache) turns every one of the SWEEP_CONCURRENCY-wide reads below into a
  * fresh network round trip, which makes a transient timeout or hiccup far likelier than on a warm
  * cache. Retrying a few times tells that apart from a read that keeps failing for a real reason (an
  * embargoed dataset's manifest, which always refuses an anonymous read) without waiting so long that
@@ -335,12 +335,12 @@ export function canSweep(datasets: readonly ArchiveDandiset[]): boolean {
 /**
  * Reads every dataset's file list and reports the videos it holds, calling `onDataset` as each one
  * lands so a caller can fill a list in as it goes. A dataset whose list still cannot be read after
- * SWEEP_RETRIES retries reports no videos rather than failing the sweep — the caller (see
+ * SWEEP_RETRIES retries reports no videos rather than failing the sweep: the caller (see
  * visibleDandisets in main.ts) treats that identically to a dataset that genuinely holds none, which
  * is also how an embargoed dataset nobody owns ends up hidden: its manifest read never succeeds.
  *
  * `read` is passed in rather than fixed, because a public dataset's file list comes from a manifest
- * on the bucket and an embargoed one's comes from the API — and the pane holds both in one list.
+ * on the bucket and an embargoed one's comes from the API, and the pane holds both in one list.
  */
 export async function sweepArchiveVideos(
   datasets: readonly ArchiveDandiset[],

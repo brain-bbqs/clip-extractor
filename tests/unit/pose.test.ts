@@ -77,7 +77,7 @@ describe("labelsToPose", () => {
   });
 });
 
-// jsdom hands out no real 2D context, so the drawing is checked against a recorder of one — the
+// jsdom hands out no real 2D context, so the drawing is checked against a recorder of one: the
 // same calls hit a real canvas in the same order.
 function fakeCtx() {
   return {
@@ -138,7 +138,7 @@ describe("drawPose", () => {
       { track: 0, kind: "user", score: null, points: [{ x: 1, y: 2, score: null }, null, { x: 5, y: 6, score: null }] },
     ];
     drawPose(ctx as unknown as CanvasRenderingContext2D, insts, skeleton, 320);
-    // Both edges touch the missing middle point, so neither is drawn — only the two dots are.
+    // Both edges touch the missing middle point, so neither is drawn; only the two dots are.
     expect(ctx.stroke).not.toHaveBeenCalled();
     expect(ctx.arc).toHaveBeenCalledTimes(2);
   });

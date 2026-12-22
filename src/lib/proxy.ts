@@ -5,7 +5,7 @@
 // second can be short of decoding it in real time however cleverly it is asked, and a loop pays that
 // again on every pass once the range outgrows the decoded-frame cache. The answer here is the one an
 // editing suite gives: a proxy. The range is decoded once, re-encoded small and with frequent key
-// frames, and the player loops over that copy instead. The copy is for playback only — the frame on
+// frames, and the player loops over that copy instead. The copy is for playback only: the frame on
 // screen when playback stops, and everything extracted, is the recording's own.
 //
 // Which player needs one is not decided from the device but by watching it: the meter below counts
@@ -89,7 +89,7 @@ export class LagMeter {
     const drawn = this.drawn;
     this.start = now;
     this.drawn = 0;
-    // Too little due to judge by — a rate of nothing, or a window barely begun.
+    // Too little due to judge by: a rate of nothing, or a window barely begun.
     if (due < 1) return false;
     const undrawn = 1 - Math.min(drawn, due) / due;
     this.behind = undrawn > this.tolerated ? this.behind + 1 : 0;

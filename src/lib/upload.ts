@@ -64,7 +64,7 @@ export async function uploadBlob(
   throwIfInterrupted(signal);
   const serverParts = init.parts;
   if (serverParts.length !== parts.length) {
-    throw new Error(`Server planned ${serverParts.length} parts but this client computed ${parts.length} — aborting.`);
+    throw new Error(`Server planned ${serverParts.length} parts but this client computed ${parts.length}; aborting.`);
   }
 
   const partBytes = new Array<number>(serverParts.length).fill(0);
@@ -109,7 +109,7 @@ export async function uploadBlob(
   return { blobId: validated.blob_id, reused: false };
 }
 
-/** The draft-version asset already sitting at `path`, if any — an upload to an occupied path
+/** The draft-version asset already sitting at `path`, if any: an upload to an occupied path
  * replaces (PUT) rather than creates (POST). */
 export async function findExistingAsset(cfg: ArchiveConfig, path: string): Promise<Asset | null> {
   let url: string | null =
@@ -161,8 +161,8 @@ export interface BlobDigest {
 
 export async function checksumBlob(blob: Blob, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<BlobDigest> {
   const parts = planParts(blob.size);
-  // Three full passes over the bytes — the dandi-etag, the plain MD5 and the SHA-256 are all
-  // different digests (see lib/etag.ts's computeMd5) — reported as one smooth 0..1 rather than a bar
+  // Three full passes over the bytes, since the dandi-etag, the plain MD5 and the SHA-256 are all
+  // different digests (see lib/etag.ts's computeMd5), reported as one smooth 0..1 rather than a bar
   // that fills and resets twice.
   const etag = await computeDandiEtag(blob, parts, (f) => onProgress?.(f / 3), signal);
   const md5 = await computeMd5(blob, (f) => onProgress?.((1 + f) / 3), signal);

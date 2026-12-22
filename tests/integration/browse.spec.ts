@@ -79,7 +79,7 @@ async function stubBucket(page: Page): Promise<void> {
 }
 
 /**
- * Serves the archive's anonymous dandiset listing — the API call that actually decides which bucket
+ * Serves the archive's anonymous dandiset listing, the API call that actually decides which bucket
  * candidates are public (see lib/embargoed.ts's listPublicDandisetIds). Every spec that reaches the
  * real refreshBrowse path needs this stubbed, or the pane's request for it either falls through to
  * stubSignedIn's catch-all (answering `{}`, and so seeing no public datasets at all) or, with no API
@@ -101,7 +101,7 @@ async function stubSignedIn(page: Page): Promise<void> {
     const url = route.request().url();
     const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     if (url.includes("/users/me/")) return json({ username: "ada-lovelace", name: "Ada Lovelace" });
-    // Registered after stubBucket's own route for the same URL, so this one wins — answer it the
+    // Registered after stubBucket's own route for the same URL, so this one wins: answer it the
     // same way rather than falling through to the catch-all below, which would answer `{}` and wipe
     // out every public dataset's visibility.
     if (url.includes("/dandisets/?page_size=1000")) {
@@ -118,7 +118,7 @@ async function stubSignedIn(page: Page): Promise<void> {
       });
     }
     if (url.includes(`/dandisets/${OWNED_DATASET.id}/users/`)) return json([{ username: "ada-lovelace" }]);
-    // Returned by the listing but owned by somebody else — an admin's `?user=me` comes back
+    // Returned by the listing but owned by somebody else: an admin's `?user=me` comes back
     // holding the whole archive's embargoed datasets, so the owner list is what settles it.
     if (url.includes("/dandisets/000901/users/")) return json([{ username: "grace-hopper" }]);
     if (url.includes(`/dandisets/${OWNED_DATASET.id}/versions/draft/assets/`)) {
@@ -157,7 +157,7 @@ test("browsing EMBER lists only the datasets that hold video, and says nothing o
 
 test("the list holds nothing until the scan says it holds video, rather than showing every candidate", async ({ page }) => {
   // The pane cannot know which datasets hold video until it has read their file lists, and it used
-  // to paint every candidate while it found out — so a video-less dataset (and, before the archive
+  // to paint every candidate while it found out, so a video-less dataset (and, before the archive
   // API settled it, an embargoed one) sat in the list for as long as the scan ran and then
   // vanished. The manifests are served slowly here so that window is wide enough to look inside:
   // the ephys-only dataset must never appear in it.
@@ -307,7 +307,7 @@ test("the mark stays with the video that was picked, not with the row it sat in"
 
 test("an archive too large to scan wholesale lists everything and reads a file list on demand", async ({ page }) => {
   // Manifests well past the sweep budget, so no dataset is scanned up front. Nothing is then known
-  // about which hold video, so every one is listed — and a video-less one answers for itself.
+  // about which hold video, so every one is listed, and a video-less one answers for itself.
   await page.route(`${BUCKET}/**`, (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("list-type") === "2") {
@@ -348,7 +348,7 @@ test("signing in adds the embargoed datasets you own, marked as such", async ({ 
   await page.locator('#srcSeg button[data-src="browse"]').click();
 
   // The embargoed dataset is unreadable in the bucket, so it is only seen at all because the API
-  // listed it — and it now counts among the datasets that hold video.
+  // listed it, and it now counts among the datasets that hold video.
   const rows = page.locator("#browseDandisets .browse-item");
   await expect(rows).toHaveCount(3);
   const owned = page.locator('#browseDandisets .browse-item:has-text("000900")');
@@ -356,7 +356,7 @@ test("signing in adds the embargoed datasets you own, marked as such", async ({ 
   await expect(owned.locator(".badge")).toHaveText("embargoed");
   // Owned but already public: listed once, from the bucket, without an embargoed badge.
   await expect(page.locator('#browseDandisets .browse-item:has-text("000265") .badge')).toHaveCount(0);
-  // Returned by the archive's listing but owned by somebody else, so it is not offered — an admin
+  // Returned by the archive's listing but owned by somebody else, so it is not offered: an admin
   // gets every embargoed dataset back from `?user=me`, and only the owner list settles it.
   await expect(page.locator("#browseDandisets")).not.toContainText("000901");
 });
@@ -424,7 +424,7 @@ test("a video in a container that cannot stream is marked in the listing and ref
 test("a second refusal replaces the first, rather than being read beside it", async ({ page }) => {
   // Two videos neither of which will open, picked one after the other. The first fails inside the
   // load, the second is refused before it starts, and before this they answered on different
-  // surfaces — leaving the stage still holding the first while the pane reported the second.
+  // surfaces, leaving the stage still holding the first while the pane reported the second.
   const dataset: StubDataset = { id: "000700", name: "Long recordings", paths: ["sub-1/first.mkv", "sub-1/second.avi"] };
   await page.route(`${BUCKET}/**`, (route) => {
     const url = new URL(route.request().url());
@@ -489,7 +489,7 @@ test("an embargoed video the archive will not hand out says so, and leaves the p
 
 test("an unreachable bucket is reported instead of an empty archive", async ({ page }) => {
   await page.route(`${BUCKET}/**`, (route) => route.fulfill({ status: 503, contentType: "text/plain", body: "" }));
-  // Never actually consulted — the bucket listing is what fails the pane — but stubbed anyway so
+  // Never actually consulted (the bucket listing is what fails the pane) but stubbed anyway so
   // this run's request for it does not escape to the real network.
   await stubPublicDandisetList(page, []);
   await page.goto("/");

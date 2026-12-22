@@ -111,7 +111,7 @@ export function ffmpegArgs(
   const trimChain = `trim=start_frame=${lo}:end_frame=${hi + 1},setpts=N/(${rate}*TB)`;
   if (!blur.length) return ["-i", inName, "-vf", trimChain, "-r", rate, ...ENCODE_ARGS, outName];
   // The blur needs the trimmed frame on two branches at once, which a linear `-vf` chain cannot
-  // express — hence the graph, and the explicit `-map` naming the label it ends on.
+  // express, hence the graph, and the explicit `-map` naming the label it ends on.
   return [
     "-i",
     inName,
@@ -159,8 +159,8 @@ export function encodedFraction({ time }: FfmpegProgress, outputSeconds: number)
 /**
  * Runs one ffmpeg command, stoppable partway through.
  *
- * @ffmpeg/ffmpeg's own `signal` only rejects the promise waiting on the worker — the encode itself
- * carries on inside it, since ffmpeg.wasm runs as one blocking call that nothing can interrupt — so
+ * @ffmpeg/ffmpeg's own `signal` only rejects the promise waiting on the worker (the encode itself
+ * carries on inside it, since ffmpeg.wasm runs as one blocking call that nothing can interrupt) so
  * an interruption tears the worker down instead. The next extraction loads a fresh one; its core is
  * a normal cached fetch by then, where the encode it would otherwise have gone on running is
  * minutes of a CPU nobody is waiting on.

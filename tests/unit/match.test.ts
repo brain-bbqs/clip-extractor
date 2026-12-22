@@ -107,7 +107,7 @@ describe("poseVideoMismatches", () => {
   });
 
   it("does not refuse a .slp over its recorded video name alone", () => {
-    // A name is not evidence enough to refuse — a copy gets renamed between machines — so this is
+    // A name is not evidence enough to refuse (a copy gets renamed between machines) so this is
     // left to the warnings below.
     const meta = poseSourceMeta(labels({ filename: "some_other_recording.mp4" }, [7]));
 
@@ -155,7 +155,7 @@ describe("poseVideoMismatches", () => {
   });
 
   it("does not refuse an .nwb whose pose series is shorter than the video", () => {
-    // Could be pose for part of the video rather than pose for a different one — warned about
+    // Could be pose for part of the video rather than pose for a different one; warned about
     // instead, below.
     const meta = poseSourceMeta(labels({ filename: "mice.mp4" }, [0]), 300);
 

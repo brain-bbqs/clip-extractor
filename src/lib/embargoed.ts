@@ -4,8 +4,8 @@ import { isVideoAsset } from "./archives";
 
 // The half of the browse pane that the public S3 bucket cannot answer.
 //
-// An embargoed dataset's manifests are listed in the public bucket but refuse anonymous reads —
-// that is what the embargo is — so nothing about it can be read the way lib/archives.ts reads a
+// An embargoed dataset's manifests are listed in the public bucket but refuse anonymous reads
+// (that is what the embargo is) so nothing about it can be read the way lib/archives.ts reads a
 // public dataset. What a signed-in visitor owns is asked of the archive's API instead, against the
 // same OAuth token the upload side already holds: which datasets they own, what is in one, and a
 // signed URL for the bytes of a chosen video.
@@ -23,7 +23,7 @@ const MAX_PUBLIC_LIST_PAGES = 50;
 const PUBLIC_LIST_PAGE_SIZE = 1000;
 
 /**
- * Every dandiset identifier the archive will hand an anonymous caller — the authoritative set of
+ * Every dandiset identifier the archive will hand an anonymous caller: the authoritative set of
  * what is actually public. lib/archives.ts finds *candidate* datasets by listing the public S3
  * bucket, but a dataset embargoed against everyone but its owner is listed there too, indistinguishable
  * from a public one, because reading its manifest does not reliably fail the way an embargo is meant
@@ -60,7 +60,7 @@ export async function listPublicDandisets(cfg: ArchiveConfig, signal?: AbortSign
  * Whether `username` appears in the dandiset's own owner list.
  *
  * `?user=me` is not enough to answer this. The archive resolves it through object permissions, and
- * a superuser holds those globally — so an EMBER or BBQS admin gets back every embargoed dataset in
+ * a superuser holds those globally, so an EMBER or BBQS admin gets back every embargoed dataset in
  * the archive, not the ones they are actually listed against. The owner list is the archive's own
  * record of who a dataset belongs to, so that is what is read.
  */
@@ -77,7 +77,7 @@ export const OWNED_DANDISETS_PATH = "/dandisets/?user=me&embargoed=true&page_siz
  * The embargoed datasets `username` is listed as an owner of.
  *
  * `page_size=1000` is the archive's maximum and comfortably covers any one person's datasets, so
- * further pages are never followed — the same call as the upload destination list in
+ * further pages are never followed; the same call as the upload destination list in
  * `listIncomingDandisets` (@brain-bbqs/ember-client), minus that list's "Incoming: " and
  * admin-owner gates. Those gate where an upload may *go*; this only asks what its owner may already
  * read.
@@ -169,7 +169,7 @@ export async function listApiVideos(
  *
  * That is the address a video picked out of the browse pane is recorded against, and so the one a
  * shared link carries: it names the asset rather than its content hash, and for an embargoed file
- * it is the only one still resolving tomorrow. The bytes are somewhere else — see below — so an
+ * it is the only one still resolving tomorrow. The bytes are somewhere else (see below) so an
  * address of this shape has to be exchanged for a bucket URL before a player can read it.
  */
 export function isAssetDownloadUrl(cfg: ArchiveConfig, url: string): boolean {
@@ -180,8 +180,8 @@ export function isAssetDownloadUrl(cfg: ArchiveConfig, url: string): boolean {
  * Turns an asset's download URL into the signed bucket URL its bytes are actually at.
  *
  * The archive answers the download endpoint with a redirect to a short-lived signed URL. The
- * browser follows that redirect itself — dropping the `Authorization` header on the way, as it
- * must, since the signature in the URL is the bucket's only accepted credential — and reports
+ * browser follows that redirect itself (dropping the `Authorization` header on the way, as it
+ * must, since the signature in the URL is the bucket's only accepted credential) and reports
  * where it landed as `response.url`. Only the first byte is asked for, because the point of the
  * request is the address it ends at rather than anything in the body; the player opens the file
  * again from there.

@@ -81,7 +81,7 @@ describe("bundleFileName", () => {
     expect(bundleFileName("000123")).toBe("000123.tar.gz");
   });
 
-  it("falls back to local-dataset for a video that came from no dataset — a locally dropped file", () => {
+  it("falls back to local-dataset for a video that came from no dataset (a locally dropped file)", () => {
     expect(bundleFileName(null)).toBe("local-dataset.tar.gz");
     expect(bundleFileName("")).toBe("local-dataset.tar.gz");
   });
@@ -126,8 +126,8 @@ describe("extractClip, on a streamed source", () => {
     expect(media.encoding).toContain("audio dropped");
   });
 
-  // The stub hands back four bytes no demuxer can open, so reading the cut back establishes nothing
-  // — which leaves only what making it that way guaranteed.
+  // The stub hands back four bytes no demuxer can open, so reading the cut back establishes nothing,
+  // which leaves only what making it that way guaranteed.
   it("claims nothing about a re-encode it cannot read back: mediabunny's own choice guarantees none of it", async () => {
     const media = await extractClip({ ...selection, sourceFile: null, backend: streamingBackend(true) });
     expect(media.technical).toEqual({});

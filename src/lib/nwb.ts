@@ -11,12 +11,12 @@ import type { PoseModel } from "./types";
 //
 // That length is the fact worth having. A `PoseEstimationSeries` is sampled once per video frame,
 // so its first axis IS the video's frame count, and sample `i` is frame `i`. This module reads it
-// straight out of the HDF5 — a shallow walk over `/processing/*/*`, no values decoded — and uses it
+// straight out of the HDF5 (a shallow walk over `/processing/*/*`, no values decoded) and uses it
 // for both jobs: the frame-count comparison in lib/match.ts, and {@link alignDenseFrames} below.
 //
 // The walk is split from the h5wasm plumbing so it can be tested against a plain object literal
-// rather than a real HDF5 file. h5wasm itself is already in the bundle — sleap-io.js loads it to
-// read `.slp` and `.nwb` alike — so reaching for it directly costs a dependency entry, not weight.
+// rather than a real HDF5 file. h5wasm itself is already in the bundle (sleap-io.js loads it to
+// read `.slp` and `.nwb` alike) so reaching for it directly costs a dependency entry, not weight.
 
 /** The read-only slice of h5wasm's `Group`/`Dataset` surface this walk touches. Groups answer
  * `keys()`, datasets carry a `shape`, and both carry `attrs`; anything else is ignored. */
@@ -42,7 +42,7 @@ function neurodataType(entity: H5Entity | null | undefined): string | null {
 }
 
 /**
- * Length of the `PoseEstimationSeries` data in an open NWB file — the number of samples, which for
+ * Length of the `PoseEstimationSeries` data in an open NWB file: the number of samples, which for
  * the once-per-frame series ndx-pose writes is the source video's frame count. Null when the file
  * holds no predictions (a `PoseTraining`-only file, which records its video's shape directly) or
  * stores no readable data shape.
@@ -65,7 +65,7 @@ export function poseSeriesLength(root: H5Entity): number | null {
       for (const seriesKey of pose.keys()) {
         const seriesPath = `${posePath}/${seriesKey}`;
         if (neurodataType(root.get?.(seriesPath)) !== "PoseEstimationSeries") continue;
-        // `data` is (samples, 2) — only the first axis is wanted, and reading `shape` never
+        // `data` is (samples, 2): only the first axis is wanted, and reading `shape` never
         // touches the values.
         const frames = root.get?.(`${seriesPath}/data`)?.shape?.[0];
         if (typeof frames === "number" && frames > 0 && (longest === null || frames > longest)) longest = frames;
@@ -103,7 +103,7 @@ export async function probeNwbSeriesLength(bytes: ArrayBuffer): Promise<number |
     try {
       fs.unlink(path);
     } catch {
-      // Nothing was written, or it is already gone — either way there is nothing to clean up.
+      // Nothing was written, or it is already gone; either way there is nothing to clean up.
     }
   }
 }
@@ -112,13 +112,13 @@ export async function probeNwbSeriesLength(bytes: ArrayBuffer): Promise<number |
  * Puts a dense `PoseEstimation` file's labels back on the frames they belong to.
  *
  * ndx-pose stores a sample's position as a timestamp, and sleap-io.js recovers a frame index from
- * it by rounding — which is right when the writer stored frame numbers, and right again when real
+ * it by rounding, which is right when the writer stored frame numbers, and right again when real
  * seconds round into collisions and it falls back to sample order. It is wrong in the narrow case
  * between the two: real seconds far enough apart to round to distinct integers (a series slower
  * than about 1 fps) come out as frames 0, 2, 4, … for samples 0, 1, 2, ….
  *
  * The series length settles it without consulting the timestamps at all. A series as long as the
- * video, every sample of which became a labeled frame, is one sample per frame — so the k-th frame
+ * video, every sample of which became a labeled frame, is one sample per frame, so the k-th frame
  * in order is frame k, whatever the timestamps said. Anything else is left alone: a shorter series
  * may be genuinely sparse, and there the recorded indices are the only thing that knows which
  * frames were labeled.

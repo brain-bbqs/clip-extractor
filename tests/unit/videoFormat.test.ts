@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pixelFormatInfo, videoFormatInfo } from "../../src/lib/videoFormat";
 
 // Covers the probe against a stand-in for mediabunny, since what it reads is a real container and a
-// real decoded frame — neither of which exists under vitest. Every one of these cases is something a
+// real decoded frame, neither of which exists under vitest. Every one of these cases is something a
 // real file does: a track that names no parameter string, a codec this browser has no decoder for
 // (H.264 in headless Chromium, the case that put the guarantees in lib/extract.ts), bytes that are
 // not a video at all.
@@ -17,11 +17,11 @@ interface FakeTrack {
 
 const harness = vi.hoisted(() => ({
   track: null as unknown,
-  /** Thrown out of `getPrimaryVideoTrack()` when set — a container the demuxer cannot make sense of. */
+  /** Thrown out of `getPrimaryVideoTrack()` when set: a container the demuxer cannot make sense of. */
   openError: null as Error | null,
   /** The WebCodecs pixel format the decoded first sample carries, or null for no sample at all. */
   sampleFormat: null as string | null,
-  /** Thrown out of `getSample()` when set — a decoder that gives out mid-frame. */
+  /** Thrown out of `getSample()` when set: a decoder that gives out mid-frame. */
   sampleError: null as Error | null,
   /** Whether the decoded sample was released again, and whether the input behind it was. */
   sampleClosed: false,

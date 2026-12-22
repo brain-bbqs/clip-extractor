@@ -7,7 +7,7 @@ import { bytes } from "@brain-bbqs/utils";
 // the app falls back to fetching the whole file, which is fine for a clip and ruinous for a
 // recording: every byte crosses the network, is then held in memory as one Blob, and has to fit in
 // ffmpeg.wasm's 32-bit address space besides. An archived recording can be hundreds of gigabytes,
-// so that fallback is not a slower path to the same result — it is a tab that fills memory until it
+// so that fallback is not a slower path to the same result; it is a tab that fills memory until it
 // dies.
 //
 // For the containers below the download is futile as well as expensive, since none of the backends
@@ -15,7 +15,7 @@ import { bytes } from "@brain-bbqs/utils";
 // is, up front, rather than after a gigabyte has already been spent on it.
 
 /**
- * The most of a remote video the app will read in one go — as a whole-file download, or as the
+ * The most of a remote video the app will read in one go, as a whole-file download, or as the
  * range reads that amount to one. It is a ceiling on what a browser tab can hold rather than a
  * preference: the bytes live in memory as a Blob, and ffmpeg.wasm addresses them 32 bits at a time.
  */
@@ -26,14 +26,14 @@ export const WHOLE_FILE_LIMIT_BYTES = 1024 * 1024 * 1024;
  *
  * Two kinds of file end up here. AVI, the MPEG program-stream family, ASF/WMV, Flash, RealMedia and
  * the rest are containers mediabunny does not parse at all, so opening one means the whole-file
- * fallback — which then fails in sleap-io.js's backends too, since those read MP4 and nothing else.
+ * fallback, which then fails in sleap-io.js's backends too, since those read MP4 and nothing else.
  * MPEG transport streams do open, but carry no index and no recorded duration, so every frame's
  * timestamp has to be enumerated packet by packet: the same whole file, read as thousands of range
  * requests instead of as one download.
  *
  * Everything not named here is treated as streamable until it proves otherwise. A container is only
- * half of what decides that — an MP4 written with its index at the end of the file streams no
- * better than an AVI — and the file itself answers that question when it is opened, so the list
+ * half of what decides that (an MP4 written with its index at the end of the file streams no
+ * better than an AVI) and the file itself answers that question when it is opened, so the list
  * stays to what is known in advance rather than guessing from an extension.
  */
 const UNSEEKABLE_CONTAINERS = new Set([
@@ -103,7 +103,7 @@ const CANNOT_STREAM = "cannot be opened efficiently through streaming";
  * A file in one of the {@link UNSEEKABLE_CONTAINERS} costs its whole self to open, so what is
  * really being asked is whether the app is willing to read that much. A small one it will, since
  * the fallback that downloads it is quick and the failure it may end in is quicker still. A large
- * one it will not — and neither will it for a size nobody has reported, which is the same thing as
+ * one it will not, and neither will it for a size nobody has reported, which is the same thing as
  * an unbounded one.
  */
 export function unstreamableRefusal(name: string, size: number | null): string | null {
@@ -142,10 +142,10 @@ export function wholeFileRefusal(size: number | null): string | null {
  * judged stuck rather than merely slow.
  *
  * Everything above this decides whether a source is worth opening at all, from its container and
- * its declared size — and once a file clears those, the app believes it should just play. The
+ * its declared size, and once a file clears those, the app believes it should just play. The
  * backends it is handed to either produce a frame or fail outright, ordinarily within moments, so a
- * source that instead sits doing neither — a network request nothing ever answers, a decoder handed
- * a header it waits on the rest of forever — looks identical to a normal wait for as long as nobody
+ * source that instead sits doing neither (a network request nothing ever answers, a decoder handed
+ * a header it waits on the rest of forever) looks identical to a normal wait for as long as nobody
  * cuts it off. Thirty seconds is a bet that nothing this app opens well should ever need longer.
  */
 export const LOAD_TIMEOUT_MS = 30_000;
@@ -153,8 +153,8 @@ export const LOAD_TIMEOUT_MS = 30_000;
 /**
  * Why a video that looked fine on paper was given up on partway through opening it.
  *
- * Unlike the rest of this module's refusals, nothing about the file said this was coming — its
- * container streams, its size is within every limit — so the wording says only that the wait ran
+ * Unlike the rest of this module's refusals, nothing about the file said this was coming (its
+ * container streams, its size is within every limit) so the wording says only that the wait ran
  * out, not what specifically went wrong: that is for whatever the failed attempt itself logged.
  */
 export function loadTimeoutRefusal(name: string): string {
@@ -189,8 +189,8 @@ function sizeFromResponse(resp: Response): number | null {
 /**
  * How large a server says the file at `url` is, or null when it will not say.
  *
- * Asked with a HEAD first, and then — for the hosts that answer HEAD with a 403, or answer it
- * without a length, both of which signed bucket URLs do — with a request for the file's first byte,
+ * Asked with a HEAD first, and then (for the hosts that answer HEAD with a 403, or answer it
+ * without a length, both of which signed bucket URLs do) with a request for the file's first byte,
  * whose `Content-Range` names the total. Never throws for a network answer it does not like: not
  * knowing the size is an answer this module has a rule for.
  */

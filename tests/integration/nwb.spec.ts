@@ -4,7 +4,7 @@ import { loadRecordedVideo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
 // An ndx-pose `.nwb` goes through the same card as a `.slp`, but it says less about the video it
 // was labeled against: the predictions flavor records only a filename. What stands in for the frame
-// count is the pose series itself — one sample per video frame — which the app measures off the
+// count is the pose series itself, one sample per video frame, which the app measures off the
 // data array (see src/lib/nwb.ts).
 //
 // Both fixtures name the clip these specs synthesize, so the recorded name is never what the card
@@ -22,8 +22,8 @@ test("an ndx-pose .nwb loads and draws, noting how much of the video it covers",
   // 30 samples, one per frame, so 30 labeled frames come out of it.
   await expect(page.locator("#slpBadge")).toHaveText("30 frames");
   await expect(page.locator("#slpError")).toBeHidden();
-  // Fewer samples than the clip has frames is not grounds to refuse — pose for part of a video is a
-  // real thing — but it is worth saying out loud. The clip's exact length is up to the recorder.
+  // Fewer samples than the clip has frames is not grounds to refuse (pose for part of a video is a
+  // real thing) but it is worth saying out loud. The clip's exact length is up to the recorder.
   await expect(page.locator("#slpWarningList li")).toHaveText(/^The \.nwb holds 30 pose samples for a video of \d+ frames\.$/);
   await expect(page.locator("#showPose")).toBeVisible();
 });

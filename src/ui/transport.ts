@@ -103,7 +103,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
   //
   // Measured on a 1920x1080 clip (software decode), distinct frames rendered per second and the worst
   // stall: a window per seek 1.8fps/1900ms, one per window 5.6fps/1000ms. A smaller window is worse,
-  // not better — 8 frames re-arms so often that a decode is almost always in flight, back down to
+  // not better: 8 frames re-arms so often that a decode is almost always in flight, back down to
   // 2.2fps.
   //
   // Playback reads ahead too, and around the loop: the window is measured in play order, so near the
@@ -114,8 +114,8 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
   // for its backends, which are the fallbacks and keep the old rule; the app's own streaming backend
   // serves a frame out of a window still being decoded as soon as that frame lands (see
   // lib/streaming.ts), which is exactly what a player wants from a decoder running just ahead of it.
-  // Asking for played frames one by one instead ran at the decoder's worst case, unevenly — a frame
-  // period that swung with each frame's place in its group of pictures — and on a phone, where the
+  // Asking for played frames one by one instead ran at the decoder's worst case, unevenly (a frame
+  // period that swung with each frame's place in its group of pictures) and on a phone, where the
   // decoder is slower to begin with, that was a stutter.
   const PREFETCH_AHEAD = 30;
   // Re-arm this far before the window's end, so the next range is in flight before it is needed.
@@ -175,7 +175,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
   }
 
   /** What the caption says about the copy: that one is being made, and how far along it is. Nothing
-   * once it plays — smooth playback is its own announcement, and a note that stayed up for the whole
+   * once it plays: smooth playback is its own announcement, and a note that stayed up for the whole
    * loop read as something still going on. */
   function playbackNote(): string {
     return proxyBuild ? `preparing a lighter copy for playback… ${proxyBuild.percent}%` : "";
@@ -260,7 +260,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
   }
 
   /** Whether the frames read ahead out of `backend` still run comfortably past `target` in the order
-   * they were asked for — or hold the whole loop they were asked for in, after which there is nothing
+   * they were asked for, or hold the whole loop they were asked for in, after which there is nothing
    * left to read ahead of. */
   function readAheadCovers(target: number, backend: SleapVideoBackend): boolean {
     if (!prefetched || prefetched.backend !== backend) return false;
@@ -317,7 +317,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
     prefetchInFlight = false;
   }
   // How long a frame may be waited on before the stage says it is being waited on. Long enough that
-  // the frames served straight from the decoded-frame cache — most of them — never flash anything,
+  // the frames served straight from the decoded-frame cache, most of them, never flash anything,
   // short enough that a seek into a stretch that has to come over the network says so before the
   // player looks stuck on the frame it was already showing.
   const FRAME_WAIT_MS = 250;
@@ -325,8 +325,8 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
   /** Puts a decoded frame on the stage as frame `at`, from the copy or not as `copy` says.
    *
    * Drawn as the frame it is, and the playhead left where the newest seek put it. A newer seek may
-   * well have come in while this frame decoded — during playback, that is every frame that takes
-   * longer than a frame period — and pulling the playhead back onto this one meant the next step was
+   * well have come in while this frame decoded (during playback, that is every frame that takes
+   * longer than a frame period) and pulling the playhead back onto this one meant the next step was
    * taken from behind, so the picture went backwards a frame as often as a frame was late. */
   function showFrame(frame: VideoFrameLike, at: number, copy: boolean): void {
     state.curBitmap = frame;
@@ -351,7 +351,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
     }
     seeking = true;
     // A frame the cache already holds is served in the time it takes to draw it, and one that has to
-    // be decoded off a stream is a network round trip — the same call, with three orders of magnitude
+    // be decoded off a stream is a network round trip: the same call, with three orders of magnitude
     // between them. Rather than guess which this is, say so only once it has taken long enough to be
     // worth saying (see ui/stageStatus.ts), which leaves ordinary scrubbing untouched.
     host.stageStatus.showAfter(FRAME_WAIT_MS, "Loading frame…");
@@ -370,7 +370,7 @@ export function createTransport(els: ClipExtractorElements, host: TransportHost)
         }
         // A concurrent call to seek() (this is re-entrant: the loop below awaits, and another
         // invocation can run and set pendingSeek during that await) may have queued a newer target
-        // while this iteration's getFrame() was in flight — TS's flow analysis only sees this
+        // while this iteration's getFrame() was in flight; TS's flow analysis only sees this
         // function's own literal assignments and can't account for that, hence the cast.
       } while ((pendingSeek as number | null) !== null);
     } finally {

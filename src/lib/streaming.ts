@@ -23,7 +23,7 @@ import type { SleapVideoBackend } from "./types";
 // The app addresses video by frame number, so opening a file means learning how many frames it has
 // and where each one sits in time. sleap-io.js's backend answers that by walking every packet in
 // the container and keeping its timestamp, at settings that load each packet's *data* along with
-// its metadata — over a URL, the whole file before the first frame appears.
+// its metadata: over a URL, the whole file before the first frame appears.
 //
 // Walking the packets at all is the deeper problem. A 16-hour recording holds 1.76 million of them,
 // and nothing in that walk waits on the network once the container index is in memory, so it runs
@@ -35,7 +35,7 @@ import type { SleapVideoBackend } from "./types";
 // check refuses is enumerated, and that walk now yields to the event loop as it goes.
 
 /** How many decoded frames a backend keeps. Each is an ImageBitmap costing width*height*4 bytes of
- * (non-JS-heap) memory, so the number is small on purpose — see FRAME_CACHE_SIZE in main.ts. */
+ * (non-JS-heap) memory, so the number is small on purpose; see FRAME_CACHE_SIZE in main.ts. */
 const DEFAULT_CACHE_SIZE = 32;
 
 /** The most frames a cache is sized to from a memory budget, however small each one is. Past this
@@ -54,7 +54,7 @@ function bytesPerFrame(width: number, height: number): number {
  *
  * A fixed count treats every video as though it were the largest one, and the budget is what the
  * count was standing in for. Sizing to the budget instead means a smaller picture gets more frames
- * for the same memory — enough, for most recordings, that a short looping range fits in the cache
+ * for the same memory: enough, for most recordings, that a short looping range fits in the cache
  * whole, after which playing it round costs no decoding at all. The floor keeps the read-ahead's
  * own room on a picture too large for the budget to cover even that many frames.
  */
@@ -96,14 +96,14 @@ export interface StreamingBackendOptions {
    * default, which is right for bytes already on the machine and wrong for a URL.
    *
    * Everything below rests on the container recording its own duration and rate. A file that does
-   * not — a recording stopped without being finalized, most of all — leaves only one way to find
+   * not (a recording stopped without being finalized, most of all) leaves only one way to find
    * out where its frames are, which is to read them, and a Matroska file with no cue points makes
    * even the checks against that model walk the clusters one by one from wherever the last one
    * left off. Over a URL that is the whole recording pulled through the network in range requests:
    * hours of a progress count going up, no frame ever drawn, and no error to say why.
    *
    * This settles both halves of that. A source larger than this has to be describable from its
-   * header, and one that turns out not to be is refused there and then — before a packet is
+   * header, and one that turns out not to be is refused there and then, before a packet is
    * walked, on the strength of what the header already said, which is the same answer an `.avi`
    * gets and just as cheaply. The figure is also a ceiling on what indexing may read, for the
    * container that describes itself and then makes the checking of it a walk.
@@ -121,13 +121,13 @@ interface Closable {
  * The decoded-frame cache: fixed-size, closing what it evicts, since an ImageBitmap holds memory
  * the garbage collector does not account for and will not free on its own.
  *
- * Eviction goes by decode order — the frame decoded longest ago is the first out — rather than by
+ * Eviction goes by decode order (the frame decoded longest ago is the first out) rather than by
  * use. Frames arrive here from a read-ahead that decodes a window in the order it will be shown, so
  * decode order is display order and the frames decoded longest ago are the ones already shown.
  * Evicting by use instead (the usual LRU) punished the read-ahead for its own foresight: the frames
  * it had decoded but the player had not reached yet were the ones never used, so the next window
  * evicted exactly them, and the player then met each one as a miss and a fresh decode from the key
- * frame — during playback, on every window, which is a stutter. The one frame eviction passes over
+ * frame, during playback, on every window, which is a stutter. The one frame eviction passes over
  * is the last one served, since that is the one on screen: a bitmap the player is drawing must never
  * be closed underneath it, whatever its age.
  */
@@ -365,7 +365,7 @@ export interface RangeExtractOptions {
   process?: (sample: VideoSample) => VideoSample;
   /** 0..1 through the selection. */
   onProgress?: (fraction: number) => void;
-  /** Stops the trim partway through — mediabunny's conversion is cancelled where it stands and the
+  /** Stops the trim partway through: mediabunny's conversion is cancelled where it stands and the
    * half-written output is dropped. */
   signal?: AbortSignal;
 }
@@ -421,7 +421,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     /** The track's display size, which mediabunny only hands over asynchronously, so `open` reads it. */
     size: { width: number; height: number },
     /** What this source says about its own bitstream, in the shape a sidecar's technical keys take
-     * (lib/provenance.ts's `TechnicalDetail`) — whatever it could not answer simply absent, so this
+     * (lib/provenance.ts's `TechnicalDetail`), whatever it could not answer simply absent, so this
      * can be spread over or under another reading without blanking what that one did establish. Also
      * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
      * `open`, and read-only: every reader gets this same record. */
@@ -465,7 +465,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       const packets = new EncodedPacketSink(track);
       const constant = await constantRateFor(track, packets, budget);
       // Nothing in the container says where the frames are, so the only way left to find out is to
-      // read them — all of them, in order, before the first one can be drawn. For a file past the
+      // read them: all of them, in order, before the first one can be drawn. For a file past the
       // budget that is not a slow open but an open that does not finish, so it is refused here,
       // where the only thing read so far is the header. Checked against the budget too, since the
       // walk that established there was no model may already have been the expensive part.
@@ -496,7 +496,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       // absent on a layout that vocabulary has no name for: every frame of a track shares one
       // layout, so the first is as good a source for it as any other. Taken at the index's own first
       // frame rather than the container's first timestamp, which is the frame this backend can
-      // already reach — `canDecode` was settled above.
+      // already reach: `canDecode` was settled above.
       const pixelFormat = await decodedPixelFormatAt(track, index.time(0));
       if (pixelFormat?.pixelFormat) technical.pixelFormat = pixelFormat.pixelFormat;
       if (pixelFormat?.bitDepth) technical.bitDepth = pixelFormat.bitDepth;
@@ -524,8 +524,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     const cached = this.cache.get(index);
     if (cached) return cached;
     const pending = this.pending;
-    // A read-ahead covering this frame will decode it on its way past. Waiting for that one frame —
-    // rather than for the whole range, which is what sleap-io.js's backend makes a caller do —
+    // A read-ahead covering this frame will decode it on its way past. Waiting for that one frame
+    // (rather than for the whole range, which is what sleap-io.js's backend makes a caller do)
     // keeps a seek into a window that is already being decoded as quick as the frame itself.
     if (pending && index >= pending.lo && index <= pending.hi) {
       await this.awaitFrame(index, pending.done);
@@ -566,7 +566,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
   /** Trims frames `lo..hi` into an MP4, reading only the bytes that range needs.
    *
    * This is what a streamed source is extracted with instead of ffmpeg.wasm, which needs the whole
-   * container in its virtual filesystem: for a remote recording that means downloading all of it —
+   * container in its virtual filesystem: for a remote recording that means downloading all of it,
    * hours for a large one, and more than a 32-bit address space can hold besides, however small the
    * selection is. Here the same range requests that play the video also cut it. */
   async extractRange(lo: number, hi: number, options: RangeExtractOptions): Promise<ExtractedRange> {
@@ -576,14 +576,14 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     const last = Math.min(this.index.count - 1, Math.max(lo, hi));
     if (first > last) throw new Error("There is nothing selected to extract");
     // Frames can only be copied over untouched from a point the decoder can start at; anything else
-    // — a frame-exact cut, or a blur to draw in — has to be re-encoded.
+    // (a frame-exact cut, or a blur to draw in) has to be re-encoded.
     const transcoded = options.precise || !!options.process;
     const wanted = this.index.time(first);
     const keyPacket = transcoded ? null : await new EncodedPacketSink(this.track).getKeyPacket(wanted, { metadataOnly: true });
     const start = keyPacket?.timestamp ?? wanted;
     const end = this.index.window(last, last).end;
     const blob = await this.convert({ start, end }, { forceTranscode: transcoded, process: options.process }, options, "trimmed");
-    if (!blob.size) throw new Error("Trimming produced an empty clip — try a different selection");
+    if (!blob.size) throw new Error("Trimming produced an empty clip; try a different selection");
     return { blob, transcoded, start, end };
   }
 

@@ -5,13 +5,13 @@ import { loadRecordedVideo, seekTo, stubArchive, SLP_CLIP_FRAMES } from "./helpe
 // A .slp loaded alongside the video adds two more assets to an upload: the annotations file itself
 // (with the "include the original content" toggle) and a rendered overlay version of the selection,
 // with its own sidecar (regardless of that toggle). The .slp travels alone, with no sidecar of its
-// own — it is self-describing, carrying its skeleton and frame indices inside the file (see
-// main.ts's deliverAnnotationFile). Frame mode is used so no ffmpeg.wasm — and so no CDN — is needed.
+// own: it is self-describing, carrying its skeleton and frame indices inside the file (see
+// main.ts's deliverAnnotationFile). Frame mode is used so no ffmpeg.wasm, and so no CDN, is needed.
 const SLP_FIXTURE = fileURLToPath(new URL("../fixtures/mice_new.tracked.slp", import.meta.url));
 
 // No archive path names a locally dropped video, so its subject entity falls back to `sub-unknown`
 // (see lib/bidsPath.ts's behEntities), and the recording entity is stamped from the upload's own
-// instant — it names this delivery's own directory under derivatives/ and every filename inside it
+// instant: it names this delivery's own directory under derivatives/ and every filename inside it
 // (see lib/bidsPath.ts's derivativesDirectory), read back from the first registered path here.
 
 test("a loaded .slp adds the annotations file (no sidecar of its own) and a rendered overlay to the upload", async ({ page }) => {
@@ -33,7 +33,7 @@ test("a loaded .slp adds the annotations file (no sidecar of its own) and a rend
 
   // The video is the only thing this app was handed untouched, so it alone sits under `sourcedata/`,
   // with its own technical sidecar; the .slp is itself a pose-estimation pipeline's output, so it
-  // sits under `derivatives/` alongside the extract, its overlay, and all of their sidecars — all in
+  // sits under `derivatives/` alongside the extract, its overlay, and all of their sidecars, all in
   // this delivery's own recording-<label>/ directory.
   const derivativesDir = registered[0].slice(0, registered[0].lastIndexOf("/"));
   expect(derivativesDir).toMatch(/^derivatives\/clip-extractor\/sub-unknown\/beh\/recording-\d{17}$/);

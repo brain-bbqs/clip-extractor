@@ -10,7 +10,7 @@ describe("deliveryDirectories", () => {
     expect(deliveryDirectories(beh).derivatives).toBe("derivatives/clip-extractor/sub-1/beh/date-20260809_time-224913");
   });
 
-  it("puts the original content under sourcedata/rawbids, mirroring the same sub/ses — a complete, independently valid raw BIDS dataset of its own", () => {
+  it("puts the original content under sourcedata/rawbids, mirroring the same sub/ses: a complete, independently valid raw BIDS dataset of its own", () => {
     expect(deliveryDirectories(beh).sourcedata).toBe("sourcedata/rawbids/sub-1/beh");
   });
 
