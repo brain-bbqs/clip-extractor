@@ -3,7 +3,7 @@ import { loadRecordedVideo, seekTo, stubArchive, S3_STUB_RESPONSE } from "./help
 
 // Stopping a delivery that is already running (see @brain-bbqs/utils). What makes this worth a real
 // browser rather than a unit test is the part nothing else covers: that the card actually comes back
-// — the Upload button returned, the video and pose swappable again — so an accidentally long
+// (the Upload button returned, the video and pose swappable again) so an accidentally long
 // selection can be adjusted and sent for a second time.
 
 test("a running upload can be stopped, and the card comes back ready for an adjusted selection", async ({ page }) => {
@@ -46,13 +46,13 @@ test("a running upload can be stopped, and the card comes back ready for an adju
 
   await stop.click();
   await expect(status).toContainText("Upload stopped");
-  // The stop landed while the first file's bytes were still moving, so nothing reached the dataset —
+  // The stop landed while the first file's bytes were still moving, so nothing reached the dataset,
   // and the line says so rather than naming files that are not there.
   await expect(status).toContainText("Nothing reached the dataset");
   expect(registered).toEqual([]);
 
   // Back to where the card was: Upload on offer again, the progress bar gone, and the video and pose
-  // swappable — which is what makes "adjust and try again" something that can actually be done.
+  // swappable, which is what makes "adjust and try again" something that can actually be done.
   await expect(stop).toBeHidden();
   await expect(page.locator("#btnUpload")).toBeEnabled();
   await expect(page.locator("#uploadProgress")).toBeHidden();

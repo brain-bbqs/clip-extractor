@@ -1,7 +1,7 @@
 // Putting a message on the page: its paragraphs as paragraphs, and the link in it as a link.
 //
-// The app's messages are written once and read in three places — the stage, the browse pane's
-// status line, and the browser console — so they are written as text: blank lines between
+// The app's messages are written once and read in three places (the stage, the browse pane's
+// status line, and the browser console) so they are written as text: blank lines between
 // paragraphs, and a link in markdown, both of which read as themselves wherever there is no DOM to
 // render them into. This is what renders them where there is one, without any of it being parsed
 // as HTML.

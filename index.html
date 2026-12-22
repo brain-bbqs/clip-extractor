@@ -190,7 +190,7 @@
 
         <!-- The picture, and the two things that stand in for it: the indicator saying what a load is
              waiting on, and the refusal left behind when one fails. Off screen entirely until a load
-             begins — with nothing loaded there is nothing to play, and the picker below is the card. -->
+             begins: with nothing loaded there is nothing to play, and the picker below is the card. -->
         <div id="stage" hidden>
           <div id="emptyStage">Load a video to extract a clip</div>
           <canvas id="view" style="display: none"></canvas>
@@ -289,7 +289,7 @@
                points up at it from below, in its own colour, because three markers in one lane are
                indistinguishable wherever they meet. Each marker tapers to a point, so its tip names
                one frame on the ruler instead of a 14px-wide guess at which frame it is on, and each is
-               a hit area holding the drawn marker — a clip-path would otherwise clip the focus ring
+               a hit area holding the drawn marker: a clip-path would otherwise clip the focus ring
                away along with the corners. Either end is set by dragging its marker, by arrowing it
                once focused, or by typing a frame index into the readout below. -->
           <div id="selbarWrap" class="track-pad">
@@ -345,7 +345,7 @@
                  Dragging the window carries the playhead and the snippet with it, so a range of the
                  right length can be pushed across a day to find the moment it belongs to. It decodes
                  nothing on the way, so crossing a day costs one seek when the drag ends rather than one
-                 per pointer move. The gradations under it are landmarks rather than divisions — the
+                 per pointer move. The gradations under it are landmarks rather than divisions: the
                  window is continuous and goes wherever it is pointed, so a snippet straddling an hour
                  boundary is never split across two of them. -->
             <div id="overviewWrap" class="overview" hidden>
@@ -426,7 +426,7 @@
                 min="0"
                 step="1"
                 placeholder="&mdash;"
-                title="First frame of the snippet — type an index"
+                title="First frame of the snippet: type an index"
                 disabled
               />
             </div>
@@ -439,7 +439,7 @@
                 min="0"
                 step="1"
                 placeholder="&mdash;"
-                title="Frame under the playhead — type an index to jump to it"
+                title="Frame under the playhead: type an index to jump to it"
                 disabled
               />
             </div>
@@ -452,7 +452,7 @@
                 min="0"
                 step="1"
                 placeholder="&mdash;"
-                title="Last frame of the snippet — type an index"
+                title="Last frame of the snippet: type an index"
                 disabled
               />
             </div>
@@ -485,7 +485,7 @@
              provenance JSON, and the toggle decides whether the originals travel with it. -->
         <label class="deliver-description" for="selectionDescription">
           <!-- The asterisk is the visual half of `required` on the field below, which is what a
-               screen reader announces — hence aria-hidden, so it is not read out as "star". -->
+               screen reader announces, hence aria-hidden, so it is not read out as "star". -->
           <span>Description <span class="required" aria-hidden="true">*</span></span>
           <!-- "snippet" is only the starting wording, and the blank line between the two sentences
                is real newlines: main.ts rewrites both with the selector mode above the player. -->

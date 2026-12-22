@@ -3,7 +3,7 @@ import type { InputVideoTrack, VideoSamplePixelFormat } from "mediabunny";
 import type { TechnicalDetail } from "./provenance";
 
 // What a video says about its own codec and its own pixels, read straight off the container and one
-// decoded frame — the file's word, not an assumption about what the encoder was asked for. This is
+// decoded frame: the file's word, not an assumption about what the encoder was asked for. This is
 // lib/pngFormat.ts's counterpart for the moving pictures: every clip this app writes goes through
 // here on its way to a sidecar (see lib/extract.ts), so BEP047's `VideoCodec`, `VideoCodecRFC6381`,
 // `ImagePixelFormat` and `ImageBitDepth` describe the bytes that actually landed.
@@ -14,7 +14,7 @@ import type { TechnicalDetail } from "./provenance";
 // mediabunny re-encode is told neither. Every one of those files can be opened afterwards, though,
 // and then all four keys are simply there to be read.
 
-/** What a decoded frame's own pixel format says about it, in BEP047's own vocabulary —
+/** What a decoded frame's own pixel format says about it, in BEP047's own vocabulary:
  * `ImagePixelFormat`'s FFmpeg `pix_fmt` naming (`"yuv420p"`, `"yuv420p10le"`, …) and
  * `ImageBitDepth`'s plain integer, rather than mediabunny's WebCodecs-style format string
  * (`"I420"`, `"I420P10"`, …) directly. */
@@ -26,7 +26,7 @@ export interface PixelFormatInfo {
 // mediabunny names a decoded frame's pixel format after the WebCodecs spec
 // (https://www.w3.org/TR/webcodecs/#pixel-format); BEP047 asks for FFmpeg's own `pix_fmt` naming
 // instead. The two vocabularies name the same handful of planar YUV and packed RGB layouts, just
-// with different spellings — this is that translation, not a guess: every WebCodecs format
+// with different spellings; this is that translation, not a guess: every WebCodecs format
 // mediabunny can produce (see VIDEO_SAMPLE_PIXEL_FORMATS in mediabunny's own sample.ts) has a real
 // FFmpeg pix_fmt counterpart named here.
 const YUV_PIXEL_FORMAT = /^I(420|422|444)(A)?(P10|P12)?$/;
@@ -47,7 +47,7 @@ export function pixelFormatInfo(format: VideoSamplePixelFormat): PixelFormatInfo
 /** The pixel layout of one decoded frame of `track`, taken at `timestamp`. It is a property of the
  * pictures rather than of the container, and every frame of one track shares it, so whichever frame
  * a caller can most cheaply reach answers for all of them. Null on a frame that will not decode, or
- * a layout the vocabulary above has no name for — never a throw, since this only ever enriches a
+ * a layout the vocabulary above has no name for: never a throw, since this only ever enriches a
  * sidecar that is allowed to say nothing.
  *
  * Exported for lib/streaming.ts, which reads the same thing off the frame its own index already

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Blob.slice().arrayBuffer() — how hashPart streams a file — is unimplemented in jsdom, so these
+// Blob.slice().arrayBuffer() (how hashPart streams a file) is unimplemented in jsdom, so these
 // run against node's own Blob instead of this suite's default DOM environment.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -130,6 +130,6 @@ describe("a source that changes while it is being hashed", () => {
     ["computeMd5", (b: Blob) => computeMd5(b)],
     ["computeSha256", (b: Blob) => computeSha256(b)],
   ])("%s refuses it, asking for the source to be loaded again", async (_name, hash) => {
-    await expect(hash(shrinking(2048))).rejects.toThrow("The source file changed while hashing — please re-load it.");
+    await expect(hash(shrinking(2048))).rejects.toThrow("The source file changed while hashing. Please re-load it.");
   });
 });

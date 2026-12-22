@@ -193,7 +193,7 @@ describe("uploadAsset", () => {
     });
 
     expect(asset).toEqual({ asset_id: "a1", path: "p" });
-    // Three full passes over the bytes — the dandi-etag, the plain MD5, then the SHA-256 — reported
+    // Three full passes over the bytes (the dandi-etag, the plain MD5, then the SHA-256) reported
     // as one smooth, ascending 0..1 rather than a bar that fills and resets twice: each pass ends a
     // third further along, the last of them at 1.
     const checksumFractions = phases.filter((p) => p.startsWith("checksum:")).map((p) => Number(p.split(":")[1]));

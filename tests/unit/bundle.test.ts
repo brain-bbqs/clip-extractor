@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Blob.slice().arrayBuffer() — how the tar is streamed out — is unimplemented in jsdom, so these
+// Blob.slice().arrayBuffer() (how the tar is streamed out) is unimplemented in jsdom, so these
 // run against node's own Blob instead of this suite's default DOM environment (as etag.test.ts
 // does, for the same reason).
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -165,7 +165,7 @@ describe("splitUstarPath", () => {
   });
 
   it("measures the fields in bytes, not characters", () => {
-    // 44 characters, but 108 bytes — a character count would see nothing to split here.
+    // 44 characters, but 108 bytes: a character count would see nothing to split here.
     const { name, prefix } = splitUstarPath(`somedir/${"あ".repeat(32)}.mp4`);
     expect(prefix).toBe("somedir");
     expect(name).toBe(`${"あ".repeat(32)}.mp4`);

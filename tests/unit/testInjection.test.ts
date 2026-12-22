@@ -13,7 +13,7 @@ describe("readTestInjection", () => {
     expect(readTestInjection("?foo=bar")).toBeNull();
   });
 
-  it("defaults mock_ready to off — the gated, 'describe it first' state mock_video alone previews", () => {
+  it("defaults mock_ready to off: the gated, 'describe it first' state mock_video alone previews", () => {
     expect(readTestInjection("?test&mock_video")).toMatchObject({ mockReady: false });
   });
 
@@ -65,7 +65,7 @@ describe("the selection mock_ready marks", () => {
 });
 
 describe("fromEmberArchiveSource / fromEmberSourceUrl", () => {
-  it("defaults from_ember to off — the 'dropped locally' case &from_local spells out", () => {
+  it("defaults from_ember to off: the 'dropped locally' case &from_local spells out", () => {
     expect(readTestInjection("?test&mock_video&from_local")).toMatchObject({ fromEmber: false });
   });
 

@@ -3,7 +3,7 @@ import { audioCodecInfo, audioFormatInfo } from "../../src/lib/audioFormat";
 
 // Covers the probe against a stand-in for mediabunny, the same way videoFormat.test.ts does: what it
 // reads is a real container, which does not exist under vitest. Every case here is something a real
-// file does — a stereo AAC track, uncompressed PCM whose codec name states its own sample width, a
+// file does: a stereo AAC track, uncompressed PCM whose codec name states its own sample width, a
 // track that names no parameter string, a silent recording, bytes that are not media at all.
 
 interface FakeTrack {
@@ -15,7 +15,7 @@ interface FakeTrack {
 
 const harness = vi.hoisted(() => ({
   track: null as unknown,
-  /** Thrown out of `getPrimaryAudioTrack()` when set — a container the demuxer cannot make sense of. */
+  /** Thrown out of `getPrimaryAudioTrack()` when set: a container the demuxer cannot make sense of. */
   openError: null as Error | null,
   disposed: 0,
 }));

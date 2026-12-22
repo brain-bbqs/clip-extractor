@@ -1,19 +1,19 @@
 import type { SleapLabels, SleapVideo } from "./types";
 
 // Does a loaded pose file actually describe the video sitting in the player? A `.slp` records the
-// video it was labeled against — its frame count, frame size, fps and filename — so the pair can be
+// video it was labeled against (its frame count, frame size, fps and filename) so the pair can be
 // checked before any of it is drawn, extracted, or uploaded. Overlaying pose from one recording onto
 // another produces annotations that look plausible and are wrong everywhere.
 //
 // The answer comes in two tiers, because the recorded facts are not equally telling. A frame count
 // or frame size that disagrees is proof of a different recording, and {@link poseVideoMismatches}
-// refuses the pair on it. A name that disagrees is only a suggestion — copies get renamed and
-// re-encoded on the way between machines — so it goes to {@link poseVideoWarnings}, which the card
+// refuses the pair on it. A name that disagrees is only a suggestion (copies get renamed and
+// re-encoded on the way between machines) so it goes to {@link poseVideoWarnings}, which the card
 // shows alongside a file it loaded anyway.
 //
 // An `.nwb` carries less: the ndx-pose predictions flavor records the video's filename and nothing
 // else about it, so the shape checks below have nothing to compare until lib/nwb.ts supplies the
-// pose series length — see `seriesLength`.
+// pose series length; see `seriesLength`.
 
 /** What a pose file says about the video it was labeled against. Every field is nullable: the file
  * carries whatever its writer stored, and older/hand-built files often record only a filename. */
@@ -81,7 +81,7 @@ export function poseFileKindOf(name: string): PoseFileKind | null {
 
 /** fps is stored as a float and re-derived from the container on load, so 29.97 against 30 is a
  * rounding difference rather than a different recording. Only a gap wider than this is worth
- * mentioning, and even then only as a warning — it cannot misalign a frame index. */
+ * mentioning, and even then only as a warning: it cannot misalign a frame index. */
 const FPS_TOLERANCE = 0.02;
 
 function positive(n: number | null | undefined): number | null {
@@ -105,7 +105,7 @@ function labeledVideo(labels: SleapLabels): SleapVideo | null {
 }
 
 /** Reads the source-video facts out of a parsed pose file. `seriesLength` is the one fact that does
- * not come from the labels — lib/nwb.ts measures it off an `.nwb`'s data array — so it is passed
+ * not come from the labels (lib/nwb.ts measures it off an `.nwb`'s data array) so it is passed
  * in rather than derived. */
 export function poseSourceMeta(labels: SleapLabels, seriesLength: number | null = null): PoseSourceMeta {
   const video = labeledVideo(labels);
@@ -141,7 +141,7 @@ export function poseVideoMismatches(meta: PoseSourceMeta, video: LoadedVideoMeta
     mismatches.push({ field: "Frame count", pose: `${meta.frames} frames`, video: `${frames} frames` });
   } else if (frames !== null && meta.maxLabeledFrame !== null && meta.maxLabeledFrame >= frames) {
     // No stored frame count (or one that agrees), but the labels themselves run past the end of
-    // the video — the file cannot be describing it.
+    // the video: the file cannot be describing it.
     mismatches.push({
       field: "Labeled frames",
       pose: `labels up to frame ${meta.maxLabeledFrame}`,
@@ -160,7 +160,7 @@ export function poseVideoMismatches(meta: PoseSourceMeta, video: LoadedVideoMeta
     mismatches.push({ field: "Frame size", pose: `${meta.width}×${meta.height}`, video: `${width}×${height}` });
   }
   // A pose series longer than the video has samples for frames the video does not have, which no
-  // sparse-labeling story explains — it was sampled over a longer recording. The other direction is
+  // sparse-labeling story explains: it was sampled over a longer recording. The other direction is
   // not proof of anything (a series may legitimately cover part of a video) and is warned about
   // instead.
   if (frames !== null && meta.seriesLength !== null && meta.seriesLength > frames) {

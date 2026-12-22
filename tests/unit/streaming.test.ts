@@ -47,7 +47,7 @@ describe("FrameCache", () => {
 
   it("evicts by decode order, so frames read ahead of the player outlive the ones it has shown", () => {
     // A window of four decoded ahead, with the player having worked through the first three. Under
-    // eviction by use the fourth — never yet read, and the very next frame wanted — would be the one
+    // eviction by use the fourth (never yet read, and the very next frame wanted) would be the one
     // to go when the next window's first frame arrives; the frame shown longest ago is what goes.
     const cache = new FrameCache(4);
     const frames = [frame(), frame(), frame(), frame(), frame()];

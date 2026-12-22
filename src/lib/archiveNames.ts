@@ -3,7 +3,7 @@
 // Titles are what makes the browse list searchable, and there is one small manifest per dataset to
 // read them from. Reading them all is a short pause the first time and nothing at all every time
 // after, so the answers are kept here rather than fetched again on every visit. Only identifiers
-// and titles of *public* datasets are stored — both are already public, and nothing about the
+// and titles of *public* datasets are stored: both are already public, and nothing about the
 // signed-in visitor or the datasets they own goes in.
 
 const STORAGE_KEY = "clip-extractor.archive-names.v1";
