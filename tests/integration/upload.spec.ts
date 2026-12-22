@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // Drives a real upload against a stubbed archive, to pin down the asset paths every file actually

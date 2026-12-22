@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { recordClipBytes } from "./helpers";
 
 // The browse pane has two halves. The public one reads EMBER's public S3 bucket (see

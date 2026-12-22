@@ -46,5 +46,6 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           files: ./coverage/lcov.info
+          flags: unit
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true

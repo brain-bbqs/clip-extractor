@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { listTar, loadRecordedVideo, seekTo } from "./helpers";
 
 // Save writes the same files an upload would have registered, packed into one gzipped tar — so this

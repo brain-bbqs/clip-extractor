@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive, S3_STUB_RESPONSE } from "./helpers";
 
 // Stopping a delivery that is already running (see @brain-bbqs/utils). What makes this worth a real

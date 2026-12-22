@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { stubArchive } from "./helpers";
 
 test("loads the app shell as a file picker, with the player still off screen", async ({ page }) => {

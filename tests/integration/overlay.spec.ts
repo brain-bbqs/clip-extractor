@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
 // A .slp loaded alongside the video adds two more assets to an upload: the annotations file itself

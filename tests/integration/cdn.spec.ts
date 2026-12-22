@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loadRecordedVideo, recordRequests, SLP_CLIP_FRAMES } from "./helpers";
 
 // The app serves its own code. sleap-io.js parses a `.slp` in a Worker that imports h5wasm from

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+coverage-integration/
 storybook-static/
 test-results/
 playwright-report/
