@@ -245,7 +245,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Proposed change**: either pass `flags: unit` in `lint.yml:47-50`, or delete lines 25-29 and `flags` from the comment layout at `.github/.codecov.yml:3`.
 - **Confidence it's safe**: **Low**. Either edit changes what Codecov displays, and neither could be observed from here.
 - **Verification**: no project command reveals this; compare the Codecov report of a pull request before and after.
-- **Status**: APPLIED in [#105](https://github.com/brain-bbqs/clip-extractor/pull/105), by the first of the two proposed edits, once a second upload gave flags a use (NV-2). The upload in `lint.yml` now passes `flags: unit`, the new one in `test.yml` passes `flags: integration`, and `.github/.codecov.yml` declares both. What Codecov shows for each flag can be read in its comment on that pull request.
+- **Status**: APPLIED in [#105](https://github.com/brain-bbqs/clip-extractor/pull/105), by the first of the two proposed edits, once a second upload gave flags a use (NV-2). The upload in `lint.yml` now passes `flags: unit`, the new one in `test.yml` passes `flags: integration`, and `.github/.codecov.yml` declares both. Checked on that pull request: Codecov's comment lists both flags, each with its own figure, which is the observation this finding could not make from the repository.
 
 </details>
 
@@ -480,6 +480,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
   - How: each integration test records Chromium's own coverage of the page through the `test` in `tests/integration/fixtures.ts`, and `monocart-coverage-reports` maps it back to `src/` and writes `coverage-integration/lcov.info`. `test.yml` uploads that to Codecov under an `integration` flag, beside the unit report's `unit` flag, and Codecov adds the two. A lint rule keeps a spec from importing Playwright's own `test` and running uncounted.
   - Measured here: the browser run alone covers 84.72% of the lines it tracks, and the two reports together 89.95% (`src/lib/` 98.32%, `src/ui/` 83.35%, `src/main.ts` 82.97%), against 61.41% for the unit tests alone. The same 170 integration tests pass, in about 2.9 minutes with coverage against 2.3 without.
   - What changed to make it possible: the integration run now builds the app with source maps and without minification. On the minified bundle the report tracked only about 2,150 of the unit report's 3,284 lines, because minification folds several statements into one. The minified bundle that is deployed is therefore opened by the Chromatic run alone, not by the 170 integration tests. The integration job also moved from Node 20 to Node 22, which the coverage tool needs.
+  - What Codecov reports on that pull request: 87.44% for the two together, up from 62.32%, with the `integration` flag at 74.23% and the `unit` flag at 62.32%. Its total is lower than the 89.95% measured here because it counts a line with an untaken branch as not covered.
   - A limit of the method: the two tools do not track exactly the same lines. The browser report adds 437 function-declaration lines and misses 141 that the unit report has, which moves the combined figure by less than one point.
 
 </details>
