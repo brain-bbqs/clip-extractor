@@ -49,10 +49,10 @@ describe("main.ts boot, signed out", () => {
     expect(el<HTMLButtonElement>("btnDownload").disabled).toBe(true);
   });
 
-  it("has the blur tool watch the canvas for resizes", () => {
+  it("has the blur tool watch the canvas for resizes, and the overview's ruler its bar", () => {
     const observers = booted.observers.ResizeObserver?.instances ?? [];
-    expect(observers.length).toBe(1);
-    expect(observers[0].observed).toEqual([el("view")]);
+    expect(observers.length).toBe(2);
+    expect(observers.flatMap((observer) => observer.observed)).toEqual(expect.arrayContaining([el("view"), el("overbar")]));
   });
 
   it("makes no network request while booting", () => {
