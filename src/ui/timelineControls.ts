@@ -114,8 +114,8 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
    *
    * A mark inside the window can never leave the recording this way: the window is itself clamped to
    * the video, so a mark at some offset into it lands inside wherever the window comes to rest. That
-   * is what keeps the playhead exactly where the window left it, and keeps its two drawings — the
-   * marker on the track and the hairline on the overview — reading the same frame.
+   * is what keeps the playhead exactly where the window left it, and keeps its two drawings, the
+   * marker on the track and the hairline on the overview, reading the same frame.
    *
    * The clamp below therefore only ever bites on a mark that was already outside the window, which in
    * practice means an end still sitting on the video's own boundary because nothing has been marked
@@ -131,7 +131,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
   }
 
   /** Ends a pan of the window. The frames the markers have come to rest on are the snippet now, and
-   * the playhead's frame is decoded — one decode for the whole drag, rather than one per pointer
+   * the playhead's frame is decoded: one decode for the whole drag, rather than one per pointer
    * move into a recording that is streamed a range request at a time. */
   function settleView(): void {
     if (!state.backend) return;
@@ -153,7 +153,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     buildRuler();
   }
 
-  /** Refreshes one of the editable readouts, unless it is the field being typed into — overwriting a
+  /** Refreshes one of the editable readouts, unless it is the field being typed into: overwriting a
    * half-typed frame index mid-keystroke would make the field unusable. Its own commit handler puts it
    * back in step when the entry lands. */
   function setFrameField(input: HTMLInputElement, value: number | null): void {
@@ -233,7 +233,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
    * rule, so there is nothing for the two to differ on. */
   const LABEL_AT_END = 0.96;
 
-  /** Appends one gradation — always a tick, and a label too when `text` is given — placed at `t`
+  /** Appends one gradation (always a tick, and a label too when `text` is given) placed at `t`
    * across the ruler.
    *
    * `edgeAt` is the fraction the inward-alignment decision is made on, which is not always `t`: the
@@ -332,7 +332,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     return Math.round(t * host.lastFrame());
   }
 
-  // Pressing the bar outside the window sends the window there — the quick way across a recording,
+  // Pressing the bar outside the window sends the window there: the quick way across a recording,
   // and it takes the snippet with it, since the window and what it holds travel together. Pressing
   // inside it keeps the grab's offset, so the window slides with the pointer instead of jumping its
   // centre under it.
@@ -409,7 +409,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     host.selectionChanged();
   }
 
-  /** Moves one end to `frame`, stopping at the other rather than crossing it — a handle dragged past
+  /** Moves one end to `frame`, stopping at the other rather than crossing it: a handle dragged past
    * its partner collapses the range instead of silently swapping the two.
    *
    * Moving one end also materializes the other, if nothing has been marked there yet, and it does so
@@ -487,7 +487,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     (frame) => void host.seek(frame),
   );
 
-  // Pressing the bare track moves the playhead there — the thing most often moved, and the only one of
+  // Pressing the bare track moves the playhead there: the thing most often moved, and the only one of
   // the three whose meaning does not depend on which mode the selector is in.
   els.selbar.addEventListener("pointerdown", (e) => {
     if (!state.backend || e.target !== els.selbar) return;
@@ -495,7 +495,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     void host.seek(frameAtClientX(e.clientX));
   });
 
-  // Dragging the band between the handles slides the whole range, keeping its length — the usual way
+  // Dragging the band between the handles slides the whole range, keeping its length: the usual way
   // to move a clip of the right duration onto the right moment.
   let bandDrag: { grabbedAt: number; lo: number; hi: number; moved: boolean } | null = null;
   els.selfill.addEventListener("pointerdown", (e) => {

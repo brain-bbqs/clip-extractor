@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The ffmpeg.wasm route through lib/extract.ts, and the canvas routes beside it. Runs under node
-// rather than jsdom for real Blob.arrayBuffer() (which jsdom lacks — same as etag.test.ts), with the
-// two DOM pieces extraction actually touches — a canvas and ImageBitmap — stood in for below.
+// rather than jsdom for real Blob.arrayBuffer() (which jsdom lacks, same as etag.test.ts), with the
+// two DOM pieces extraction actually touches (a canvas and ImageBitmap) stood in for below.
 // ensureFfmpeg/runFfmpeg are stubbed (nothing here loads a real 30MB core); ffmpegArgs and the
 // encoder constants stay real, so the commands asserted on are the commands the app would run.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ vi.mock("../../src/lib/ffmpeg", async (importOriginal) => {
 
 // Only what extract.ts and lib/videoFormat.ts reach for: a container no track can be read out of,
 // so producedDetail's read-back contributes nothing and `technical` is exactly what each route
-// guaranteed — the half of the merge these tests are about.
+// guaranteed: the half of the merge these tests are about.
 vi.mock("mediabunny", () => ({
   ALL_FORMATS: [],
   BlobSource: class {},
@@ -91,7 +91,7 @@ interface FakeCtx {
 const canvasControl = {
   /** Set false to preview a browser refusing a 2D context. */
   ctxAvailable: true,
-  /** What toBlob hands back — null previews an encoder refusing the frame. */
+  /** What toBlob hands back: null previews an encoder refusing the frame. */
   blobOut: null as Blob | null,
   contexts: [] as FakeCtx[],
 };
@@ -298,7 +298,7 @@ describe("extractClip, blurring a streamed source", () => {
     expect(typeof options.process).toBe("function");
     const sample = { timestamp: 1.5, duration: 0.033, draw: vi.fn() };
     const out = options.process(sample);
-    // The source frame was drawn onto the canvas and a fresh sample carries its timing — the
+    // The source frame was drawn onto the canvas and a fresh sample carries its timing: the
     // canvas itself is reused, so handing it over would let the next frame paint over this one.
     expect(sample.draw).toHaveBeenCalled();
     expect(out).not.toBe(sample);

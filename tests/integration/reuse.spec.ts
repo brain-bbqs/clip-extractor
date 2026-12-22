@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive, SLP_CLIP_FRAMES } from "./helpers";
 
-// Delivering one selection twice — saving a bundle and then uploading it — must not extract or
+// Delivering one selection twice, saving a bundle and then uploading it, must not extract or
 // re-draw anything a second time. Drawing the pose overlay is the slowest thing this app does, so
 // this counts the PNG encodes behind it: every frame of an extract or an overlay goes through
 // canvas.toBlob, and a re-used one goes through nothing at all.

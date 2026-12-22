@@ -1,8 +1,8 @@
 import { test, expect } from "./fixtures";
 import { recordClipBytes } from "./helpers";
 
-// A video named by URL is read over the network, so there is a stretch — the container index for a
-// large recording, the whole file when it cannot be range-read — with nothing on the stage. These
+// A video named by URL is read over the network, so there is a stretch (the container index for a
+// large recording, the whole file when it cannot be range-read) with nothing on the stage. These
 // specs hold a stubbed video back to stand in for that stretch and check the player says so.
 
 const HELD_URL = "https://videos.test/held-clip.webm";
@@ -11,8 +11,8 @@ test("the stage says a streamed video is loading, before the first frame is ther
   await page.goto("/");
   const clip = await recordClipBytes(page);
 
-  // Every request for the clip — the range reads that open it, and the whole-file fetch if it falls
-  // back to one — waits here until the spec has seen what the stage says.
+  // Every request for the clip (the range reads that open it, and the whole-file fetch if it falls
+  // back to one) waits here until the spec has seen what the stage says.
   let release = (): void => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -79,8 +79,8 @@ test("a large remote file in a container that cannot stream is refused before it
   expect(methods).toEqual(["HEAD"]);
 });
 
-// The other half of the guard — a file in a streamable container that still cannot be streamed, an
-// MKV in a codec the browser has no decoder for being the case the archive actually hits — is not
+// The other half of the guard (a file in a streamable container that still cannot be streamed, an
+// MKV in a codec the browser has no decoder for being the case the archive actually hits) is not
 // exercised here. That refusal reads the size off the whole-file fetch's own `Content-Length`, and
 // a fulfilled response carries the length of the body Playwright sends: a declared 300 GB against a
 // short body is an incomplete response, which hangs rather than refusing. What the app makes of a

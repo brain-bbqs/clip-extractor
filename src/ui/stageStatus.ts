@@ -8,8 +8,8 @@
  * the browser console, which is not where someone waiting for a video is looking.
  *
  * Two pieces of timing keep the indicator from becoming its own annoyance. A wait may be declared
- * only after it has lasted a while, so the great majority of seeks — served from the decoded-frame
- * cache in a few milliseconds — never draw anything; and once drawn it stays up for a short minimum,
+ * only after it has lasted a while, so the great majority of seeks, served from the decoded-frame
+ * cache in a few milliseconds, never draw anything; and once drawn it stays up for a short minimum,
  * so a run of slow frames reads as one continuous wait rather than a spinner blinking once per
  * frame.
  */
@@ -18,7 +18,7 @@ export interface StageStatusElements {
   root: HTMLElement;
   /** What is being waited on. */
   label: HTMLElement;
-  /** How far along it is, if that can be said — a byte count, typically. */
+  /** How far along it is, if that can be said: a byte count, typically. */
   detail: HTMLElement;
 }
 
@@ -62,7 +62,7 @@ export class StageStatus {
 
   /** Says what is being waited on once `delayMs` has passed without a {@link hide}. A wait that ends
    * inside the delay draws nothing at all, which is what keeps an already-decoded frame from
-   * flashing a spinner on every arrow key. Whatever the indicator is already saying is left alone —
+   * flashing a spinner on every arrow key. Whatever the indicator is already saying is left alone:
    * a load in progress outranks the seek it is about to make. */
   showAfter(delayMs: number, label: string): void {
     if (this.pending) return;

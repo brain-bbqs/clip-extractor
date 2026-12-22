@@ -56,7 +56,7 @@ test("the pose card swaps its dropzone for what it read, and Change pose file br
 
   await expect(page.locator("#slpDropzone")).toBeVisible();
   await expect(page.locator("#slpStatus")).toBeHidden();
-  // The video it was overlaid on is untouched — the two files are separate steps.
+  // The video it was overlaid on is untouched: the two files are separate steps.
   await expect(page.locator("#view")).toBeVisible();
 });
 
@@ -118,7 +118,7 @@ test("mode toggle switches the selector between range and single frame", async (
   await expect(page.locator("#selbar")).toBeVisible();
   await expect(page.locator("#inVal")).toBeHidden();
   await expect(page.locator("#outVal")).toBeHidden();
-  // The current frame is the frame-mode selection, so its field stays — and stays typeable.
+  // The current frame is the frame-mode selection, so its field stays, and stays typeable.
   await expect(page.locator("#curVal")).toBeVisible();
   await expect(page.locator("#selectionDescription")).toHaveAttribute("placeholder", /What event does this frame showcase\?/);
 
@@ -135,7 +135,7 @@ test("the transport carries no first/last frame buttons", async ({ page }) => {
   // other seek, and the two buttons only ever crowded the row.
   await expect(page.locator("#btnFirst")).toHaveCount(0);
   await expect(page.locator("#btnLast")).toHaveCount(0);
-  // Set In / Set Out went with them — the trim handles below the playhead replace them (the
+  // Set In / Set Out went with them: the trim handles below the playhead replace them (the
   // `[ ] I O` shortcuts still mark either end at the playhead).
   await expect(page.locator("#btnSetIn")).toHaveCount(0);
   await expect(page.locator("#btnSetOut")).toHaveCount(0);
@@ -186,7 +186,7 @@ test("delivery card offers only Export while signed out", async ({ page }) => {
 });
 
 test("delivery toggle appears once signed in and swaps between the export and upload panes", async ({ page }) => {
-  // A fake, signed-in-looking destination — see lib/testInjection.ts — reaches the same UI as a real
+  // A fake, signed-in-looking destination (see lib/testInjection.ts) reaches the same UI as a real
   // sign-in for this test's purposes (toggling panes, nothing verified about an actual request).
   await page.goto("/?test&num_datasets=1&mock_video");
   await expect(page.locator("#deliverToggleRow")).toBeVisible();

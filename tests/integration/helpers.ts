@@ -43,7 +43,7 @@ export async function serveFfmpegCore(page: Page): Promise<void> {
 
 const TAR_BLOCK = 512;
 
-/** Walks the 512-byte headers of a gzipped tar, the way `tar tf` lists it — how the save specs read
+/** Walks the 512-byte headers of a gzipped tar, the way `tar tf` lists it: how the save specs read
  * back what a Save actually wrote. */
 export function listTar(gzipped: Buffer): { path: string; size: number; text: string; bytes: Buffer }[] {
   const tar = gunzipSync(gzipped);
@@ -72,7 +72,7 @@ export function listTar(gzipped: Buffer): { path: string; size: number; text: st
 const API = "**/api-dandi.emberarchive.org/api/**";
 
 /** What the stubbed bucket answers every request with. A real bucket has to expose ETag to the page
- * for a browser upload to work at all (see lib/s3.ts), so the stub does too — along with answering
+ * for a browser upload to work at all (see lib/s3.ts), so the stub does too, along with answering
  * the PUT's cross-origin preflight. Exported for a spec that puts its own route in front of the
  * stub's and still has to answer the way the stub would. */
 export const S3_STUB_RESPONSE = {
@@ -90,14 +90,14 @@ export const S3_STUB_RESPONSE = {
 export interface StubbedArchive {
   /** Asset paths the app registers, in the order it registers them. */
   registered: string[];
-  /** The bytes of every part PUT to S3, in the order they are sent — so a spec can read back what
+  /** The bytes of every part PUT to S3, in the order they are sent, so a spec can read back what
    * was actually uploaded, not just where it landed. */
   uploaded: Buffer[];
 }
 
 /**
- * Moves the playhead onto a frame. The timeline carries no native slider to `fill()` — the playhead
- * is a marker dragged on the track — so the exact-value path is the Current readout, which is what
+ * Moves the playhead onto a frame. The timeline carries no native slider to `fill()`: the playhead
+ * is a marker dragged on the track, so the exact-value path is the Current readout, which is what
  * a spec that just needs to be on a known frame should drive.
  */
 export async function seekTo(page: Page, frame: number): Promise<void> {
@@ -202,7 +202,7 @@ export async function recordClipBytes(page: Page, frames = 20): Promise<Buffer> 
  * file into its own. A synthesized video keeps a multi-megabyte fixture out of the repository.
  *
  * `frames` is how many are *drawn*; the recorder drops one or two, so a spec that pairs the clip
- * with the `.slp` fixture has to draw comfortably more than the 30 frames it labels — a clip that
+ * with the `.slp` fixture has to draw comfortably more than the 30 frames it labels: a clip that
  * ends before the last labeled frame is one the SLEAP card is right to refuse. */
 export async function loadRecordedVideo(page: Page, filename: string, frames = 30): Promise<void> {
   const buffer = await recordClipBytes(page, frames);

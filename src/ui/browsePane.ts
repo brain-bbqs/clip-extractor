@@ -33,8 +33,8 @@ import type { ArchiveConfig } from "@brain-bbqs/ember-client";
 // Two halves, because an archive answers for a public dataset and an embargoed one in completely
 // different ways. What is public is read straight out of EMBER's public S3 bucket (lib/archives.ts):
 // one listing to learn which datasets exist, then the small `.jsonld` manifests each one publishes,
-// with no sign-in and no call to the API. What is embargoed cannot be read that way at all — its
-// manifests are listed in the bucket but refuse anonymous reads, which is the point — so a signed-in
+// with no sign-in and no call to the API. What is embargoed cannot be read that way at all: its
+// manifests are listed in the bucket but refuse anonymous reads, which is the point, so a signed-in
 // visitor's own datasets are asked of the API instead (lib/embargoed.ts) and merged into the same
 // list.
 
@@ -42,7 +42,7 @@ import type { ArchiveConfig } from "@brain-bbqs/ember-client";
  * something other than this pane: the sign-in state, the player the picked video opens in, and the
  * stage that answers for a video asked for anywhere else. */
 export interface BrowsePaneHost {
-  /** The links a message in this pane may turn into real links — see ui/linkify.ts. */
+  /** The links a message in this pane may turn into real links; see ui/linkify.ts. */
   appLinks: readonly string[];
   log: (message: string, cls?: "err" | "warn" | "") => void;
   /** The archive config this pane's API calls run under. Unlike the upload destination's, it names
@@ -60,7 +60,7 @@ export interface BrowsePaneHost {
    * not answer: a faked sign-in reads as signed in and has none. */
   hasToken: () => boolean;
   ensureFreshToken: () => Promise<void>;
-  /** The signed-in account's username, resolved once and held by the host — the pane asks for it on
+  /** The signed-in account's username, resolved once and held by the host: the pane asks for it on
    * every rebuild and the answer does not change between them. */
   username: (cfg: ArchiveConfig) => Promise<string>;
   /** How many videos `?test&remote_listing=` asks this pane to fake, or null on an ordinary load. */
@@ -82,7 +82,7 @@ export interface BrowsePane {
   refresh: () => Promise<void>;
   /** Re-reads it when signing in or out has changed what there is to see, and only then. */
   syncToAuth: () => void;
-  /** Whether the archive has been read at all yet — reading it costs a bucket listing and a
+  /** Whether the archive has been read at all yet: reading it costs a bucket listing and a
    * manifest per dataset, so nothing happens until somebody opens the pane. */
   opened: () => boolean;
 }
@@ -192,8 +192,8 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
     browseVideosEmpty("Choose a dataset to see the videos in it.");
     els.browseDandisets.replaceChildren();
 
-    // `?test&remote_listing=N` fakes the whole pane — the bucket listing, the manifests, and the
-    // embargoed API listing all at once — so a live smoketest never reads the real archive. Marked
+    // `?test&remote_listing=N` fakes the whole pane (the bucket listing, the manifests, and the
+    // embargoed API listing all at once) so a live smoketest never reads the real archive. Marked
     // swept immediately, since there is nothing left to sweep: every dataset's video list is already
     // in hand.
     const fakedListing = host.fakedListingCount();
@@ -213,7 +213,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
     try {
       if (host.hasToken()) await host.ensureFreshToken();
       // Three independent reads, run together; only the bucket listing is allowed to fail the whole
-      // pane. `publicIds` is what actually decides which bucket candidates are shown — see
+      // pane. `publicIds` is what actually decides which bucket candidates are shown; see
       // lib/embargoed.ts's listPublicDandisetIds for why the bucket listing alone cannot be trusted
       // with that.
       const [pub, owned] = await Promise.all([listPublic(signal), listOwnedEmbargoed(signal)]);
@@ -257,7 +257,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
     const cfg = host.config();
     try {
       // Which datasets are the visitor's own is settled against their username, not against the
-      // archive's `?user=me` filter — see listOwnedEmbargoedDandisets.
+      // archive's `?user=me` filter; see listOwnedEmbargoedDandisets.
       return await listOwnedEmbargoedDandisets(cfg, await host.username(cfg));
     } catch (e) {
       if (signal.aborted) throw e;
@@ -348,8 +348,8 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
    * The datasets left visible. A dataset holding no video is never shown: this pane exists to pick a
    * video out of one, and a dataset that cannot offer one is a dead end. Whether it holds any is only
    * known once its file list has been read, so wherever a sweep is reading them (see
-   * SWEEP_BUDGET_BYTES) a dataset waits its turn out of the list rather than sitting in it unconfirmed
-   * — the pane fills in as the sweep lands instead of showing every candidate and then dropping most
+   * SWEEP_BUDGET_BYTES) a dataset waits its turn out of the list rather than sitting in it unconfirmed:
+   * the pane fills in as the sweep lands instead of showing every candidate and then dropping most
    * of them. On an archive too large to sweep, no file list is read up front, so every dataset is
    * listed and a video-less one answers for itself when it is opened. Which datasets are candidates at
    * all (public vs. embargoed) is settled earlier, in refreshBrowse, before any of this ever runs.
@@ -456,7 +456,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
       els.browseDandisets.append(li);
     }
     if (matches.length > shown.length) {
-      browseNote(els.browseDandisets, `Showing ${shown.length} of ${matches.length} matches — narrow the filter to see the rest.`);
+      browseNote(els.browseDandisets, `Showing ${shown.length} of ${matches.length} matches. Narrow the filter to see the rest.`);
     }
   }
 
@@ -562,7 +562,7 @@ export function createBrowsePane(els: ClipExtractorElements, host: BrowsePaneHos
     }
     // Streamed from the bucket, which answers range requests cross-origin without a redirect, but
     // recorded against the archive's own asset URL: that is the one naming the file rather than its
-    // content hash — and for an embargoed file, the only one that will still resolve tomorrow.
+    // content hash, and for an embargoed file, the only one that will still resolve tomorrow.
     // Reported in the pane, like the refusals above it: a video picked out of a list is answered for
     // where the list is, whether or not another one is already playing on the stage.
     host.openVideo(streamUrl, name, video.assetUrl, archiveSourceOf(video));

@@ -114,7 +114,7 @@ describe("loadTimeoutRefusal", () => {
   });
 
   it("says nothing about the container, unlike the refusals decided before an open is even tried", () => {
-    // Nothing about the file said this was coming — it streams, it is small enough — so the
+    // Nothing about the file said this was coming (it streams, it is small enough) so the
     // wording is generic where the size- and container-based refusals above can be specific.
     expect(loadTimeoutRefusal("mice.mp4")).not.toContain("streamed");
     expect(loadTimeoutRefusal("mice.mp4")).not.toContain("efficiently");

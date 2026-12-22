@@ -1,5 +1,5 @@
 // Domain types shared across the player, extraction, and payload modules. Kept independent of
-// any single UI framework — main.ts and ui/* are the only places that touch the page. A few lib
+// any single UI framework: main.ts and ui/* are the only places that touch the page. A few lib
 // modules still use DOM APIs off screen: scratch canvases (lib/blur.ts, lib/extract.ts,
 // lib/testInjection.ts) and `DOMParser` (lib/archives.ts).
 
@@ -41,12 +41,12 @@ export interface SleapVideoBackend {
   close?(): void;
 }
 
-/** A decoded frame as returned by {@link SleapVideoBackend.getFrame} — sleap-io.js backends may
+/** A decoded frame as returned by {@link SleapVideoBackend.getFrame}: sleap-io.js backends may
  * hand back any of these depending on codec/backend. */
 export type VideoFrameLike = ImageBitmap | ImageData | ArrayBuffer | { buffer: ArrayBufferLike };
 
 /** Which selector the player is on: "video" marks an in/out range (streamed directly, with no
- * re-encoding), "frame" marks a single frame. The mode only changes what the selector means —
+ * re-encoding), "frame" marks a single frame. The mode only changes what the selector means;
  * playback works the same in both. These are also the `data-mode` values of `#modeSeg`'s buttons;
  * tests/unit/elements.test.ts holds the two together. */
 export const SELECTOR_MODES = ["video", "frame"] as const;

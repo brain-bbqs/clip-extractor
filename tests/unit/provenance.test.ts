@@ -90,14 +90,14 @@ describe("buildSourceDatasetEntry", () => {
     });
   });
 
-  it("omits the blob when the archive never named one — an embargoed asset, say", () => {
+  it("omits the blob when the archive never named one (an embargoed asset, say)", () => {
     expect(buildSourceDatasetEntry(API, { ...source, blobId: null })).toEqual({
       URL: `${API}/dandisets/000479`,
       Path: "sub-01/ses-02/beh/mice.mp4",
     });
   });
 
-  it("names nothing for a source that belongs to no dataset — a locally dropped file", () => {
+  it("names nothing for a source that belongs to no dataset (a locally dropped file)", () => {
     expect(buildSourceDatasetEntry(API, null)).toBeNull();
   });
 });
@@ -111,7 +111,7 @@ describe("toFileDigest", () => {
 describe("buildBehSidecar", () => {
   const technical = videoTechnicalFields(30, 640, 480, 30);
 
-  it("puts the description at the top level, alongside Checksum — no nested record, and no GeneratedBy (already in dataset_description.json)", () => {
+  it("puts the description at the top level, alongside Checksum: no nested record, and no GeneratedBy (already in dataset_description.json)", () => {
     const sidecar = buildBehSidecar({ ...base, description: "Two mice groom each other here." }, technical, digest);
     expect(sidecar.Description).toBe("Two mice groom each other here.");
     expect(sidecar).not.toHaveProperty("GeneratedBy");
@@ -144,7 +144,7 @@ describe("buildBehSidecar", () => {
 });
 
 describe("buildCompanionSidecar", () => {
-  it("names what it is and points back at its source — no GeneratedBy, plain copy or not (already in dataset_description.json)", () => {
+  it("names what it is and points back at its source: no GeneratedBy, plain copy or not (already in dataset_description.json)", () => {
     const sidecar = buildCompanionSidecar({
       description: "The untouched original.",
       technical: imageTechnicalFields(640, 480),

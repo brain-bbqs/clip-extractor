@@ -93,7 +93,7 @@ describe("setMessage", () => {
   it("refuses a destination the app did not choose, which a crafted ?url= could otherwise supply", () => {
     const el = document.createElement("div");
     // The name a `?url=` parameter is loaded under is the tail of that URL, so it can carry one of
-    // its own — and a clickable link to somewhere else, drawn in this app's own message, is exactly
+    // its own, and a clickable link to somewhere else, drawn in this app's own message, is exactly
     // what nobody should be able to put there.
     setMessage(el, `"clip.mp4?next=https://evil.test" could not be loaded.`, LINKS);
     expect(el.querySelectorAll("a")).toHaveLength(0);

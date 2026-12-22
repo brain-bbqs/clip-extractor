@@ -114,7 +114,7 @@ describe("windowFor", () => {
 describe("a mark carried by the window", () => {
   it("stays inside the recording however far the window is pushed", () => {
     // The property the playhead rides on. It holds its offset into the window, and the window is
-    // itself clamped to the video, so it can be carried anywhere without a clamp of its own — which
+    // itself clamped to the video, so it can be carried anywhere without a clamp of its own, which
     // is what keeps the marker on the track and the hairline on the overview naming one frame. Were
     // that not so, the playhead would need clamping the window did not get, and the two drawings of
     // it would drift apart.

@@ -51,6 +51,6 @@ export function drawVideoFrame(frame: VideoFrameLike, targetCtx: CanvasRendering
     const arr = new Uint8ClampedArray(buffer as ArrayBuffer);
     targetCtx.putImageData(new ImageData(arr, w, h), 0, 0);
   } catch {
-    // Malformed/mismatched buffer size — nothing sensible to draw, leave the canvas as-is.
+    // Malformed/mismatched buffer size: nothing sensible to draw, leave the canvas as-is.
   }
 }

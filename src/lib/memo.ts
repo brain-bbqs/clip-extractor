@@ -2,8 +2,8 @@
  * A one-slot async memo: keeps the last value produced and hands it straight back whenever the same
  * key is asked for again, running `produce` only when the key differs from the one held.
  *
- * One slot rather than a map, because what this exists for is an immediate repeat — delivering the
- * same selection twice, once saved and once uploaded — and a map would instead accumulate a blob
+ * One slot rather than a map, because what this exists for is an immediate repeat (delivering the
+ * same selection twice, once saved and once uploaded) and a map would instead accumulate a blob
  * per selection ever made. Moving on to a different selection is exactly the point at which the
  * held value stops being worth keeping.
  *

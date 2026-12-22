@@ -8,10 +8,10 @@ import { listTar, serveFfmpegCore } from "./helpers";
 // Golden-tree tests for what Save actually writes, in the `expected_output/` fixture style of
 // brain-bbqs/data-ingest-task-force's labs/kemere/tests: each live-test link is driven to a real
 // save, the bundle is unpacked, and the result is held against a tree committed in
-// tests/integration/expected_output/<case>/ — the whole file listing against `manifest.txt`, and
+// tests/integration/expected_output/<case>/: the whole file listing against `manifest.txt`, and
 // every JSON file's full content against the same file at the same (normalized) path. The committed
-// tree is the explicit, browsable statement of the output shape, so any change to it — a renamed
-// entity, a dropped key, a reordered directory — shows up as a readable diff on GitHub rather than
+// tree is the explicit, browsable statement of the output shape, so any change to it (a renamed
+// entity, a dropped key, a reordered directory) shows up as a readable diff on GitHub rather than
 // slipping through.
 //
 // No videos are committed: the mock source is synthesized in the page (lib/testInjection.ts), and
@@ -19,16 +19,16 @@ import { listTar, serveFfmpegCore } from "./helpers";
 // an encoded snippet, which is opened and held to its own sidecar's codec string and frame count. The pieces of the
 // output this app does not decide are normalized to spelled-out placeholders before comparing, so
 // the fixtures stay stable run to run:
-//   recording-TIMESTAMP / date-DATE / time-TIME  — the delivery's own stamp, taken from the clock
-//   MD5-CHECKSUM / SHA256-CHECKSUM / DANDI-ETAG-CHECKSUM — digests of MediaRecorder-made bytes
-//   APP-VERSION — the package.json version, bumped every release
-//   MEDIARECORDER-DEPENDENT — duration/frame-rate/frame-count of the synthesized source, which
+//   recording-TIMESTAMP / date-DATE / time-TIME: the delivery's own stamp, taken from the clock
+//   MD5-CHECKSUM / SHA256-CHECKSUM / DANDI-ETAG-CHECKSUM: digests of MediaRecorder-made bytes
+//   APP-VERSION: the package.json version, bumped every release
+//   MEDIARECORDER-DEPENDENT: duration/frame-rate/frame-count of the synthesized source, which
 //     MediaRecorder decides (30 frames of capture can decode as 29; see save.spec.ts)
-// Everything else — every path, every key, every other value — is compared verbatim.
+// Everything else (every path, every key, every other value) is compared verbatim.
 //
 // All four links of the 2x2 grid are fixtured. The &snippet pair really encodes: a snippet cut from
 // local bytes goes through ffmpeg.wasm, whose core `serveFfmpegCore` hands over from node_modules so
-// no CDN is involved (see helpers.ts) — the h264 encode itself is the app's own, not a stub.
+// no CDN is involved (see helpers.ts); the h264 encode itself is the app's own, not a stub.
 //
 // To regenerate after an intentional output change:
 //   UPDATE_EXPECTED=1 npx playwright test --config configs/playwright.config.ts expectedOutput
@@ -45,7 +45,7 @@ const APP_VERSION = (JSON.parse(readFileSync(join(EXPECTED_ROOT, "..", "..", "..
 // honors a `mock_video=<n>` capture only approximately (30 frames of capture decode as 29), and picks
 // the real frame rate itself. Anything derived from that rate goes with them.
 //
-// The extract's own frame count is not one of them — a `&snippet` link marks frames 6 through 21, so
+// The extract's own frame count is not one of them: a `&snippet` link marks frames 6 through 21, so
 // 16 frames is the app's own arithmetic and is held exactly. Only the source sidecar, which reports
 // the whole synthesized recording, gives that key up.
 const RATE_DEPENDENT_KEYS = new Set(["RecordingDuration", "VideoFrameRate"]);
@@ -118,8 +118,8 @@ for (const { name, link, encodes } of CASES) {
       }
     }
 
-    expect(existsSync(caseDir), `no ${caseDir} — regenerate with UPDATE_EXPECTED=1 (see this spec's header)`).toBe(true);
-    // Every member the bundle holds, in the order the tar writes them — binary members included.
+    expect(existsSync(caseDir), `no ${caseDir}: regenerate with UPDATE_EXPECTED=1 (see this spec's header)`).toBe(true);
+    // Every member the bundle holds, in the order the tar writes them, binary members included.
     const manifest = readFileSync(join(caseDir, "manifest.txt"), "utf8").trimEnd().split("\n");
     expect(paths).toEqual(manifest);
     // Every JSON file's whole content, compared parsed so formatting never matters.

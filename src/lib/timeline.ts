@@ -6,7 +6,7 @@ import { rulerStep } from "./format";
 // it covers a fixed window instead, moved by the overview slider underneath it: a day-long recording
 // across one track puts a minute and a half of video under every pixel, which is a control that
 // cannot land within a thousand frames of anything. A fixed window is the one shape whose precision
-// does not depend on how long the recording is — a hundred-hour file trims exactly as finely as a
+// does not depend on how long the recording is: a hundred-hour file trims exactly as finely as a
 // three-hour one, because the track always spans the same hour of it.
 
 /** How much of the recording the track covers either side of the overview slider's position, in
@@ -59,7 +59,7 @@ export function showsWindow(totalFrames: number, fps: number): boolean {
 }
 
 /** The window centred on `center`, clamped inside the recording. Never resized to fit: at either
- * end the window stops while the centre keeps going, the way a page stops scrolling at its end —
+ * end the window stops while the centre keeps going, the way a page stops scrolling at its end;
  * shrinking it instead would change the scale of the track under a drag. */
 export function windowFor(totalFrames: number, center: number, halfFrames: number): TimelineView {
   const len = Math.min(Math.max(1, totalFrames), halfFrames * 2);
@@ -67,7 +67,7 @@ export function windowFor(totalFrames: number, center: number, halfFrames: numbe
 }
 
 /** Where a frame sits across the window: 0 at its left edge, 1 at its right. Deliberately not
- * clamped — a frame the window does not cover reads outside 0..1, which is what tells a marker to
+ * clamped: a frame the window does not cover reads outside 0..1, which is what tells a marker to
  * flatten against the edge it left through rather than claim a position on the ruler. */
 export function fractionOf(view: TimelineView, frame: number): number {
   return (frame - view.start) / Math.max(1, view.len - 1);

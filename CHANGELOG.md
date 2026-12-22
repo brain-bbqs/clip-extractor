@@ -1,11 +1,17 @@
 # Changelog
 
-## 1.7.16
+## 1.7.17
 
 #### 🐛 Bug Fix
 
 - The refusal shown when a remote video's download runs past the size limit without ever declaring its size now reads like the other refusals, with the Encoding Helper as a named link on a line of its own. ([#111](https://github.com/brain-bbqs/clip-extractor/pull/111))
 - Hour labels near the right-hand end of the overview bar now tuck inwards at the same point as the labels on the trim track. ([#111](https://github.com/brain-bbqs/clip-extractor/pull/111))
+
+## 1.7.16
+
+#### 🏠 Internal
+
+- Removed em-dashes from the app's messages, tooltips, comments and documentation; ten on-screen messages are punctuated differently and the app otherwise behaves as before. ([#110](https://github.com/brain-bbqs/clip-extractor/pull/110))
 
 ## 1.7.15
 
@@ -271,12 +277,12 @@
 - A URL that cannot be streamed for any other reason is no longer downloaded past 1 GB either, whatever its container ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
 - A refused video now points at the Encoding Helper, as a link rather than a bare URL, instead of describing a conversion to make by hand ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
 - Only the app's own links are made clickable in a message, so a crafted `?url=` cannot put a link to somewhere else on the page ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
-- A refusal now reads as three centered lines — the file, what is wrong with it, and the Encoding Helper as a named link — rather than as one paragraph ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
-- A remote recording over 1 GB whose container does not record where its frames are is now refused as soon as its header says so, rather than looking for them by reading the file itself — which for a 300 GB `.mkv` was hours of a byte count going up with nothing on the stage ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
+- A refusal now reads as three centered lines: the file, what is wrong with it, and the Encoding Helper as a named link, rather than as one paragraph ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
+- A remote recording over 1 GB whose container does not record where its frames are is now refused as soon as its header says so, rather than looking for them by reading the file itself, which for a 300 GB `.mkv` was hours of a byte count going up with nothing on the stage ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
 
 #### 🐛 Bug Fix
 
-- A video that will not open now says so in one place — the browse pane for a video picked out of it, the stage for a URL or a dropped file — and each attempt clears the last one's message, so two refusals are never read side by side ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
+- A video that will not open now says so in one place (the browse pane for a video picked out of it, the stage for a URL or a dropped file) and each attempt clears the last one's message, so two refusals are never read side by side ([#29](https://github.com/brain-bbqs/clip-extractor/pull/29))
 
 ## 0.1.12
 
@@ -299,7 +305,7 @@
 - Signing in adds the embargoed datasets you are listed as an owner of to the same list, marked `embargoed`, and opens a video in one through a signed link the archive hands out on demand ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
 - Each video source is now marked by an icon on the source picker, and the pose annotations switch names the formats it accepts on their own line ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
 - The pane lists only the datasets that actually hold video, so nothing offered in it is a dead end ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
-- Sizes now scale into GB and TB, so a 336 GB archived recording reads as that rather than as six figures of megabytes — in the browse pane and every other readout that shows a size ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
+- Sizes now scale into GB and TB, so a 336 GB archived recording reads as that rather than as six figures of megabytes, in the browse pane and every other readout that shows a size ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
 - The filter box matches a dataset by its number, its title or the name of a file inside it, and public titles are cached between visits so it works straight away on a return ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
 - A video chosen from the archive records the archive's own asset URL as its source, rather than the content-addressed bucket URL its frames are actually read from ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))
 - Renamed the URL pane from **Stream from EMBER** to **Stream from a URL**, which is what it has always accepted ([#26](https://github.com/brain-bbqs/clip-extractor/pull/26))

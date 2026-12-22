@@ -8,7 +8,7 @@ import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 // selection because that path needs no ffmpeg.wasm (and so no CDN) to produce a real file.
 
 // No archive path names this video (it was dropped locally), so its subject entity falls back to
-// `sub-unknown` — see lib/bidsPath.ts's behEntities. The recording entity is stamped from the
+// `sub-unknown`; see lib/bidsPath.ts's behEntities. The recording entity is stamped from the
 // upload's own instant, so only its shape (17 digits) is pinned down here; it names both this
 // delivery's own directory under derivatives/ and every filename inside it (see lib/bidsPath.ts's
 // derivativesDirectory), which the backreference below holds to the same value.
@@ -32,8 +32,8 @@ test("an upload registers the extract, the original and a matching sidecar", asy
   await expect(status).toContainText("Upload complete", { timeout: 60_000 });
 
   expect(registered).toHaveLength(7);
-  // The extract goes up first, then the original — with its own technical sidecar, since it's a real
-  // source file and not one this app produced — mirroring the same subject under
+  // The extract goes up first, then the original (with its own technical sidecar, since it's a real
+  // source file and not one this app produced) mirroring the same subject under
   // `sourcedata/rawbids/`, then the extract's own sidecar, then all three `dataset_description.json`
   // files this delivery's tool identity belongs in.
   const [
@@ -56,14 +56,14 @@ test("an upload registers the extract, the original and a matching sidecar", asy
   expect(sourcedataDescriptionPath).toBe("sourcedata/rawbids/dataset_description.json");
 
   // The uploaded bytes line up 1:1 with `registered`, so the extract's own sidecar is the second JSON
-  // blob sent up, not the first — the original's technical sidecar goes up ahead of it.
+  // blob sent up, not the first: the original's technical sidecar goes up ahead of it.
   const jsonBodies = uploaded.map((part) => part.toString()).filter((body) => body.startsWith("{"));
   const originalSidecar = JSON.parse(jsonBodies[0]) as Record<string, unknown>;
   expect(originalSidecar.Description).toBe("The source video this selection was clipped from.");
   expect(originalSidecar.GeneratedBy).toBeUndefined();
 
   // The sidecar that actually went up carries the description written for this selection and the
-  // standard BEP047 technical keys — no nested, app-specific record, and no GeneratedBy either: that
+  // standard BEP047 technical keys; no nested, app-specific record, and no GeneratedBy either: that
   // already lives in the dataset_description.json files below.
   const sidecar = JSON.parse(jsonBodies[1]) as Record<string, unknown>;
   expect(sidecar.Description).toBe("Frame 5 is where the two tracks swap identities.");
@@ -71,7 +71,7 @@ test("an upload registers the extract, the original and a matching sidecar", asy
   expect(sidecar).not.toHaveProperty("clip-extractor");
 
   // All three `dataset_description.json` files credit the signed-in account too, not just the
-  // sidecar's own `uploaded_by` — a minimal `Authors` entry, the archive username rather than a real
+  // sidecar's own `uploaded_by`: a minimal `Authors` entry, the archive username rather than a real
   // name nobody typed in.
   const rootDescription = JSON.parse(jsonBodies[2]) as Record<string, unknown>;
   const derivativesDescription = JSON.parse(jsonBodies[3]) as Record<string, unknown>;
