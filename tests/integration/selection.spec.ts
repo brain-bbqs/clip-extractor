@@ -337,6 +337,25 @@ test("a recording over half an hour gets the sliding window and its width contro
   }
 });
 
+test("the overview carries its hour marks as soon as a long recording opens", async ({ page }) => {
+  // They are fitted to the bar's width, and the bar has none until the player comes into the page,
+  // which is after the marks are first asked for. They used to wait for a window resize to appear.
+  await page.goto("/?test&mock_video_long");
+  await expect(page.locator("#view")).toBeVisible();
+  await expect(page.locator("#overviewWrap")).toBeVisible();
+
+  const labels = page.locator("#overruler .over-tick-label");
+  await expect(labels).toHaveText(["0:00", "1:00", "2:00", "3:00", "4:00"]);
+  await expect(page.locator("#overruler .over-tick")).toHaveCount(5);
+
+  // A narrower page lays them out again for the narrower bar, in place of the ones already there.
+  const before = (await page.locator("#overbar").boundingBox())!.width;
+  await page.setViewportSize({ width: 600, height: 720 });
+  await expect.poll(async () => (await page.locator("#overbar").boundingBox())!.width).toBeLessThan(before);
+  await expect(labels).toHaveText(["0:00", "1:00", "2:00", "3:00", "4:00"]);
+  await expect(page.locator("#overruler .over-tick")).toHaveCount(5);
+});
+
 test("an hour label near the end of the overview aligns inwards, as one on the trim ruler does", async ({ page }) => {
   // 11200 seconds puts the third hour 96.5% of the way across the overview: past the point a label
   // stops centring on its tick, which is the same point on both rulers. Centred there, the label
@@ -344,9 +363,6 @@ test("an hour label near the end of the overview aligns inwards, as one on the t
   await page.goto("/?test&mock_video_long=11200");
   await expect(page.locator("#view")).toBeVisible();
   await expect(page.locator("#overviewWrap")).toBeVisible();
-  // The hour marks are laid out against the bar's width, which is still zero when they are first
-  // asked for on load, so as things stand it takes a resize to bring them out.
-  await page.setViewportSize({ width: 1279, height: 720 });
 
   const third = page.locator("#overruler .over-tick-label", { hasText: "3:00" });
   await expect(third).toHaveClass(/at-end/);

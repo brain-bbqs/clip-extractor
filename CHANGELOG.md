@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.18
+
+#### 🐛 Bug Fix
+
+- The overview bar under a long recording now shows its hour marks as soon as the recording opens, rather than only after the window is resized. ([#112](https://github.com/brain-bbqs/clip-extractor/pull/112))
+
 ## 1.7.17
 
 #### 🐛 Bug Fix

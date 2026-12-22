@@ -289,7 +289,7 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
   }
 
   /** Lays out the hour gradations under the overview bar. Depends on how wide the bar is, so it is
-   * rebuilt on resize as well as on load. */
+   * rebuilt whenever that changes as well as when a recording opens. */
   function buildOverviewRuler(): void {
     els.overRuler.replaceChildren();
     if (els.overviewWrap.hidden) return;
@@ -385,9 +385,12 @@ export function createTimelineControls(els: ClipExtractorElements, host: Timelin
     settleView();
   });
 
-  // The gradations under the overview are thinned to what the bar is wide enough to hold, so a
-  // resized window needs them laid out again.
-  window.addEventListener("resize", buildOverviewRuler);
+  // The gradations under the overview are thinned to what the bar is wide enough to hold, so they
+  // are laid out again whenever its width changes. It is the bar that is watched rather than the
+  // window: while the player is still put away the bar has no width at all, which is how things
+  // stand when a recording's marks are first asked for, and it is the bar coming into the page that
+  // gives them something to be fitted to.
+  new ResizeObserver(buildOverviewRuler).observe(els.overBar);
 
   /** Which frame a page x-coordinate falls on, across whatever stretch the track covers. */
   function frameAtClientX(clientX: number): number {
