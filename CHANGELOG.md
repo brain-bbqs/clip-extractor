@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.15
+
+#### 🏠 Internal
+
+- Removed a redundant redraw of the delivery card when a different upload destination is picked; the app behaves as before. ([#107](https://github.com/brain-bbqs/clip-extractor/pull/107))
+
 ## 1.7.14
 
 #### 🏠 Internal

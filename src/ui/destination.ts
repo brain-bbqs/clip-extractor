@@ -310,10 +310,11 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   els.dandisetId.addEventListener("change", () => {
     // The completion line names a dataset, so it does not survive a change of destination.
     host.clearDeliveryOutcomes();
-    host.updateDeliveryGate();
     updateViewDatasetLink();
     host.saveSettings();
     // Whether the warning applies is a property of the dataset, so it is re-read for the new one.
+    // The re-read starts by redrawing the banner, which redraws the delivery card for the new
+    // dataset with it (see the gate's own callback below), so the card is not redrawn here as well.
     void refreshHumanSubjectsGate();
   });
 
