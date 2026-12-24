@@ -4,6 +4,9 @@
   "description": "A single-page video player for selecting a frame range and extracting it as an upload-ready payload, built on sleap-io.js and ffmpeg.wasm.",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "vite --config configs/vite.config.ts",
     "build": "tsc --noEmit && vite build --config configs/vite.config.ts",
@@ -39,7 +42,7 @@
     "@ffmpeg/core": "0.12.10",
     "@playwright/test": "^1.48.0",
     "@storybook/html-vite": "^10.5.3",
-    "@types/node": "^22.9.0",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.0.0",
     "chromatic": "^18.0.1",
     "eslint": "^9.39.5",
