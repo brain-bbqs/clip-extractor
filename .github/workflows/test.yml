@@ -52,10 +52,9 @@ jobs:
         run: npm run test:integration
 
       # What the specs exercised of src/, which Codecov adds to the unit tests' report from lint.yml.
-      # Dependabot pull_request runs get no repository secrets, so the upload is skipped for that
-      # actor, as it is there.
+      # Skipped for Dependabot's pull requests and a fork's, as it is there.
       - name: Upload coverage to Codecov
-        if: ${{ github.actor != 'dependabot[bot]' }}
+        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: codecov/codecov-action@v7
         with:
           files: ./coverage-integration/lcov.info
