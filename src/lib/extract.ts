@@ -17,9 +17,12 @@ import type { PoseModel, SleapVideoBackend, TrimMode } from "./types";
 // upload). Snippets go through ffmpeg.wasm; a single frame is re-decoded onto an offscreen canvas
 // so the saved image carries no player overlay.
 
+/** One extracted file, before it has a name. What it is called (see `mediaFileName` and the others
+ * below) is the business of the delivery it goes out with: the subject, the session and the delivery's
+ * own stamp are all in the name and none of them is in the pixels, so one extraction can serve two
+ * deliveries that call it different things. */
 export interface ExtractedMedia {
   blob: Blob;
-  filename: string;
   mime: string;
   /** How this file was produced, recorded in the upload's provenance sidecar: the literal ffmpeg
    * command for a snippet, or the encoder used for a frame. */
@@ -60,13 +63,10 @@ export interface AssetEntities {
   beh: BehEntities;
 }
 
-export function clipFileName(beh: BehEntities): string {
-  const { suffix, ext } = SELECTION_KINDS.snippet;
-  return behFilename(beh, { suffix, ext });
-}
-
-export function frameFileName(beh: BehEntities): string {
-  const { suffix, ext } = SELECTION_KINDS.frame;
+/** The extracted selection itself, a snippet or a frame: the delivery's primary output, so its name
+ * carries nothing beyond the entities every file of the delivery shares. */
+export function mediaFileName(beh: BehEntities, mode: SelectionKind): string {
+  const { suffix, ext } = SELECTION_KINDS[mode];
   return behFilename(beh, { suffix, ext });
 }
 
@@ -104,7 +104,6 @@ export interface ExtractClipParams {
    * is cut out of, over the same range requests that play it. */
   backend?: StreamingVideoBackend | null;
   sourceName: string;
-  beh: BehEntities;
   /** Inclusive selected frame range. */
   lo: number;
   hi: number;
@@ -201,7 +200,7 @@ function blurProcessor(width: number, height: number, blur: BlurRegion[]): (samp
 
 /** Trims [lo, hi] straight out of a streamed source, reading only the bytes that range needs. */
 async function extractStreamedClip(params: ExtractClipParams & { backend: StreamingVideoBackend }): Promise<ExtractedMedia> {
-  const { backend, beh, lo, hi, trim = "precise", blur = [], onProgress, signal } = params;
+  const { backend, lo, hi, trim = "precise", blur = [], onProgress, signal } = params;
   onProgress?.("Trimming the selection out of the stream…", 0);
   const { blob, transcoded, start, end } = await backend.extractRange(lo, hi, {
     precise: trim === "precise",
@@ -214,7 +213,6 @@ async function extractStreamedClip(params: ExtractClipParams & { backend: Stream
   const how = transcoded ? "frames re-encoded" : "frames copied over untouched";
   return {
     blob,
-    filename: clipFileName(beh),
     mime: "video/mp4",
     encoding: `mediabunny trim ${start.toFixed(3)}s–${end.toFixed(3)}s out of the streamed source, ${how}, audio dropped${
       blurred ? `, ${blurred}` : ""
@@ -228,7 +226,7 @@ async function extractStreamedClip(params: ExtractClipParams & { backend: Stream
 /** Trims [lo, hi] out of the source video and returns it as an MP4: straight out of the stream when
  * that is what is open, and through ffmpeg.wasm when the bytes are already in the browser. */
 export async function extractClip(params: ExtractClipParams): Promise<ExtractedMedia> {
-  const { sourceFile, sourceUrl, backend, sourceName, beh, lo, hi, fps, trim = "precise", blur = [], onProgress, signal } = params;
+  const { sourceFile, sourceUrl, backend, sourceName, lo, hi, fps, trim = "precise", blur = [], onProgress, signal } = params;
   throwIfInterrupted(signal);
   // Checked before ffmpeg is even loaded: it works out of a virtual filesystem, so it would need
   // the whole container written into memory first, which for a streamed recording means downloading
@@ -274,7 +272,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
     onProgress?.("Encoding snippet… 100%", 1);
     const blob = await readMp4(ff, outName, "ffmpeg produced an empty clip; try a different selection");
     const technical = await producedDetail(blob, ffmpegGuarantees(backend, trim, blur));
-    return { blob, filename: clipFileName(beh), mime: "video/mp4", encoding: command, technical };
+    return { blob, mime: "video/mp4", encoding: command, technical };
   } finally {
     try {
       await ff.deleteFile(inName);
@@ -291,7 +289,6 @@ export interface ExtractFrameParams {
   frame: number;
   width: number;
   height: number;
-  beh: BehEntities;
   /** Areas blurred into the image, in source pixels. */
   blur?: BlurRegion[];
   /** Stops the extraction before it decodes, when the visitor asks for it (see @brain-bbqs/utils). */
@@ -300,7 +297,7 @@ export interface ExtractFrameParams {
 
 /** Re-decodes one frame and encodes it as a PNG (no pose overlay burned in). */
 export async function extractFrame(params: ExtractFrameParams): Promise<ExtractedMedia> {
-  const { backend, frameOrder, frame, width, height, beh, blur = [], signal } = params;
+  const { backend, frameOrder, frame, width, height, blur = [], signal } = params;
   throwIfInterrupted(signal);
   const { canvas, ctx } = canvas2d(width, height);
   const decoded = await backend.getFrame(decodeIndex(frameOrder, frame));
@@ -311,7 +308,6 @@ export async function extractFrame(params: ExtractFrameParams): Promise<Extracte
   const blurred = blurSummary(blur);
   return {
     blob,
-    filename: frameFileName(beh),
     mime: "image/png",
     encoding: `canvas.toBlob(image/png), decoded frame without pose overlay${blurred ? `, ${blurred}` : ""}`,
     technical: (await pngFormatInfo(blob)) ?? {},
@@ -329,7 +325,6 @@ export interface ExtractOverlayParams {
   fps: number;
   width: number;
   height: number;
-  beh: BehEntities;
   /** Areas blurred into every frame, in source pixels. */
   blur?: BlurRegion[];
   onProgress?: ExtractProgress;
@@ -345,7 +340,7 @@ export interface ExtractOverlayParams {
  * neither depends on which codecs the browser itself can encode.
  */
 export async function extractOverlay(params: ExtractOverlayParams): Promise<ExtractedMedia> {
-  const { backend, frameOrder, pose, mode, inFrame, outFrame, fps, width, height, beh, blur = [], onProgress, signal } = params;
+  const { backend, frameOrder, pose, mode, inFrame, outFrame, fps, width, height, blur = [], onProgress, signal } = params;
   throwIfInterrupted(signal);
   const { canvas, ctx } = canvas2d(width, height);
 
@@ -367,7 +362,6 @@ export async function extractOverlay(params: ExtractOverlayParams): Promise<Extr
     const blob = await renderOverlayFrame(inFrame);
     return {
       blob,
-      filename: overlayFileName(beh, mode),
       mime: "image/png",
       encoding: `canvas.toBlob(image/png), decoded frame with the pose overlay drawn in${blurred ? `, ${blurred}` : ""}`,
       technical: (await pngFormatInfo(blob)) ?? {},
@@ -400,7 +394,6 @@ export async function extractOverlay(params: ExtractOverlayParams): Promise<Extr
     // encoding line is what the provenance record quotes as how the file was produced.
     return {
       blob,
-      filename: overlayFileName(beh, mode),
       mime: "video/mp4",
       encoding: blurred ? `${command} (frames drawn with ${blurred})` : command,
       technical: await producedDetail(blob, ENCODED_PIXEL_FORMAT),

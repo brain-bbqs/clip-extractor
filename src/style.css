@@ -79,6 +79,14 @@ button.primary:hover:not(:disabled) {
 .hint.stopped {
   color: var(--warn);
 }
+/* What a delivery that worked still left undone, a line each under its outcome. */
+.status-warning {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--warn);
+  /* It names an asset path and a subject, either of which can be wider than a phone. */
+  overflow-wrap: anywhere;
+}
 
 /* Centered toggle rows (source picker and video/frame selector) */
 .toggle-row {
@@ -203,7 +211,8 @@ input[type="checkbox"].switch:checked::after {
   display: flex;
   gap: 0.5rem;
 }
-input[type="url"] {
+/* The app's text fields: this pane's address, and the subject's ID and species further down. */
+input:is([type="url"], [type="text"]) {
   flex: 1;
   min-width: 0;
   font: inherit;
@@ -1130,7 +1139,8 @@ img.seg-icon {
   display: block;
   margin-bottom: 1.25rem;
 }
-.deliver-description > span {
+.deliver-description > span,
+.subject-fields label > span {
   display: block;
   margin-bottom: 0.4rem;
   font-size: 0.9rem;
@@ -1140,6 +1150,42 @@ img.seg-icon {
 .deliver-description .required {
   color: var(--err);
   font-weight: 700;
+}
+/* The subject's ID, sex and species, labelled like the description above them. The note belongs to the
+   ID, so it follows it in the page and only sits below the whole row where there is a row. */
+.subject-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.subject-fields input {
+  width: 100%;
+}
+/* A select left to itself comes out a little shorter than a text field of the same font and padding. */
+.subject-fields :is(input, select) {
+  height: 2.6rem;
+  font-size: 0.95rem;
+}
+.subject-fields input:read-only {
+  color: var(--muted);
+}
+.subject-fields :is(input, select):disabled {
+  opacity: 0.6;
+}
+/* Held to a line's height with nothing to say, so the page does not jump as an ID is typed. */
+.subject-note {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-height: 1.3em;
+}
+@media (max-width: 600px) {
+  .subject-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.6rem;
+  }
 }
 textarea {
   display: block;

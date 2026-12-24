@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   bundleFileName,
-  clipFileName,
   extractClip,
   extractFrame,
   extractOverlay,
-  frameFileName,
+  mediaFileName,
   overlayFileName,
   sidecarFileName,
 } from "../../src/lib/extract";
@@ -29,19 +28,17 @@ vi.mock("../../src/lib/ffmpeg", () => ({
 const beh: BehEntities = { sub: "mice", ses: null, known: false, recording: "20260810012356482", date: "20260810", time: "012356" };
 const behWithSession: BehEntities = { ...beh, sub: "1", ses: "2" };
 
-describe("clipFileName", () => {
+describe("mediaFileName", () => {
   it("names a snippet in BEP047 entity style, with the delivery's own recording- entity", () => {
-    expect(clipFileName(beh)).toBe("sub-mice_recording-20260810012356482_video.mp4");
+    expect(mediaFileName(beh, "snippet")).toBe("sub-mice_recording-20260810012356482_video.mp4");
   });
 
   it("includes the session entity when there is one", () => {
-    expect(clipFileName(behWithSession)).toBe("sub-1_ses-2_recording-20260810012356482_video.mp4");
+    expect(mediaFileName(behWithSession, "snippet")).toBe("sub-1_ses-2_recording-20260810012356482_video.mp4");
   });
-});
 
-describe("frameFileName", () => {
   it("names a single frame with BEP047's still-image suffix", () => {
-    expect(frameFileName(beh)).toBe("sub-mice_recording-20260810012356482_image.png");
+    expect(mediaFileName(beh, "frame")).toBe("sub-mice_recording-20260810012356482_image.png");
   });
 });
 
@@ -69,7 +66,7 @@ describe("overlayFileName", () => {
   });
 
   it("shares every entity with the plain extract it renders, differing only in desc-", () => {
-    const plain = frameFileName(beh);
+    const plain = mediaFileName(beh, "frame");
     expect(overlayFileName(beh, "frame")).toBe(plain.replace("_image.png", "_desc-overlay_image.png"));
   });
 });
@@ -98,7 +95,7 @@ describe("extractClip, on a streamed source", () => {
     } as unknown as StreamingVideoBackend;
   }
 
-  const selection = { sourceUrl: "https://example.test/v.mp4", sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30 };
+  const selection = { sourceUrl: "https://example.test/v.mp4", sourceName: "v.mp4", lo: 600, hi: 749, fps: 30 };
 
   it("cuts the selection out of the stream, without ever loading ffmpeg", async () => {
     ffmpeg.loaded = 0;
@@ -106,7 +103,6 @@ describe("extractClip, on a streamed source", () => {
     const media = await extractClip({ ...selection, sourceFile: null, backend });
     expect(ffmpeg.loaded).toBe(0);
     expect(backend.extractRange).toHaveBeenCalledWith(600, 749, expect.objectContaining({ precise: true }));
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
     expect(media.mime).toBe("video/mp4");
   });
 
@@ -115,7 +111,6 @@ describe("extractClip, on a streamed source", () => {
     const controller = new AbortController();
     const media = await extractClip({ ...selection, sourceFile: null, backend, signal: controller.signal });
     expect(backend.extractRange).toHaveBeenCalledWith(600, 749, expect.objectContaining({ signal: controller.signal }));
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
     expect(media.mime).toBe("video/mp4");
   });
 
@@ -171,9 +166,7 @@ describe("extraction after the delivery was stopped", () => {
 
   it("decodes no frame for a still image", async () => {
     const signal = stopped();
-    await expect(extractFrame({ backend, frameOrder: null, frame: 5, width: 320, height: 240, beh, signal })).rejects.toThrow(
-      InterruptedError,
-    );
+    await expect(extractFrame({ backend, frameOrder: null, frame: 5, width: 320, height: 240, signal })).rejects.toThrow(InterruptedError);
     expect(backend.getFrame).not.toHaveBeenCalled();
   });
 
@@ -190,7 +183,6 @@ describe("extraction after the delivery was stopped", () => {
         fps: 30,
         width: 320,
         height: 240,
-        beh,
         signal,
       }),
     ).rejects.toThrow(InterruptedError);
@@ -204,7 +196,6 @@ describe("extraction after the delivery was stopped", () => {
         sourceFile: new File(["v"], "v.mp4"),
         sourceUrl: null,
         sourceName: "v.mp4",
-        beh,
         lo: 0,
         hi: 10,
         fps: 30,

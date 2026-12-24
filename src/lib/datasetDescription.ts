@@ -34,7 +34,7 @@ export const SOURCEDATA_DESCRIPTION_PATH = `sourcedata/${SOURCEDATA_RAWBIDS}/dat
 // (no `../../` needed: both sit right under the root), and the derivatives file's own `raw`, naming
 // its way back to sourcedata/rawbids/ relative from two levels down (`derivatives/clip-extractor/`),
 // the same way any other BIDS-relative path in this app is written.
-const DERIVATIVES_DIRECTORY = `derivatives/${DERIVATIVES_PIPELINE}`;
+export const DERIVATIVES_DIRECTORY = `derivatives/${DERIVATIVES_PIPELINE}`;
 const SOURCEDATA_DIRECTORY = `sourcedata/${SOURCEDATA_RAWBIDS}`;
 const SOURCEDATA_DIRECTORY_FROM_DERIVATIVES = `../../${SOURCEDATA_DIRECTORY}`;
 
@@ -46,7 +46,8 @@ export interface ExistingDatasetDescriptions {
   sourcedata: DatasetDescription | null;
 }
 
-async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise<DatasetDescription | null> {
+/** The answer to downloading the asset at `path`, or null when nothing is registered there yet. */
+export async function readExistingAsset(cfg: ArchiveConfig, path: string): Promise<Response | null> {
   const asset = await findExistingAsset(cfg, path);
   if (!asset) return null;
   // The asset's own bytes, not its metadata: `findExistingAsset` only confirms the path is taken.
@@ -54,7 +55,12 @@ async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise
     headers: cfg.accessToken ? { Authorization: `Bearer ${cfg.accessToken}` } : {},
   });
   if (!resp.ok) throw new Error(`Could not read the existing ${path} (HTTP ${resp.status}).`);
-  return (await resp.json()) as DatasetDescription;
+  return resp;
+}
+
+async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise<DatasetDescription | null> {
+  const resp = await readExistingAsset(cfg, path);
+  return resp && ((await resp.json()) as DatasetDescription);
 }
 
 /** Reads whichever of the three files the destination dandiset already holds. Left to genuinely fail

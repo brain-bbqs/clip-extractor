@@ -46,6 +46,20 @@ test("a streamed video, its snippet and its description survive a reload", async
   await expect(page.locator("#selectionDescription")).toHaveValue("the mouse rears");
 });
 
+test("the subject named for a delivery stays out of the link", async ({ page }) => {
+  await page.goto("/");
+  await serveClip(page);
+  await streamClip(page);
+
+  await page.locator("#subjectId").fill("M01");
+  await page.locator("#subjectSex").selectOption("Female");
+  await page.locator("#subjectSpecies").fill("Homo sapiens");
+  // Typed last, and written a moment later: once this is there, so would be anything typed before it.
+  await page.locator("#selectionDescription").fill("walks past");
+  await expect.poll(() => new URL(page.url()).searchParams.get("description")).toBe("walks past");
+  expect(page.url()).not.toMatch(/M01|sex|Female|species|sapiens/i);
+});
+
 test("the overlay switch travels in the link, and waits for a pose file to matter", async ({ page }) => {
   await page.goto("/");
   await serveClip(page);

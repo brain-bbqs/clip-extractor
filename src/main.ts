@@ -53,6 +53,7 @@ import { bundleFileName, type AssetEntities } from "./lib/extract";
 import { tarGzip, type BundleEntry } from "./lib/bundle";
 import { PHASE_LABEL, uploadAsset } from "./lib/upload";
 import { readExistingDatasetDescriptions } from "./lib/datasetDescription";
+import { readExistingParticipants } from "./lib/participants";
 import { friendlyError } from "./lib/errors";
 import { createSelectionAssembler, type DeliverableFile } from "./ui/selectionAssembler";
 import { createTimelineControls } from "./ui/timelineControls";
@@ -60,6 +61,7 @@ import { createTransport } from "./ui/transport";
 import { saveBlob } from "./ui/download";
 import { StageStatus } from "./ui/stageStatus";
 import { createBlurTool } from "./ui/blurTool";
+import { createSubjectFields } from "./ui/subjectFields";
 import { createBrowsePane } from "./ui/browsePane";
 import { createDestination } from "./ui/destination";
 import { readUrlState, takeStashedUrlState, writeUrlState, type UrlState } from "./lib/urlState";
@@ -175,8 +177,8 @@ interface AppState {
    * dandiset, its path within it, and the blob its bytes are stored as. Null for a locally dropped
    * file or an arbitrary streamed URL, neither of which the archive has any of this for. The path is
    * where a delivery's `sub-`/`ses-` entities come from (see lib/bidsPath.ts's behEntities; one that
-   * names none falls back to `sub-unknown`), and the whole of it is what the derivatives
-   * `SourceDatasets` records (see lib/provenance.ts's `buildSourceDatasetEntry`). */
+   * names no subject falls back to the ID the visitor typed, then to `sub-unknown`), and the whole of
+   * it is what the derivatives `SourceDatasets` records (see lib/provenance.ts's `buildSourceDatasetEntry`). */
   sourceArchive: ArchiveSource | null;
   cur: number;
   inF: number | null;
@@ -569,6 +571,9 @@ async function loadVideo(
     // Another recording puts something else under them, so they are dropped rather than carried
     // over onto a frame nobody has looked at.
     blurTool.clearRegions();
+    // So is whoever the last video showed: a recording can be opened over another without Change
+    // video, and the first one's subject would name this one's files and be recorded with them.
+    subjectFields.clear();
     forgetReadAhead();
     dropProxy();
     els.view.width = state.width;
@@ -628,9 +633,9 @@ function syncVideoStep(): void {
 /**
  * Closes the recording and puts the picker back.
  *
- * Everything marked in the video goes with it: the snippet, the blur areas placed on its pixels and
- * the description written for the selection all describe a recording that is no longer on screen,
- * and a description carried over onto the next one would travel with a clip it was never about. The
+ * Everything marked in the video goes with it: the snippet, the blur areas placed on its pixels, and
+ * the description and the subject given for the selection all describe a recording that is no longer on
+ * screen, and carried over onto the next one they would travel with a clip they were never about. The
  * pose file is left alone: it is its own step, with its own way back, and it is re-checked against
  * whatever opens next exactly as it would be if it had been dropped in afterwards.
  */
@@ -649,6 +654,7 @@ function unloadVideo(): void {
   els.emptyStage.style.display = "";
   els.emptyStage.textContent = EMPTY_STAGE_DEFAULT;
   els.selectionDescription.value = "";
+  subjectFields.clear();
   clearDeliveryOutcomes();
   enablePlayer(false);
   updateSelUI();
@@ -1425,6 +1431,16 @@ els.selectionDescription.addEventListener("input", () => {
   updateDeliveryGate();
   syncUrl();
 });
+// The subject's ID, sex and species, wired up in ui/subjectFields.ts. They decide what a delivery's
+// files are called and what it records, so a changed one describes a delivery that has not been made.
+const subjectFields = createSubjectFields(els, {
+  sourcePath: () => state.sourceArchive?.path ?? null,
+  busy: () => deliveryBusy,
+  changed: () => {
+    clearDeliveryOutcomes();
+    updateDeliveryGate();
+  },
+});
 els.uploadOriginal.addEventListener("change", () => {
   // Only when the switch is the visitor's to set: the blur tool turns it off and disables it, and
   // that is not a preference to remember.
@@ -1463,6 +1479,18 @@ function setStatusLink(el: HTMLElement, message: string, href: string, linkText:
   link.textContent = linkText;
   el.replaceChildren(message, link);
   applyHintClass(el, cls);
+}
+
+/** Adds a line per warning under an outcome, for what a delivery that worked still left undone. They
+ * go with the outcome when it is retired, being part of it. */
+function appendStatusWarnings(el: HTMLElement, warnings: string[]): void {
+  for (const warning of warnings) {
+    const line = document.createElement("span");
+    line.className = "status-warning";
+    line.textContent = warning;
+    el.append(line);
+    log(warning, "warn");
+  }
 }
 
 /** True while a status line is showing a finished delivery's outcome (where the bundle was saved,
@@ -1565,6 +1593,7 @@ function updateDeliveryGate(): void {
   els.btnChangeVideo.disabled = deliveryBusy;
   els.btnChangePose.disabled = deliveryBusy;
   updateDeliveryCopy(kind);
+  subjectFields.render();
   updateOriginalContentRow();
   if (deliveryBusy) return;
   updateDeliveryPreview();
@@ -1595,7 +1624,8 @@ function updateDeliveryGate(): void {
 function currentEntities(now: Date): AssetEntities {
   const [lo, hi] = state.mode === "frame" ? [state.cur, state.cur] : selRange();
   const mode = selectionKind(state.mode);
-  return { sourceName: state.sourceName, mode, inFrame: lo, outFrame: hi, beh: behEntities(now, state.sourceArchive?.path ?? null) };
+  const beh = behEntities(now, state.sourceArchive?.path ?? null, subjectFields.typedId());
+  return { sourceName: state.sourceName, mode, inFrame: lo, outFrame: hi, beh };
 }
 
 /** Names the file the Export button is about to produce: the name alone, since it already spells out
@@ -1659,6 +1689,7 @@ const { assembleSelection } = createSelectionAssembler(els, {
   poseGeneration: () => poseGeneration,
   blurGeneration: () => blurGeneration,
   currentEntities,
+  subjectDetails: () => subjectFields.details(),
   apiRoot: () => currentConfig().api,
   username: () => destination.user()?.username ?? null,
   sourceIsMock: () => testInjection?.mockVideoFrames != null || testInjection?.mockVideoLongSeconds != null,
@@ -1756,7 +1787,7 @@ async function runUpload(): Promise<void> {
   // dataset the moment the archive validates them) so the count is what the outcome line reports.
   let registered = 0;
   try {
-    const { directories } = await assembleSelection({
+    const { directories, warnings } = await assembleSelection({
       backend,
       signal,
       onReady: async () => {
@@ -1770,6 +1801,7 @@ async function runUpload(): Promise<void> {
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
+      existingParticipants: (details) => readExistingParticipants(currentConfig(), details),
       // Silent once Stop has been pressed, for the same reason the save route's is.
       onProgress: (message, fraction) => {
         if (signal.aborted) return;
@@ -1794,6 +1826,7 @@ async function runUpload(): Promise<void> {
       "click here to view and share",
       "ok",
     );
+    appendStatusWarnings(els.uploadStatus, warnings);
     log(`Upload complete: ${directories.derivatives}/`, "ok");
   } catch (e) {
     // Back on offer: an upload that failed, or one the visitor stopped, is worth pressing again.
