@@ -6,7 +6,7 @@ import {
   mergedDatasetDescriptions,
   readExistingDatasetDescriptions,
 } from "../../src/lib/datasetDescription";
-import { buildGeneratedByEntry, type SourceDatasetEntry } from "../../src/lib/generatedBy";
+import { buildGeneratedByEntry, type DatasetDescription, type SourceDatasetEntry } from "../../src/lib/generatedBy";
 import type { ArchiveConfig, Asset } from "@brain-bbqs/ember-client";
 
 const sourceDataset: SourceDatasetEntry = {
@@ -31,7 +31,7 @@ describe("readExistingDatasetDescriptions", () => {
       path === DATASET_DESCRIPTION_PATH ? ({ asset_id: "a1", path } as Asset) : null,
     );
     const originalFetch = global.fetch;
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => rootDoc });
+    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(rootDoc)));
     try {
       await expect(readExistingDatasetDescriptions(cfg)).resolves.toEqual({ root: rootDoc, derivatives: null, sourcedata: null });
       expect(global.fetch).toHaveBeenCalledWith("https://api.test/api/assets/a1/download/", expect.anything());
@@ -46,6 +46,35 @@ describe("readExistingDatasetDescriptions", () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
     try {
       await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(/500/);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it.each([null, ["000123"], "000123"])("throws on a file that holds something other than an object: %j", async (content) => {
+    // `null` most of all: handed on, it would read as "not registered yet" and the file be replaced.
+    vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: DATASET_DESCRIPTION_PATH } as Asset);
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify(content)));
+    try {
+      await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(/does not hold a JSON object/);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it.each([
+    // As Windows-1252 writes it: a lone 0xFC, which UTF-8 has no character for.
+    ["not UTF-8", Uint8Array.from('{"Authors": ["M\u00fcller"]}', (character) => character.charCodeAt(0))],
+    ["not JSON", '{"Authors": ["M\u00fcller"'],
+  ])("throws on a file that is %s, naming it", async (_kind, content) => {
+    vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: DATASET_DESCRIPTION_PATH } as Asset);
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation(async () => new Response(content));
+    try {
+      await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(
+        "Could not read the existing dataset_description.json (it is not valid UTF-8 JSON).",
+      );
     } finally {
       global.fetch = originalFetch;
     }
@@ -135,6 +164,66 @@ describe("mergedDatasetDescriptions", () => {
     expect(root.Authors).toEqual(["cody"]);
     expect(derivatives.Authors).toEqual(["cody"]);
     expect(sourcedata.Authors).toEqual(["cody"]);
+  });
+
+  it("changes nothing an existing file already says, unknown keys and a link of the same name included", () => {
+    const entry = buildGeneratedByEntry();
+    const other = { Name: "other-tool", Version: "2.0.0" };
+    const existing = {
+      Name: "My Study",
+      BIDSVersion: "1.9.0",
+      DatasetType: "raw" as const,
+      License: "CC0-1.0",
+      Authors: ["Ada Lovelace"],
+      GeneratedBy: [other],
+      DatasetLinks: { source: "sourcedata/scanner" },
+      "x-lab": { room: 12 },
+    };
+    const { root } = mergedDatasetDescriptions(
+      { root: existing, derivatives: null, sourcedata: null },
+      entry,
+      sourceDataset,
+      "snippet",
+      "cody",
+    );
+    expect(root).toEqual({
+      ...existing,
+      Authors: ["Ada Lovelace", "cody"],
+      GeneratedBy: [other, entry],
+      DatasetLinks: { source: "sourcedata/scanner", clip: "derivatives/clip-extractor" },
+    });
+  });
+
+  it("leaves fields of the wrong type as they are in all three files", () => {
+    const existing = {
+      Name: "My Study",
+      BIDSVersion: "1.9.0",
+      DatasetType: "study",
+      Authors: "Ada Lovelace",
+      GeneratedBy: { Name: "other-tool" },
+      SourceDatasets: "https://example.org/dataset",
+      DatasetLinks: ["derivatives/other-tool"],
+    } as unknown as DatasetDescription;
+    const merged = mergedDatasetDescriptions(
+      { root: existing, derivatives: existing, sourcedata: existing },
+      buildGeneratedByEntry(),
+      sourceDataset,
+      "snippet",
+      "cody",
+    );
+    expect(merged.root).toBe(existing);
+    expect(merged.derivatives).toBe(existing);
+    expect(merged.sourcedata).toBe(existing);
+  });
+
+  it("hands back the very same three documents when a repeat delivery adds nothing to them", () => {
+    const entry = buildGeneratedByEntry();
+    const first = mergedDatasetDescriptions({ root: null, derivatives: null, sourcedata: null }, entry, sourceDataset, "snippet", "cody");
+    // As a frame this time: a file that is already there keeps the name its first delivery gave it.
+    const second = mergedDatasetDescriptions(first, buildGeneratedByEntry(), sourceDataset, "frame", "cody");
+    expect(second.root).toBe(first.root);
+    expect(second.derivatives).toBe(first.derivatives);
+    expect(second.sourcedata).toBe(first.sourcedata);
   });
 });
 

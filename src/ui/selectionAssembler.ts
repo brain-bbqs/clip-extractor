@@ -41,9 +41,10 @@ import { checksumBlob, PHASE_LABEL, type BlobDigest } from "../lib/upload";
 // Turns the current selection into the files a delivery writes and hands each one to whichever route
 // asked for it: the selection itself, its pose overlay, the original content, and the sidecars and
 // dataset descriptions that describe them. Both routes come through here, which is what makes a
-// saved bundle hold exactly what an upload would have written. What the files are made from stays
-// in the host's own state, since the player, the pose card and the blur tool each own part of it, so
-// everything here reads it through the host as each step runs.
+// saved bundle hold exactly what an upload would have written, apart from a `dataset_description.json`
+// the destination already has and that gains nothing: the upload leaves that one out, the bundle never
+// does. What the files are made from stays in the host's own state, since the player, the pose card
+// and the blur tool each own part of it, so everything here reads it through the host as each step runs.
 
 /** What the assembly reads of the page's state. The host hands over the one object its own code
  * reads and writes, so a value read here after a long encode is as current as it is there. */
@@ -107,7 +108,8 @@ export interface AssembleParams {
    * these steps are reading frames from. */
   backend: SleapVideoBackend;
   /** Runs once after extraction, before the first file is handed over, where the upload route
-   * refreshes its token, so a long encode cannot age it out mid-transfer. */
+   * refreshes its token, so a long encode cannot age it out mid-transfer, and makes sure it can read
+   * the destination's own `dataset_description.json` files. */
   onReady?: () => Promise<void>;
   /** Reads whichever of the three `dataset_description.json` files (see lib/datasetDescription.ts)
    * already exist at the destination, so this delivery's `GeneratedBy` entry folds into them rather
@@ -400,7 +402,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
    * are meant to land: the selection itself, its pose overlay and their sidecars, the original
    * content, then the three `dataset_description.json` files this delivery's `GeneratedBy` entry
    * belongs in. Both routes come through here, which is what makes a saved bundle hold exactly what an
-   * upload would have written.
+   * upload would have written, apart from a `dataset_description.json` the destination already has and
+   * that gains nothing.
    */
   async function assembleSelection(params: AssembleParams): Promise<AssembledSelection> {
     const { backend, onProgress, signal } = params;
@@ -451,9 +454,10 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
     // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
     // complete raw BIDS dataset by itself), folded in rather than overwritten (see
-    // lib/datasetDescription.ts). A bundle has no archive to read existing ones from, so it always
-    // writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
-    // hand, same as any other file a bundle might collide with.
+    // lib/datasetDescription.ts). One that is already there and has nothing to gain is left alone, so
+    // the destination keeps its own copy rather than getting a rewritten one. A bundle has no archive
+    // to read existing ones from, so it always writes them fresh; unpacked into a dataset that already
+    // has its own, a person reconciles them by hand, same as any other file a bundle might collide with.
     throwIfInterrupted(signal);
     const existing = (await params.existingDescriptions?.()) ?? { root: null, derivatives: null, sourcedata: null };
     const generatedByEntry = buildGeneratedByEntry();
@@ -461,11 +465,12 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // The host's signed-in identity, which is set whichever route is used: a visitor can be signed in
     // while using Export, and deserves the same credit in `Authors` there.
     const descriptions = mergedDatasetDescriptions(existing, generatedByEntry, sourceDataset, kind, host.username());
-    for (const [path, doc] of [
-      [DATASET_DESCRIPTION_PATH, descriptions.root],
-      [DERIVATIVES_DESCRIPTION_PATH, descriptions.derivatives],
-      [SOURCEDATA_DESCRIPTION_PATH, descriptions.sourcedata],
+    for (const [path, found, doc] of [
+      [DATASET_DESCRIPTION_PATH, existing.root, descriptions.root],
+      [DERIVATIVES_DESCRIPTION_PATH, existing.derivatives, descriptions.derivatives],
+      [SOURCEDATA_DESCRIPTION_PATH, existing.sourcedata, descriptions.sourcedata],
     ] as const) {
+      if (doc === found) continue;
       await deliverJson(deliver, path, path, doc, onProgress, signal);
     }
 

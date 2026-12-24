@@ -1688,8 +1688,9 @@ async function uploadOne(cfg: ArchiveConfig, file: DeliverableFile, signal: Abor
 }
 
 /** Exports the selection as a `.tar.gz` holding the same files, at the same paths, an upload would
- * have written, so what is on disk can be unpacked, read, or handed to someone else without having
- * to reconstruct what the archive would have seen. */
+ * have written, apart from a `dataset_description.json` the destination already has and that gains
+ * nothing, so what is on disk can be unpacked, read, or handed to someone else without having to
+ * reconstruct what the archive would have seen. */
 async function runDownload(): Promise<void> {
   const backend = state.backend;
   if (!backend) return;
@@ -1768,6 +1769,10 @@ async function runUpload(): Promise<void> {
         // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
         // account here if the header's own lookup has not landed (or was never made) yet.
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
+        // Only to find out whether they can be read: one that cannot stops the upload here, before
+        // any file has gone up. What the entries are folded into is read again just before it is
+        // written, so an edit somebody else makes during a long upload is not lost.
+        await readExistingDatasetDescriptions(cfg);
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
       // Silent once Stop has been pressed, for the same reason the save route's is.

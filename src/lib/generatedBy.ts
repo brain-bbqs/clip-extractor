@@ -87,15 +87,27 @@ export interface DatasetDescription {
    * `sourcedata/rawbids/` back under `raw` (see `mergeDatasetLinks` and
    * lib/datasetDescription.ts's `mergedDatasetDescriptions`), so a reference elsewhere in the dataset
    * (`bids::clip/...`/`bids::raw/...`/`bids::source/...`) does not have to spell any of the three
-   * paths out in full. */
+   * paths out in full, unless the file already says something else here, which is then kept. */
   DatasetLinks?: Record<string, string>;
 }
 
 /** The BIDS version these sidecars and `dataset_description.json` files are written against. */
 const BIDS_VERSION = "1.10.0";
 
-function sameEntry(a: GeneratedByEntry, b: GeneratedByEntry): boolean {
-  return a.Name === b.Name && a.Version === b.Version;
+// The four merges below share two rules, since the file they fold into may be somebody else's. What is
+// already in it stays as it was found: they only ever add beside it, and a field that turns out not to
+// hold the list or the object BIDS defines is left alone altogether, there being no way to add to it
+// without rewriting it. And a merge with nothing to add hands back the very object it was given, which
+// is how the caller can tell that the file needs no new copy (see ui/selectionAssembler.ts).
+
+/** Whether a value parsed out of a JSON file is an object with keys, rather than a list, a bare value
+ * or null. */
+export function isJsonObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sameEntry(a: GeneratedByEntry | null, b: GeneratedByEntry): boolean {
+  return a?.Name === b.Name && a.Version === b.Version;
 }
 
 /**
@@ -112,15 +124,15 @@ export function mergeGeneratedBy(
   fallback: Omit<DatasetDescription, "GeneratedBy">,
 ): DatasetDescription {
   const base: DatasetDescription = existing ?? fallback;
-  const generatedBy = base.GeneratedBy ?? [];
-  const already = generatedBy.some((g) => sameEntry(g, entry));
-  return { ...base, GeneratedBy: already ? generatedBy : [...generatedBy, entry] };
+  const { GeneratedBy: generatedBy = [] } = base;
+  if (!Array.isArray(generatedBy) || generatedBy.some((g) => sameEntry(g, entry))) return base;
+  return { ...base, GeneratedBy: [...generatedBy, entry] };
 }
 
 /** Whichever of URL or DOI actually identifies a `SourceDatasets` entry's dataset: the first that
  * is known, in that order of how well it resolves to the dataset itself. */
-function sourceIdentity(s: SourceDatasetEntry): string {
-  return s.URL ?? s.DOI ?? "";
+function sourceIdentity(s: SourceDatasetEntry | null): string {
+  return s?.URL ?? s?.DOI ?? "";
 }
 
 /** Adds `source` to `doc.SourceDatasets`, unless a dataset with the same identity (see
@@ -130,9 +142,9 @@ function sourceIdentity(s: SourceDatasetEntry): string {
  * came from no dataset, a locally dropped file) leaves `doc` untouched. */
 export function mergeSourceDataset(doc: DatasetDescription, source: SourceDatasetEntry | null): DatasetDescription {
   if (!source || !Object.keys(source).length) return doc;
-  const sources = doc.SourceDatasets ?? [];
-  const already = sources.some((s) => sourceIdentity(s) === sourceIdentity(source));
-  return already ? doc : { ...doc, SourceDatasets: [...sources, source] };
+  const { SourceDatasets: sources = [] } = doc;
+  if (!Array.isArray(sources) || sources.some((s) => sourceIdentity(s) === sourceIdentity(source))) return doc;
+  return { ...doc, SourceDatasets: [...sources, source] };
 }
 
 /** Credits the signed-in archive username on `doc`, alongside whoever is already listed there:
@@ -142,17 +154,19 @@ export function mergeSourceDataset(doc: DatasetDescription, source: SourceDatase
  * `doc` untouched: crediting no one is more honest than a placeholder. */
 export function mergeAuthor(doc: DatasetDescription, username: string | null): DatasetDescription {
   if (!username) return doc;
-  const authors = doc.Authors ?? [];
-  return authors.includes(username) ? doc : { ...doc, Authors: [...authors, username] };
+  const { Authors: authors = [] } = doc;
+  if (!Array.isArray(authors) || authors.includes(username)) return doc;
+  return { ...doc, Authors: [...authors, username] };
 }
 
-/** Adds (or keeps) one `key: target` alias in `doc.DatasetLinks`, without disturbing whatever other
- * aliases (another pipeline's, or this app's own other one) are already there. Idempotent, like
- * `mergeAuthor`: a re-delivery that finds the alias already correct leaves `doc` untouched rather
- * than rewriting it. */
+/** Adds one `key: target` alias to `doc.DatasetLinks`, beside whatever other aliases (another
+ * pipeline's, or this app's own other one) are already there. An alias of that name which is already
+ * there is kept, wherever it points: the names this app uses are ordinary words, so a dataset may
+ * well have given one a meaning of its own, and references written against that meaning would break if
+ * it were pointed elsewhere. */
 export function mergeDatasetLinks(doc: DatasetDescription, key: string, target: string): DatasetDescription {
-  const links = doc.DatasetLinks ?? {};
-  if (links[key] === target) return doc;
+  const { DatasetLinks: links = {} } = doc;
+  if (!isJsonObject(links) || key in links) return doc;
   return { ...doc, DatasetLinks: { ...links, [key]: target } };
 }
 
