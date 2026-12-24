@@ -14,8 +14,11 @@
 import { apiFetch, ApiError, nextPagePath, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { DERIVATIVES_DIRECTORY, readExistingAsset } from "./datasetDescription";
 
-export const PARTICIPANTS_TABLE_PATH = `${DERIVATIVES_DIRECTORY}/participants.tsv`;
-export const PARTICIPANTS_COLUMNS_PATH = `${DERIVATIVES_DIRECTORY}/participants.json`;
+/** The one place that says which dataset keeps the table; see above for why this one. */
+const PARTICIPANTS_DIRECTORY = DERIVATIVES_DIRECTORY;
+
+export const PARTICIPANTS_TABLE_PATH = `${PARTICIPANTS_DIRECTORY}/participants.tsv`;
+export const PARTICIPANTS_COLUMNS_PATH = `${PARTICIPANTS_DIRECTORY}/participants.json`;
 
 /** The sexes on offer, by the value the table holds: BIDS's own three, spelled the way its examples
  * do. tests/unit/elements.test.ts holds `#subjectSex`'s options to them. */
@@ -61,7 +64,7 @@ interface FolderEntry {
 
 /** The `sub-*` folders that already sit beside the table. */
 async function listSubjectFolders(cfg: ArchiveConfig): Promise<string[]> {
-  const prefix = `${DERIVATIVES_DIRECTORY}/`;
+  const prefix = `${PARTICIPANTS_DIRECTORY}/`;
   const subjects: string[] = [];
   let url: string | null =
     `/dandisets/${cfg.dandisetId}/versions/draft/assets/paths/?path_prefix=${encodeURIComponent(prefix)}&page_size=${FOLDER_PAGE_SIZE}`;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0
+
+#### 🚀 Enhancement
+
+- You can now give the subject of a clip an ID, a sex and a species: the ID names the files, and all three are recorded with the dataset. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
+
+#### 🐛 Bug Fix
+
+- Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
+
 ## 1.7.19
 
 #### 🏠 Internal
