@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StreamingVideoBackend, openStreamingBlob, openStreamingUrl } from "../../src/lib/streaming";
+import { StreamingVideoBackend, UndecodableCodecError, openStreamingBlob, openStreamingUrl } from "../../src/lib/streaming";
 import { InterruptedError } from "@brain-bbqs/utils";
 
 // Covers the backend against a stand-in for mediabunny: what it asks the container for while
@@ -10,6 +10,11 @@ interface FakeSample {
   timestamp: number;
   closed: boolean;
   close(): void;
+  /** Quarter turns the container asks for, in degrees, already applied to the display size. */
+  rotation: number;
+  displayWidth: number;
+  displayHeight: number;
+  draw(ctx: unknown, x: number, y: number): void;
   toVideoFrame(): { close(): void };
   /** A decoded frame's WebCodecs pixel format, on a fake set up to name one. */
   format?: string;
@@ -30,7 +35,7 @@ const harness = vi.hoisted(() => ({
   statsTarget: null as number | null,
   track: null as unknown,
   disposed: 0,
-  /** Timestamps `getSample()` was called with. */
+  /** Timestamps of the frames `getSample()` handed back. */
   sampled: [] as number[],
   /** Windows `samples()` was called with. */
   windows: [] as { start: number; end: number }[],
@@ -45,6 +50,10 @@ const harness = vi.hoisted(() => ({
   sourceSize: null as number | null,
   /** The WebCodecs pixel format decoded samples carry, or null for a fake that names none. */
   sampleFormat: null as string | null,
+  /** The rotation the track asks for, which decoded samples carry too. */
+  sampleRotation: 0,
+  /** What the samples' `draw()` was called with. */
+  drawn: [] as { ctx: unknown; x: number; y: number }[],
   /** Timestamps `getKeyPacket()` was asked for: the seeks a stream copy starts from. */
   keyPacketAsked: [] as number[],
   /** Where the fake container puts the keyframe at or before any asked timestamp, or null for a
@@ -69,12 +78,23 @@ function reportRead(bytes: number): void {
   for (const listener of harness.readListeners) listener({ start: 0, end: bytes });
 }
 
+/** The last frame to start at or before `timestamp`, which is how mediabunny looks one up. */
+function lastFrameBy(timestamp: number): number | undefined {
+  return harness.timestamps.filter((t) => t <= timestamp + 1e-9).sort((a, b) => b - a)[0];
+}
+
 function sample(timestamp: number): FakeSample {
   const s: FakeSample = {
     timestamp,
     closed: false,
     close: () => {
       s.closed = true;
+    },
+    rotation: harness.sampleRotation,
+    displayWidth: harness.sampleRotation % 180 === 0 ? 320 : 240,
+    displayHeight: harness.sampleRotation % 180 === 0 ? 240 : 320,
+    draw: (ctx, x, y) => {
+      harness.drawn.push({ ctx, x, y });
     },
     toVideoFrame: () => ({ close: () => {} }),
     ...(harness.sampleFormat ? { format: harness.sampleFormat } : {}),
@@ -119,12 +139,11 @@ vi.mock("mediabunny", () => {
         const first = harness.timestamps[0];
         return Promise.resolve(first === undefined ? null : { timestamp: first });
       }
-      /** The last packet at or before `timestamp`, which is what mediabunny's does. */
       getPacket(timestamp: number): Promise<{ timestamp: number } | null> {
         // A container with nothing to seek by walks to the packet instead, which is what the bytes
         // reported here stand for.
         reportRead(harness.bytesPerPacket);
-        const at = harness.timestamps.filter((t) => t <= timestamp + 1e-9).sort((a, b) => b - a)[0];
+        const at = lastFrameBy(timestamp);
         return Promise.resolve(at === undefined ? null : { timestamp: at });
       }
       getKeyPacket(timestamp: number): Promise<{ timestamp: number } | null> {
@@ -168,9 +187,10 @@ vi.mock("mediabunny", () => {
     },
     VideoSampleSink: class {
       getSample(timestamp: number): Promise<FakeSample | null> {
-        harness.sampled.push(timestamp);
-        const known = harness.timestamps.some((t) => Math.abs(t - timestamp) < 1e-9);
-        return Promise.resolve(known ? sample(timestamp) : null);
+        const at = lastFrameBy(timestamp);
+        if (at === undefined) return Promise.resolve(null);
+        harness.sampled.push(at);
+        return Promise.resolve(sample(at));
       }
       async *samples(start: number, end: number): AsyncGenerator<FakeSample> {
         harness.windows.push({ start, end });
@@ -198,6 +218,34 @@ interface FakeBitmap {
 
 let bitmaps: FakeBitmap[] = [];
 
+/** Makes a stand-in bitmap of `frame`, and keeps it where a test can see what became of it. */
+function fakeBitmap(frame: unknown): FakeBitmap {
+  const bitmap: FakeBitmap = {
+    frame,
+    closed: false,
+    close: () => {
+      bitmap.closed = true;
+    },
+  };
+  bitmaps.push(bitmap);
+  return bitmap;
+}
+
+/** The canvas a turned frame is drawn on, which jsdom does not have either. Its context and the
+ * bitmap taken off it both name the canvas they came from. */
+class FakeOffscreenCanvas {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
+  getContext(): { canvas: FakeOffscreenCanvas } {
+    return { canvas: this };
+  }
+  transferToImageBitmap(): FakeBitmap {
+    return fakeBitmap(this);
+  }
+}
+
 beforeEach(() => {
   // A five-frame track at 10fps whose header records where it ends: the constant-rate case, which
   // is what nearly every real recording is.
@@ -218,6 +266,7 @@ beforeEach(() => {
       return Promise.resolve({ packetCount: 0, averagePacketRate: harness.packetRate, averageBitrate: 0 });
     },
     getCodecParameterString: () => Promise.resolve("avc1.640028"),
+    getRotation: () => Promise.resolve(harness.sampleRotation),
   };
   harness.disposed = 0;
   harness.sampled = [];
@@ -227,6 +276,8 @@ beforeEach(() => {
   harness.bytesPerPacket = 0;
   harness.sourceSize = null;
   harness.sampleFormat = null;
+  harness.sampleRotation = 0;
+  harness.drawn = [];
   harness.keyPacketAsked = [];
   harness.keyPacketTimestamp = null;
   harness.conversionOptions = null;
@@ -237,22 +288,21 @@ beforeEach(() => {
   harness.executeProgress = [];
   harness.cancelled = 0;
   bitmaps = [];
-  vi.stubGlobal("createImageBitmap", (frame: unknown) => {
-    const bitmap: FakeBitmap = {
-      frame,
-      closed: false,
-      close: () => {
-        bitmap.closed = true;
-      },
-    };
-    bitmaps.push(bitmap);
-    return Promise.resolve(bitmap);
-  });
+  vi.stubGlobal("createImageBitmap", (frame: unknown) => Promise.resolve(fakeBitmap(frame)));
+  vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** Ten frames at 10fps, but for frame 3, which the file's own clock starts a little after the 0.3 the
+ * rate gives it, when the last frame to have started is frame 2. It is not one of the frames the rate
+ * is checked against, so the rate is what the backend goes by. */
+function startFrame3Late(): void {
+  harness.timestamps = [0, 0.1, 0.2, 0.301, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+  harness.metadataDuration = 1;
+}
 
 async function open(): Promise<StreamingVideoBackend> {
   const backend = await openStreamingBlob(new Blob([]));
@@ -399,9 +449,30 @@ describe("StreamingVideoBackend.open, refusals", () => {
     expect(harness.disposed).toBe(1);
   });
 
+  /** A track that `canDecode` answers no for, after `config` answered for its decoder configuration. */
+  function undecodable(codec: string, config: () => Promise<unknown> = () => Promise.resolve({ codec })): object {
+    return { getCodec: () => Promise.resolve(codec), canDecode: () => Promise.resolve(false), getDecoderConfig: config };
+  }
+
   it("gives up on a codec that cannot be decoded, rather than on a blank player", async () => {
-    harness.track = { getCodec: () => Promise.resolve("vp9"), canDecode: () => Promise.resolve(false) };
+    harness.track = undecodable("vp9");
     await expect(open()).rejects.toThrow(/cannot decode/i);
+    expect(harness.disposed).toBe(1);
+  });
+
+  it("says which codec that was in a way a caller can tell from any other failure", async () => {
+    harness.track = undecodable("hevc");
+    const failure = await open().catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(UndecodableCodecError);
+    expect((failure as UndecodableCodecError).codec).toBe("hevc");
+  });
+
+  // mediabunny's `canDecode` catches whatever goes wrong while it looks, and answers no.
+  it("does not blame the codec when what failed was reading the file", async () => {
+    const lost = new TypeError("Failed to fetch");
+    harness.track = undecodable("vp9", () => Promise.reject(lost));
+    const failure = await open().catch((e: unknown) => e);
+    expect(failure).toBe(lost);
     expect(harness.disposed).toBe(1);
   });
 });
@@ -459,6 +530,14 @@ describe("StreamingVideoBackend.getFrame", () => {
     expect(harness.sampled).toEqual([0.2]);
   });
 
+  it("decodes that frame and not the one before, though the file starts it later than the rate does", async () => {
+    startFrame3Late();
+    const backend = await open();
+    expect(await backend.getFrameTimes()).toBeNull();
+    await backend.getFrame(3);
+    expect(harness.sampled).toEqual([0.301]);
+  });
+
   it("serves a frame it already holds without decoding it again", async () => {
     const backend = await open();
     const first = await backend.getFrame(1);
@@ -477,6 +556,42 @@ describe("StreamingVideoBackend.getFrame", () => {
     const backend = await open();
     backend.close();
     expect(await backend.getFrame(0)).toBeNull();
+  });
+});
+
+describe("StreamingVideoBackend, on frames stored turned on their side", () => {
+  it("says what turn the container asked for", async () => {
+    expect((await open()).rotation).toBe(0);
+    harness.sampleRotation = 270;
+    expect((await open()).rotation).toBe(270);
+  });
+
+  it("draws the frame upright, at the size it is displayed at", async () => {
+    harness.sampleRotation = 90;
+    const backend = await open();
+    const frame = await backend.getFrame(2);
+    expect(frame).toBe(bitmaps[0]);
+    const canvas = bitmaps[0].frame as FakeOffscreenCanvas;
+    expect(canvas).toBeInstanceOf(FakeOffscreenCanvas);
+    expect([canvas.width, canvas.height]).toEqual([240, 320]);
+    // `draw` is the one call of mediabunny's that applies the rotation.
+    expect(harness.drawn).toEqual([{ ctx: { canvas }, x: 0, y: 0 }]);
+  });
+
+  it("does the same for the frames read ahead", async () => {
+    harness.sampleRotation = 180;
+    const backend = await open();
+    await backend.prefetch(1, 3);
+    expect(harness.drawn).toHaveLength(3);
+    expect(bitmaps.map((b) => b.frame instanceof FakeOffscreenCanvas)).toEqual([true, true, true]);
+  });
+
+  it("takes a frame that is already upright as it is, without the canvas in between", async () => {
+    const backend = await open();
+    await backend.getFrame(2);
+    expect(harness.drawn).toEqual([]);
+    expect(bitmaps).toHaveLength(1);
+    expect(bitmaps[0].frame).not.toBeInstanceOf(FakeOffscreenCanvas);
   });
 });
 
@@ -625,6 +740,33 @@ describe("StreamingVideoBackend.extractRange", () => {
     expect(result.end).toBeCloseTo(0.35, 9);
     expect(result.blob.type).toBe("video/mp4");
     expect(result.blob.size).toBe(11);
+  });
+
+  it("counts the selection in the order frames are shown, in a file that stores them in another", async () => {
+    harness.metadataDuration = null;
+    harness.timestamps = [0, 0.3, 0.1, 0.2, 0.4];
+    const backend = await open();
+    const result = await backend.extractRange(1, 2, { precise: true });
+    expect(result.start).toBe(0.1);
+    expect(result.end).toBeCloseTo(0.25, 9);
+  });
+
+  it("starts a precise cut on the selection's first frame, though the file starts it later than the rate does", async () => {
+    startFrame3Late();
+    const backend = await open();
+    expect(await backend.getFrameTimes()).toBeNull();
+    const result = await backend.extractRange(3, 5, { precise: true });
+    const config = harness.conversionOptions as unknown as ConversionConfig;
+    expect(config.trim.start).toBe(0.301);
+    expect(result.start).toBe(0.301);
+    expect(result.end).toBeCloseTo(0.55, 9);
+  });
+
+  it("looks for a fast cut's keyframe from there too, since that frame may be the one", async () => {
+    startFrame3Late();
+    const backend = await open();
+    await backend.extractRange(3, 5, { precise: false });
+    expect(harness.keyPacketAsked).toEqual([0.301]);
   });
 
   it("copies a fast cut from the keyframe at or before the selection", async () => {

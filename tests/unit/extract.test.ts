@@ -88,10 +88,11 @@ describe("bundleFileName", () => {
 });
 
 describe("extractClip, on a streamed source", () => {
-  function streamingBackend(transcoded = true) {
+  function streamingBackend(transcoded = true, rotation = 0) {
     return {
       width: 320,
       height: 240,
+      rotation,
       codec: "vp9",
       technical: { codec: "vp9", codecRFC6381: "vp09.00.10.08", pixelFormat: "yuv420p", bitDepth: 8 },
       extractRange: vi.fn(() => Promise.resolve({ blob: new Blob(["clip"], { type: "video/mp4" }), transcoded, start: 20, end: 25 })),
@@ -156,6 +157,17 @@ describe("extractClip, on a streamed source", () => {
     await expect(extractClip({ ...selection, sourceFile: new File(["bytes"], "v.mp4"), backend })).rejects.toThrow(/ffmpeg stub/);
     expect(ffmpeg.loaded).toBe(1);
     expect(backend.extractRange).not.toHaveBeenCalled();
+  });
+
+  // ffmpeg would turn the frames by its own reading of the container, which is not always the one the
+  // player went by, and a blur would then land somewhere other than where it was placed.
+  it("keeps to the player's own reader for frames stored turned, wherever their bytes are", async () => {
+    ffmpeg.loaded = 0;
+    const backend = streamingBackend(true, 90);
+    const media = await extractClip({ ...selection, sourceFile: new File(["bytes"], "v.mp4"), backend });
+    expect(ffmpeg.loaded).toBe(0);
+    expect(backend.extractRange).toHaveBeenCalledWith(600, 749, expect.objectContaining({ precise: true }));
+    expect(media.encoding).toContain("out of the source,");
   });
 });
 

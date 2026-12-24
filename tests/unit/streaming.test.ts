@@ -184,6 +184,16 @@ describe("constantRateIndex", () => {
     expect(window.end).toBeCloseTo(29 / 30 + 1 / 60, 9);
   });
 
+  it("looks a frame up from halfway into it, since the file may start it a tick later than the rate does", () => {
+    expect(index.seekTime(3)).toBeCloseTo(3.5 / 30, 9);
+  });
+
+  it("indexes frames in the order they are shown, so a window over them as shown ends where the other does", () => {
+    const window = index.shownWindow(3, 29);
+    expect(window.start).toBe(index.seekTime(3));
+    expect(window.end).toBe(index.window(3, 29).end);
+  });
+
   it("puts a decoded sample on its frame, and rejects one outside the window", () => {
     expect(index.indexAt(1, 0, 100)).toBe(30);
     // A decoder's timestamp need not match the container's to the last decimal.
@@ -199,6 +209,7 @@ describe("enumeratedIndex", () => {
     const index = enumeratedIndex(times);
     expect(index.count).toBe(5);
     expect(index.time(3)).toBe(0.3);
+    expect(index.seekTime(3)).toBe(0.3);
     expect(index.fps).toBeCloseTo(10, 9);
     expect(index.times()).toEqual(times);
   });
@@ -215,6 +226,28 @@ describe("enumeratedIndex", () => {
     const window = index.window(1, 2);
     expect(window.start).toBe(0.1);
     expect(window.end).toBeGreaterThan(0.3);
+  });
+
+  it("counts a window over frames as shown by time, not by where the container stores them", () => {
+    const index = enumeratedIndex([0, 0.3, 0.1, 0.2]);
+    const window = index.shownWindow(1, 2);
+    expect(window.start).toBe(0.1);
+    expect(window.end).toBeCloseTo(0.25, 9);
+    // The last frame has none after it to stop short of.
+    expect(index.shownWindow(3, 3).end).toBeCloseTo(0.35, 9);
+    expect(index.times()).toEqual([0, 0.3, 0.1, 0.2]);
+  });
+
+  it("stops that window short of a frame that follows closer than half the usual interval", () => {
+    const window = enumeratedIndex([0, 0.1, 0.12, 0.3, 0.4]).shownWindow(0, 1);
+    expect(window.end).toBeGreaterThan(0.1);
+    expect(window.end).toBeLessThan(0.12);
+  });
+
+  it("still has a window to give for a frame that shares its timestamp with the next", () => {
+    const window = enumeratedIndex([0, 0.1, 0.1, 0.3, 0.4]).shownWindow(1, 1);
+    expect(window.start).toBe(0.1);
+    expect(window.end).toBeCloseTo(0.15, 9);
   });
 
   it("matches a sample to its frame exactly, then by nearest within the window", () => {
