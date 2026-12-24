@@ -31,7 +31,7 @@ describe("readExistingDatasetDescriptions", () => {
       path === DATASET_DESCRIPTION_PATH ? ({ asset_id: "a1", path } as Asset) : null,
     );
     const originalFetch = global.fetch;
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => rootDoc });
+    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(rootDoc)));
     try {
       await expect(readExistingDatasetDescriptions(cfg)).resolves.toEqual({ root: rootDoc, derivatives: null, sourcedata: null });
       expect(global.fetch).toHaveBeenCalledWith("https://api.test/api/assets/a1/download/", expect.anything());
@@ -55,9 +55,26 @@ describe("readExistingDatasetDescriptions", () => {
     // `null` most of all: handed on, it would read as "not registered yet" and the file be replaced.
     vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: DATASET_DESCRIPTION_PATH } as Asset);
     const originalFetch = global.fetch;
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => content });
+    global.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify(content)));
     try {
       await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(/does not hold a JSON object/);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it.each([
+    // As Windows-1252 writes it: a lone 0xFC, which UTF-8 has no character for.
+    ["not UTF-8", Uint8Array.from('{"Authors": ["M\u00fcller"]}', (character) => character.charCodeAt(0))],
+    ["not JSON", '{"Authors": ["M\u00fcller"'],
+  ])("throws on a file that is %s, naming it", async (_kind, content) => {
+    vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: DATASET_DESCRIPTION_PATH } as Asset);
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation(async () => new Response(content));
+    try {
+      await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(
+        "Could not read the existing dataset_description.json (it is not valid UTF-8 JSON).",
+      );
     } finally {
       global.fetch = originalFetch;
     }

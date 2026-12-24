@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect, type Page } from "./fixtures";
-import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
+import { APP_VERSION, loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // Drives a real upload against a stubbed archive, to pin down the asset paths every file actually
 // lands at: the BEP047 `derivatives/`/`sourcedata/` split, the extract's own entities, the sidecar
@@ -19,7 +18,7 @@ const RECORDING = "\\d{17}";
 const GENERATED_BY = {
   Name: "clip-extractor",
   Description: "Extracted a trimmed clip or still frame from a source video.",
-  Version: (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version,
+  Version: APP_VERSION,
   CodeURL: "https://github.com/brain-bbqs/clip-extractor",
 };
 
@@ -29,8 +28,8 @@ const DESCRIPTION_PATHS = [
   "sourcedata/rawbids/dataset_description.json",
 ];
 
-/** Uploads one frame of a recorded video into the stubbed dataset, to the end. */
-async function uploadFrame(page: Page): Promise<void> {
+/** Starts uploading one frame of a recorded video into the stubbed dataset. */
+async function startFrameUpload(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.locator("#dandisetSingleText")).toContainText("000123");
   await loadRecordedVideo(page, "mice.webm");
@@ -38,6 +37,11 @@ async function uploadFrame(page: Page): Promise<void> {
   await seekTo(page, 5);
   await page.locator("#selectionDescription").fill("Worth sharing with the lab.");
   await page.locator("#btnUpload").click();
+}
+
+/** Uploads one frame of a recorded video into the stubbed dataset, to the end. */
+async function uploadFrame(page: Page): Promise<void> {
+  await startFrameUpload(page);
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
 }
 
@@ -166,6 +170,19 @@ test("an upload leaves descriptions it has nothing to add to alone", async ({ pa
   // Everything else a delivery writes still went up: the frame, the original and a sidecar for each.
   expect(registered).toHaveLength(4);
   expect(registered.filter((path) => DESCRIPTION_PATHS.includes(path))).toEqual([]);
+});
+
+test("a description that cannot be added to stops an upload before anything goes up", async ({ page }) => {
+  const { registered, uploaded } = await stubArchive(page, { existingFiles: { "dataset_description.json": null } });
+  await startFrameUpload(page);
+
+  await expect(page.locator("#uploadStatus")).toContainText("Upload failed: Could not read the existing dataset_description.json", {
+    timeout: 60_000,
+  });
+  expect(registered).toEqual([]);
+  expect(uploaded).toEqual([]);
+  // Back on offer, for once the file has been repaired.
+  await expect(page.locator("#btnUpload")).toBeVisible();
 });
 
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {

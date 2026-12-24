@@ -87,7 +87,7 @@ export interface DatasetDescription {
    * `sourcedata/rawbids/` back under `raw` (see `mergeDatasetLinks` and
    * lib/datasetDescription.ts's `mergedDatasetDescriptions`), so a reference elsewhere in the dataset
    * (`bids::clip/...`/`bids::raw/...`/`bids::source/...`) does not have to spell any of the three
-   * paths out in full. */
+   * paths out in full, unless the file already says something else here, which is then kept. */
   DatasetLinks?: Record<string, string>;
 }
 

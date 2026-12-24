@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
 import { listTar, loadRecordedVideo, seekTo } from "./helpers";
 
-// Save writes the same files an upload would have registered, packed into one gzipped tar, so this
+// Save writes the same files a first upload would have registered, packed into one gzipped tar, so this
 // drives a real save and unpacks what lands on disk. A single frame is used as the selection because
 // that path needs no ffmpeg.wasm (and so no CDN) to produce a real file.
 
@@ -38,7 +38,7 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   await expect(page.locator("#downloadStatus")).toContainText("Exported");
 
   const entries = listTar(readFileSync((await download.path())!));
-  // The same files, in the same order, an upload would have written: the extract under
+  // The same files, in the same order, a first upload would have written: the extract under
   // `derivatives/clip-extractor/`'s own per-delivery `recording-<label>/` directory, the original
   // (and its own technical sidecar) under `sourcedata/` (mirroring the same fallback subject, with no
   // such directory of its own), the extract's own sidecar, then both `dataset_description.json`

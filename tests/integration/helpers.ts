@@ -9,6 +9,10 @@ import { STORAGE_KEY } from "../../src/lib/settings";
 // Shared scaffolding for the upload specs: a stubbed archive (so nothing leaves the browser) and a
 // synthesized video (so no binary video fixture has to be committed).
 
+/** The app's own version, which every delivery signs its `dataset_description.json` files with. */
+export const APP_VERSION = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string })
+  .version;
+
 /** Frames to draw for a clip that will be paired with the `.slp` fixture: it labels frames 0-29, so
  * the recording has to still cover them after the recorder drops one or two. */
 export const SLP_CLIP_FRAMES = 40;

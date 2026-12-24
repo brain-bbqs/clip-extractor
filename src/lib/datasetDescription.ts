@@ -56,7 +56,15 @@ async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise
     headers: cfg.accessToken ? { Authorization: `Bearer ${cfg.accessToken}` } : {},
   });
   if (!resp.ok) throw new Error(`Could not read the existing ${path} (HTTP ${resp.status}).`);
-  const doc: unknown = await resp.json();
+  const bytes = await resp.arrayBuffer();
+  let doc: unknown;
+  try {
+    // Decoded strictly rather than with `resp.json()`, which swaps every byte that is not UTF-8 for
+    // U+FFFD without a word: the merged file would then go back up with an accented name destroyed.
+    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (e) {
+    throw new Error(`Could not read the existing ${path} (it is not valid UTF-8 JSON).`, { cause: e });
+  }
   if (!isJsonObject(doc)) throw new Error(`Could not read the existing ${path} (it does not hold a JSON object).`);
   return doc as DatasetDescription;
 }
@@ -87,7 +95,8 @@ export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promi
  * `DatasetLinks` aliases (see `mergeDatasetLinks`):
  * `clip` and `source` on the root, naming the derivatives directory and sourcedata/rawbids/ directly,
  * and `raw` on the derivatives file, naming its way back to sourcedata/rawbids/, so any of the three
- * can be followed from either of the others without spelling its path out.
+ * can be followed from either of the others without spelling its path out, unless a file's own
+ * `DatasetLinks` already says something else, which is then kept.
  *
  * A file that already holds everything this delivery would add comes back as the very object
  * `existing` holds, so comparing the two by identity says whether there is anything to write. */
