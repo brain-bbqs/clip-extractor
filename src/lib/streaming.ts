@@ -11,7 +11,7 @@ import {
   UrlSource,
   VideoSampleSink,
 } from "mediabunny";
-import type { ConversionVideoOptions, InputVideoTrack, Source, VideoSample } from "mediabunny";
+import type { ConversionVideoOptions, InputVideoTrack, Source, VideoCodec, VideoSample } from "mediabunny";
 import { InterruptedError, bytes, isInterruption, throwIfInterrupted } from "@brain-bbqs/utils";
 import { decodedPixelFormatAt } from "./videoFormat";
 import type { TechnicalDetail } from "./provenance";
@@ -290,6 +290,31 @@ export function nearestIndex(times: number[], lo: number, hi: number, timestamp:
   return best;
 }
 
+/**
+ * A decoded sample as a bitmap, the way up it is meant to be seen.
+ *
+ * A phone stores a portrait recording as landscape frames with an instruction to turn them.
+ * mediabunny's `toVideoFrame` hands the frame over unturned, while the track's display size, which
+ * is what the player, the blur areas and every extraction go by, has the turn applied. Only `draw`
+ * turns the picture, so a sample that needs turning goes by way of a canvas, and one that does not
+ * is spared the extra copy.
+ */
+async function sampleBitmap(sample: VideoSample): Promise<ImageBitmap> {
+  if (sample.rotation !== 0) {
+    const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D context unavailable");
+    sample.draw(ctx, 0, 0);
+    return canvas.transferToImageBitmap();
+  }
+  const frame = sample.toVideoFrame();
+  try {
+    return await createImageBitmap(frame);
+  } finally {
+    frame.close();
+  }
+}
+
 /** Hands the event loop a turn. Used to break up work that never awaits anything else. */
 function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -400,6 +425,16 @@ interface PendingRange {
   done: Promise<void>;
 }
 
+/** Thrown for a video in a codec this browser has no decoder for: the one failure to open that no
+ * other backend gets past, since they all decode through the browser, and so the one a caller has to
+ * be able to tell from the rest. `codec` is mediabunny's name for it, or null when it has none. */
+export class UndecodableCodecError extends Error {
+  constructor(readonly codec: VideoCodec | null) {
+    super(`Cannot decode video codec ${codec ?? "unknown"}`);
+    this.name = "UndecodableCodecError";
+  }
+}
+
 export class StreamingVideoBackend implements SleapVideoBackend {
   readonly shape: [number, number, number, number];
   readonly fps: number;
@@ -459,9 +494,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new Error("No video track found in file");
-      // Asked before any frame is wanted, so an unsupported codec falls to another backend at open
-      // time rather than as a blank player.
-      if (!(await track.canDecode())) throw new Error(`Cannot decode video codec ${(await track.getCodec()) ?? "unknown"}`);
+      // Asked before any frame is wanted, so an unsupported codec is refused at open time rather
+      // than as a blank player.
+      if (!(await track.canDecode())) throw new UndecodableCodecError(await track.getCodec());
       const packets = new EncodedPacketSink(track);
       const constant = await constantRateFor(track, packets, budget);
       // Nothing in the container says where the frames are, so the only way left to find out is to
@@ -704,15 +739,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
   /** Turns a decoded sample into a cached bitmap, releasing anyone waiting on that frame. Deliberately
    * hands nothing back: what is cached is read through `get`, which is also what marks a frame as
    * the one on screen, and a read-ahead's frames are not that. */
-  private async keep(index: number, sample: { toVideoFrame(): VideoFrame }): Promise<void> {
-    const frame = sample.toVideoFrame();
-    let bitmap: ImageBitmap;
-    try {
-      bitmap = await createImageBitmap(frame);
-    } finally {
-      frame.close();
-    }
-    this.cache.set(index, bitmap);
+  private async keep(index: number, sample: VideoSample): Promise<void> {
+    this.cache.set(index, await sampleBitmap(sample));
     const waiting = this.waiters.get(index);
     if (waiting) {
       this.waiters.delete(index);

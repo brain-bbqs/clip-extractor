@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StreamingVideoBackend, openStreamingBlob, openStreamingUrl } from "../../src/lib/streaming";
+import { StreamingVideoBackend, UndecodableCodecError, openStreamingBlob, openStreamingUrl } from "../../src/lib/streaming";
 import { InterruptedError } from "@brain-bbqs/utils";
 
 // Covers the backend against a stand-in for mediabunny: what it asks the container for while
@@ -10,6 +10,11 @@ interface FakeSample {
   timestamp: number;
   closed: boolean;
   close(): void;
+  /** Quarter turns the container asks for, in degrees, already applied to the display size. */
+  rotation: number;
+  displayWidth: number;
+  displayHeight: number;
+  draw(ctx: unknown, x: number, y: number): void;
   toVideoFrame(): { close(): void };
   /** A decoded frame's WebCodecs pixel format, on a fake set up to name one. */
   format?: string;
@@ -45,6 +50,10 @@ const harness = vi.hoisted(() => ({
   sourceSize: null as number | null,
   /** The WebCodecs pixel format decoded samples carry, or null for a fake that names none. */
   sampleFormat: null as string | null,
+  /** The rotation decoded samples carry. */
+  sampleRotation: 0,
+  /** What the samples' `draw()` was called with. */
+  drawn: [] as { ctx: unknown; x: number; y: number }[],
   /** Timestamps `getKeyPacket()` was asked for: the seeks a stream copy starts from. */
   keyPacketAsked: [] as number[],
   /** Where the fake container puts the keyframe at or before any asked timestamp, or null for a
@@ -75,6 +84,12 @@ function sample(timestamp: number): FakeSample {
     closed: false,
     close: () => {
       s.closed = true;
+    },
+    rotation: harness.sampleRotation,
+    displayWidth: harness.sampleRotation % 180 === 0 ? 320 : 240,
+    displayHeight: harness.sampleRotation % 180 === 0 ? 240 : 320,
+    draw: (ctx, x, y) => {
+      harness.drawn.push({ ctx, x, y });
     },
     toVideoFrame: () => ({ close: () => {} }),
     ...(harness.sampleFormat ? { format: harness.sampleFormat } : {}),
@@ -198,6 +213,34 @@ interface FakeBitmap {
 
 let bitmaps: FakeBitmap[] = [];
 
+/** Makes a stand-in bitmap of `frame`, and keeps it where a test can see what became of it. */
+function fakeBitmap(frame: unknown): FakeBitmap {
+  const bitmap: FakeBitmap = {
+    frame,
+    closed: false,
+    close: () => {
+      bitmap.closed = true;
+    },
+  };
+  bitmaps.push(bitmap);
+  return bitmap;
+}
+
+/** The canvas a turned frame is drawn on, which jsdom does not have either. Its context and the
+ * bitmap taken off it both name the canvas they came from. */
+class FakeOffscreenCanvas {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
+  getContext(): { canvas: FakeOffscreenCanvas } {
+    return { canvas: this };
+  }
+  transferToImageBitmap(): FakeBitmap {
+    return fakeBitmap(this);
+  }
+}
+
 beforeEach(() => {
   // A five-frame track at 10fps whose header records where it ends: the constant-rate case, which
   // is what nearly every real recording is.
@@ -227,6 +270,8 @@ beforeEach(() => {
   harness.bytesPerPacket = 0;
   harness.sourceSize = null;
   harness.sampleFormat = null;
+  harness.sampleRotation = 0;
+  harness.drawn = [];
   harness.keyPacketAsked = [];
   harness.keyPacketTimestamp = null;
   harness.conversionOptions = null;
@@ -237,17 +282,8 @@ beforeEach(() => {
   harness.executeProgress = [];
   harness.cancelled = 0;
   bitmaps = [];
-  vi.stubGlobal("createImageBitmap", (frame: unknown) => {
-    const bitmap: FakeBitmap = {
-      frame,
-      closed: false,
-      close: () => {
-        bitmap.closed = true;
-      },
-    };
-    bitmaps.push(bitmap);
-    return Promise.resolve(bitmap);
-  });
+  vi.stubGlobal("createImageBitmap", (frame: unknown) => Promise.resolve(fakeBitmap(frame)));
+  vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
 });
 
 afterEach(() => {
@@ -404,6 +440,13 @@ describe("StreamingVideoBackend.open, refusals", () => {
     await expect(open()).rejects.toThrow(/cannot decode/i);
     expect(harness.disposed).toBe(1);
   });
+
+  it("says which codec that was in a way a caller can tell from any other failure", async () => {
+    harness.track = { getCodec: () => Promise.resolve("hevc"), canDecode: () => Promise.resolve(false) };
+    const failure = await open().catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(UndecodableCodecError);
+    expect((failure as UndecodableCodecError).codec).toBe("hevc");
+  });
 });
 
 describe("StreamingVideoBackend.technical", () => {
@@ -477,6 +520,36 @@ describe("StreamingVideoBackend.getFrame", () => {
     const backend = await open();
     backend.close();
     expect(await backend.getFrame(0)).toBeNull();
+  });
+});
+
+describe("StreamingVideoBackend, on frames stored turned on their side", () => {
+  it("draws the frame upright, at the size it is displayed at", async () => {
+    harness.sampleRotation = 90;
+    const backend = await open();
+    const frame = await backend.getFrame(2);
+    expect(frame).toBe(bitmaps[0]);
+    const canvas = bitmaps[0].frame as FakeOffscreenCanvas;
+    expect(canvas).toBeInstanceOf(FakeOffscreenCanvas);
+    expect([canvas.width, canvas.height]).toEqual([240, 320]);
+    // `draw` is the one call of mediabunny's that applies the rotation.
+    expect(harness.drawn).toEqual([{ ctx: { canvas }, x: 0, y: 0 }]);
+  });
+
+  it("does the same for the frames read ahead", async () => {
+    harness.sampleRotation = 180;
+    const backend = await open();
+    await backend.prefetch(1, 3);
+    expect(harness.drawn).toHaveLength(3);
+    expect(bitmaps.map((b) => b.frame instanceof FakeOffscreenCanvas)).toEqual([true, true, true]);
+  });
+
+  it("takes a frame that is already upright as it is, without the canvas in between", async () => {
+    const backend = await open();
+    await backend.getFrame(2);
+    expect(harness.drawn).toEqual([]);
+    expect(bitmaps).toHaveLength(1);
+    expect(bitmaps[0].frame).not.toBeInstanceOf(FakeOffscreenCanvas);
   });
 });
 

@@ -79,10 +79,10 @@ test("a large remote file in a container that cannot stream is refused before it
   expect(methods).toEqual(["HEAD"]);
 });
 
-// The other half of the guard (a file in a streamable container that still cannot be streamed, an
-// MKV in a codec the browser has no decoder for being the case the archive actually hits) is not
-// exercised here. That refusal reads the size off the whole-file fetch's own `Content-Length`, and
-// a fulfilled response carries the length of the body Playwright sends: a declared 300 GB against a
-// short body is an incomplete response, which hangs rather than refusing. What the app makes of a
-// declared size, and of the reason the streaming open gave, is covered over wholeFileRefusal in the
-// unit tests instead.
+// The other half of the guard (a file in a streamable container that still cannot be streamed, and is
+// too large to download whole) is not exercised here. It reads the size off the whole-file fetch's
+// own `Content-Length`, and a fulfilled response carries the length of the body Playwright sends: a
+// declared 300 GB against a short body is an incomplete response, which hangs rather than refusing.
+// What the app makes of a declared size, and of the reason the streaming open gave, is covered over
+// wholeFileRefusal in the unit tests instead. A file in a codec the browser has no decoder for is
+// refused before it comes to that, whatever its size (see phoneVideo.spec.ts).

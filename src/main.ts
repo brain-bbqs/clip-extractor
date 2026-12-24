@@ -11,13 +11,14 @@ import { bindDropzone, getShellElements, initThemeToggle, initWhatsNew, renderVe
 import { fmtTime } from "./lib/format";
 import { defaultSelection, windowHalfSeconds, clamp, DEFAULT_FPS, DEFAULT_WINDOW_HALF_SECONDS } from "./lib/timeline";
 import { buildFrameOrder, drawVideoFrame } from "./lib/video";
-import { openStreamingBlob, openStreamingUrl } from "./lib/streaming";
+import { UndecodableCodecError, openStreamingBlob, openStreamingUrl } from "./lib/streaming";
 import { withTimeout } from "./lib/timeout";
 import {
   loadTimeoutRefusal,
   overrunRefusal,
   remoteFileSize,
   streamsEfficiently,
+  undecodableRefusal,
   unstreamableRefusal,
   wholeFileRefusal,
   ENCODING_HELPER_URL,
@@ -405,6 +406,13 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
   return new Blob(chunks, { type });
 }
 
+/** Turns a streaming open that failed for want of a decoder into the refusal the page shows, and
+ * leaves every other failure to the fallbacks. Those decode through the browser too, so for this one
+ * they could only open a player that never draws a frame, after downloading a URL whole to do it. */
+function refuseUndecodable(e: unknown): void {
+  if (e instanceof UndecodableCodecError) throw new Error(undecodableRefusal(e.codec), { cause: e });
+}
+
 /** Opens bytes already in hand, falling back through sleap-io.js's backends: its MediaBunny one
  * reads the whole file to index it (see lib/streaming.ts), which is slow but not wrong, and its
  * mp4box one covers files MediaBunny will not open at all. */
@@ -416,6 +424,7 @@ async function openLocalBackend(file: File, name: string): Promise<SleapVideoBac
       onIndexProgress: indexProgress(name),
     });
   } catch (e) {
+    refuseUndecodable(e);
     log(`Streaming open failed (${errorMessage(e)}); indexing the whole file…`, "warn");
   }
   try {
@@ -462,6 +471,7 @@ async function openVideoBackend(source: File | string, name: string): Promise<Op
       });
       return { backend, file: null };
     } catch (e) {
+      refuseUndecodable(e);
       // What the open failed with is left here rather than carried into the refusal: it is a
       // sentence about container internals, and the refusal is about a file being too large to
       // fetch and where to have it re-encoded.
