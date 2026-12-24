@@ -50,7 +50,7 @@ const harness = vi.hoisted(() => ({
   sourceSize: null as number | null,
   /** The WebCodecs pixel format decoded samples carry, or null for a fake that names none. */
   sampleFormat: null as string | null,
-  /** The rotation decoded samples carry. */
+  /** The rotation the track asks for, which decoded samples carry too. */
   sampleRotation: 0,
   /** What the samples' `draw()` was called with. */
   drawn: [] as { ctx: unknown; x: number; y: number }[],
@@ -261,6 +261,7 @@ beforeEach(() => {
       return Promise.resolve({ packetCount: 0, averagePacketRate: harness.packetRate, averageBitrate: 0 });
     },
     getCodecParameterString: () => Promise.resolve("avc1.640028"),
+    getRotation: () => Promise.resolve(harness.sampleRotation),
   };
   harness.disposed = 0;
   harness.sampled = [];
@@ -435,17 +436,31 @@ describe("StreamingVideoBackend.open, refusals", () => {
     expect(harness.disposed).toBe(1);
   });
 
+  /** A track that `canDecode` answers no for, after `config` answered for its decoder configuration. */
+  function undecodable(codec: string, config: () => Promise<unknown> = () => Promise.resolve({ codec })): object {
+    return { getCodec: () => Promise.resolve(codec), canDecode: () => Promise.resolve(false), getDecoderConfig: config };
+  }
+
   it("gives up on a codec that cannot be decoded, rather than on a blank player", async () => {
-    harness.track = { getCodec: () => Promise.resolve("vp9"), canDecode: () => Promise.resolve(false) };
+    harness.track = undecodable("vp9");
     await expect(open()).rejects.toThrow(/cannot decode/i);
     expect(harness.disposed).toBe(1);
   });
 
   it("says which codec that was in a way a caller can tell from any other failure", async () => {
-    harness.track = { getCodec: () => Promise.resolve("hevc"), canDecode: () => Promise.resolve(false) };
+    harness.track = undecodable("hevc");
     const failure = await open().catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(UndecodableCodecError);
     expect((failure as UndecodableCodecError).codec).toBe("hevc");
+  });
+
+  // mediabunny's `canDecode` catches whatever goes wrong while it looks, and answers no.
+  it("does not blame the codec when what failed was reading the file", async () => {
+    const lost = new TypeError("Failed to fetch");
+    harness.track = undecodable("vp9", () => Promise.reject(lost));
+    const failure = await open().catch((e: unknown) => e);
+    expect(failure).toBe(lost);
+    expect(harness.disposed).toBe(1);
   });
 });
 
@@ -524,6 +539,12 @@ describe("StreamingVideoBackend.getFrame", () => {
 });
 
 describe("StreamingVideoBackend, on frames stored turned on their side", () => {
+  it("says what turn the container asked for", async () => {
+    expect((await open()).rotation).toBe(0);
+    harness.sampleRotation = 270;
+    expect((await open()).rotation).toBe(270);
+  });
+
   it("draws the frame upright, at the size it is displayed at", async () => {
     harness.sampleRotation = 90;
     const backend = await open();
@@ -698,6 +719,15 @@ describe("StreamingVideoBackend.extractRange", () => {
     expect(result.end).toBeCloseTo(0.35, 9);
     expect(result.blob.type).toBe("video/mp4");
     expect(result.blob.size).toBe(11);
+  });
+
+  it("counts the selection in the order frames are shown, in a file that stores them in another", async () => {
+    harness.metadataDuration = null;
+    harness.timestamps = [0, 0.3, 0.1, 0.2, 0.4];
+    const backend = await open();
+    const result = await backend.extractRange(1, 2, { precise: true });
+    expect(result.start).toBe(0.1);
+    expect(result.end).toBeCloseTo(0.25, 9);
   });
 
   it("copies a fast cut from the keyframe at or before the selection", async () => {

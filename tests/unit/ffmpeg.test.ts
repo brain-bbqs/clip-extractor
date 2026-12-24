@@ -68,6 +68,12 @@ describe("ffmpegArgs", () => {
     expect(args).toContain("libx264");
   });
 
+  it("blurs the frames as they are stored, which is where the areas were placed", () => {
+    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }]);
+    // An option of the input, so only ahead of it does it apply.
+    expect(args.slice(0, 3)).toEqual(["-noautorotate", "-i", "in.mp4"]);
+  });
+
   it("re-encodes even in fast mode once anything is blurred, since a stream copy cannot burn one in", () => {
     const args = ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast", [{ x: 10, y: 10, radius: 20 }]);
     expect(args).not.toContain("copy");

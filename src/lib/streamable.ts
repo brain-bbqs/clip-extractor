@@ -180,7 +180,7 @@ export function loadTimeoutRefusal(name: string): string {
 }
 
 /** The codecs mediabunny can name, as the people whose videos are in them would know them. */
-const CODEC_NAMES: Partial<Record<VideoCodec, string>> = {
+const CODEC_NAMES: Record<VideoCodec, string> = {
   avc: "H.264",
   hevc: "HEVC (H.265), which iPhones record by default",
   vp8: "VP8",
@@ -195,9 +195,14 @@ const CODEC_NAMES: Partial<Record<VideoCodec, string>> = {
  * for it, and null for one mediabunny does not know, which is left out rather than called unknown.
  */
 export function undecodableRefusal(codec: VideoCodec | null): string {
-  const named = codec ? `: ${CODEC_NAMES[codec] ?? codec}` : "";
+  const named = codec ? `: ${CODEC_NAMES[codec]}` : "";
   return `This browser cannot play the video codec this file uses${named}.${PARAGRAPH}${ADVICE}`;
 }
+
+/** Why no video will be opened in a browser that has no `VideoDecoder` at all: an older one, or a page
+ * served without a secure context. Without {@link ADVICE}, since no re-encoding would help. */
+export const NO_DECODER_REFUSAL =
+  "This browser cannot play any video in this app (VideoDecoder is unavailable). Try a current Chrome, Firefox or Safari.";
 
 /** The total size a `Content-Range` header reports, or null when it reports none. The header reads
  * `bytes 0-0/1234`, and a server that does not know the total writes `*` in its place. */

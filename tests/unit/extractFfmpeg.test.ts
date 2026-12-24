@@ -169,9 +169,9 @@ describe("extractClip, through ffmpeg.wasm", () => {
     expect(media.technical).toEqual({});
   });
 
-  it("carries the streamed source's own reading through a stream copy of the same frames", async () => {
+  it("carries the open video's own reading through a stream copy of the same frames", async () => {
     const technical = { codec: "h264", codecRFC6381: "avc1.640028", pixelFormat: "yuv420p", bitDepth: 8 };
-    const backend = { technical } as unknown as StreamingVideoBackend;
+    const backend = { technical, rotation: 0 } as unknown as StreamingVideoBackend;
     const media = await extractClip({ ...selection, sourceFile, backend, trim: "fast" });
     expect(media.technical).toEqual(technical);
   });
@@ -280,7 +280,7 @@ describe("extractClip, blurring a streamed source", () => {
     const extractRange = vi.fn<StreamingVideoBackend["extractRange"]>(() =>
       Promise.resolve({ blob: new Blob(["clip"], { type: "video/mp4" }), transcoded: true, start: 1, end: 2 }),
     );
-    const backend = { width: 320, height: 240, technical: {}, extractRange } as unknown as StreamingVideoBackend;
+    const backend = { width: 320, height: 240, rotation: 0, technical: {}, extractRange } as unknown as StreamingVideoBackend;
     const media = await extractClip({
       sourceFile: null,
       sourceUrl: "https://example.test/v.mp4",

@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import { frameFit } from "../../src/lib/blur";
 import { test, expect, type Page } from "./fixtures";
-import { listTar, serveFfmpegCore } from "./helpers";
+import { listTar, openUrl, serveFfmpegCore } from "./helpers";
 
 // Videos stored the way a phone stores them: turned on their side with an instruction to turn them
-// back, at an uneven frame rate, in a codec not every browser can play. The two fixtures are small
+// back, at an uneven frame rate, in a codec not every browser can play. The fixtures are small
 // synthetic ones (see tests/fixtures/make_video_fixtures.py), since MediaRecorder writes none of
 // this. What they stand in for, a recording straight off an iPhone, is not covered here.
 
@@ -58,12 +58,6 @@ async function pickVideo(page: Page, name: string, mimeType: string, buffer: Buf
   await page.locator("#videoFile").setInputFiles({ name, mimeType, buffer });
 }
 
-async function openUrl(page: Page, url: string): Promise<void> {
-  await page.locator('#srcSeg button[data-src="ember"]').click();
-  await page.locator("#emberUrl").fill(url);
-  await page.locator("#emberLoadBtn").click();
-}
-
 /** Saves the selection and hands back the extract itself, out of the bundle it is saved in. */
 async function saveExtract(page: Page, extension: string): Promise<Buffer> {
   await page.locator("#selectionDescription").fill("The block, in the corner it was filmed in.");
@@ -95,19 +89,26 @@ test("a portrait phone video plays upright, and a frame saved from it is upright
   expect(pixels.map(colorName)).toEqual(["red", "blue"]);
 });
 
-const PORTRAIT_URL = "https://videos.test/portrait.mp4";
-
-// The two ways a snippet is cut: through ffmpeg.wasm out of a file in hand, and through mediabunny
-// out of one being streamed. Each turns the frames by itself, apart from the player.
-for (const source of ["picked", "streamed"] as const) {
-  test(`a blur placed on a ${source} portrait video covers the same pixels in the snippet`, async ({ page }) => {
+// A snippet is cut through mediabunny, which the player reads with too, or through ffmpeg.wasm, which
+// has its own idea of which way up a picture goes. The last two videos are asked to be mirrored, which
+// only ffmpeg does, so the player shows them as it does the portrait one. A turned video is never
+// handed to ffmpeg; the flipped one is not turned, and is.
+for (const [source, name] of [
+  ["picked", "portrait.mp4"],
+  ["streamed", "portrait.mp4"],
+  ["picked", "mirrored.mp4"],
+  ["picked", "flipped.mp4"],
+] as const) {
+  test(`a blur placed on a ${source} ${name} covers the same pixels in the snippet`, async ({ page }) => {
+    const video = fixture(name);
+    const url = `https://videos.test/${name}`;
     // The ffmpeg.wasm core alone is 32MB to load, as in expectedOutput.spec.ts.
     test.setTimeout(180_000);
     await serveFfmpegCore(page);
-    await page.route(PORTRAIT_URL, (route) => route.fulfill({ status: 200, contentType: "video/mp4", body: PORTRAIT }));
+    await page.route(url, (route) => route.fulfill({ status: 200, contentType: "video/mp4", body: video }));
     await page.goto("/?test&num_datasets=1&human_subjects");
-    if (source === "picked") await pickVideo(page, "portrait.mp4", "video/mp4", PORTRAIT);
-    else await openUrl(page, PORTRAIT_URL);
+    if (source === "picked") await pickVideo(page, name, "video/mp4", video);
+    else await openUrl(page, url);
     await expectUpright(page);
     expect(await colorAt(page, BLURRED)).toBe("red");
 
@@ -144,11 +145,13 @@ for (const source of ["picked", "streamed"] as const) {
 
 test.describe("a video in a codec this browser cannot play", () => {
   test.beforeEach(async ({ page }) => {
+    // Some browsers have an HEVC decoder and some do not, so the answer the app gets is a fixed one.
+    await page.addInitScript(() => {
+      const ask = VideoDecoder.isConfigSupported.bind(VideoDecoder);
+      VideoDecoder.isConfigSupported = (config) =>
+        /^(hev1|hvc1)\./.test(config.codec) ? Promise.resolve({ supported: false, config }) : ask(config);
+    });
     await page.goto("/");
-    // The codec string mediabunny reads off the fixture, and so the question the app asks. A browser
-    // with an HEVC decoder plays it, and has nothing to refuse.
-    const plays = await page.evaluate(async () => (await VideoDecoder.isConfigSupported({ codec: "hev1.2.4.L30.90" })).supported);
-    test.skip(!!plays, "This browser can decode HEVC");
   });
 
   async function expectRefused(page: Page): Promise<void> {
@@ -182,4 +185,17 @@ test.describe("a video in a codec this browser cannot play", () => {
     expect(ranges.length).toBeGreaterThan(0);
     expect(ranges.filter((range) => range === undefined)).toEqual([]);
   });
+});
+
+test("a browser with no video decoder at all is named as the problem, not the file", async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(window, "VideoDecoder"));
+  await page.goto("/");
+  await pickVideo(page, "portrait.mp4", "video/mp4", PORTRAIT);
+  const lines = page.locator("#emptyStage p.message-line");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.nth(0)).toHaveText("portrait.mp4 cannot be opened.");
+  await expect(lines.nth(1)).toContainText("This browser cannot play any video in this app");
+  // Nor is anyone sent to re-encode it.
+  await expect(page.locator("#emptyStage a")).toHaveCount(0);
+  await expect(page.locator("#view")).toBeHidden();
 });

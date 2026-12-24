@@ -204,6 +204,9 @@ export interface FrameIndex {
   /** The timestamp window covering frames `lo..hi`, as mediabunny's sample iterators take it: the
    * end is exclusive, so it runs half a frame past the last one. */
   window(lo: number, hi: number): { start: number; end: number };
+  /** The same for frames `lo..hi` counted in the order they are shown, which is how the player counts
+   * them and so what a selection is made in, holding those frames and no others. */
+  shownWindow(lo: number, hi: number): { start: number; end: number };
   /** The frame within `lo..hi` a decoded sample belongs to, or null when none of them does. */
   indexAt(timestamp: number, lo: number, hi: number): number | null;
   /** Every frame's timestamp in the order they are indexed, or null when the rate describes them.
@@ -222,11 +225,14 @@ export function fpsFromSpan(count: number, span: number): number | null {
 /** Frames at a fixed interval: frame `i` is at `first + i / fps`, and no list of them is kept. */
 export function constantRateIndex(first: number, fps: number, count: number): FrameIndex {
   const time = (index: number): number => first + index / fps;
+  const window = (lo: number, hi: number) => ({ start: time(lo), end: time(hi) + 1 / (2 * fps) });
   return {
     count,
     fps,
     time,
-    window: (lo, hi) => ({ start: time(lo), end: time(hi) + 1 / (2 * fps) }),
+    window,
+    // Frames are indexed in the order they are shown here.
+    shownWindow: window,
     indexAt: (timestamp, lo, hi) => {
       const index = Math.round((timestamp - first) * fps);
       return index >= lo && index <= hi ? index : null;
@@ -248,6 +254,8 @@ export function enumeratedIndex(times: number[]): FrameIndex {
   const fps = fpsFromSpan(times.length, last - first) ?? 0;
   // Only used to end a window past its last frame; a file with no measurable rate gets an epsilon.
   const nudge = fps > 0 ? 1 / (2 * fps) : 1e-6;
+  // Sorted on first use: only a cut asks for it, and a long recording has millions.
+  let shown: number[] | null = null;
   return {
     count: times.length,
     fps,
@@ -262,6 +270,13 @@ export function enumeratedIndex(times: number[]): FrameIndex {
         if (times[i] > end) end = times[i];
       }
       return { start, end: end + nudge };
+    },
+    shownWindow: (lo, hi) => {
+      shown ??= [...times].sort((a, b) => a - b);
+      const last = shown[hi];
+      // Uneven frames can sit closer together than the nudge, which would let the next one in.
+      const next = shown.at(hi + 1) ?? Infinity;
+      return { start: shown[lo], end: Math.min(last + nudge, (last + next) / 2) };
     },
     indexAt: (timestamp, lo, hi) => {
       for (let i = lo; i <= hi; i++) {
@@ -461,6 +476,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
      * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
      * `open`, and read-only: every reader gets this same record. */
     readonly technical: Readonly<TechnicalDetail>,
+    /** The turn the container asks for, in degrees clockwise. Already applied to the size above and to
+     * every frame handed out; what a caller needs it for is telling that there was one. */
+    readonly rotation: number,
   ) {
     this.sink = new VideoSampleSink(track);
     this.cache = new FrameCache<ImageBitmap>(Math.max(1, cacheSize));
@@ -496,7 +514,12 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       if (!track) throw new Error("No video track found in file");
       // Asked before any frame is wanted, so an unsupported codec is refused at open time rather
       // than as a blank player.
-      if (!(await track.canDecode())) throw new UndecodableCodecError(await track.getCodec());
+      if (!(await track.canDecode())) {
+        // `canDecode` also answers no when reading what it needed out of the file failed. Asked for
+        // directly, the configuration it was after throws that failure again, as itself.
+        await track.getDecoderConfig();
+        throw new UndecodableCodecError(await track.getCodec());
+      }
       const packets = new EncodedPacketSink(track);
       const constant = await constantRateFor(track, packets, budget);
       // Nothing in the container says where the frames are, so the only way left to find out is to
@@ -538,7 +561,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       const size = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
       const floor = options.cacheSize ?? DEFAULT_CACHE_SIZE;
       const cacheSize = options.cacheBytes === undefined ? floor : frameCacheSize(size.width, size.height, options.cacheBytes, floor);
-      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical);
+      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, await track.getRotation());
     } catch (e) {
       // Nothing was handed back, so nothing else can dispose the input or the requests behind it.
       input.dispose();
@@ -598,12 +621,14 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     }
   }
 
-  /** Trims frames `lo..hi` into an MP4, reading only the bytes that range needs.
+  /** Trims frames `lo..hi`, counted in the order they are shown, into an MP4, reading only the bytes
+   * that range needs.
    *
    * This is what a streamed source is extracted with instead of ffmpeg.wasm, which needs the whole
    * container in its virtual filesystem: for a remote recording that means downloading all of it,
    * hours for a large one, and more than a 32-bit address space can hold besides, however small the
-   * selection is. Here the same range requests that play the video also cut it. */
+   * selection is. Here the same range requests that play the video also cut it. A file in hand is cut
+   * this way too when its frames are stored turned (see `extractClip` in lib/extract.ts). */
   async extractRange(lo: number, hi: number, options: RangeExtractOptions): Promise<ExtractedRange> {
     if (this.closed) throw new Error("The video was closed before the selection could be extracted");
     throwIfInterrupted(options.signal);
@@ -613,10 +638,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     // Frames can only be copied over untouched from a point the decoder can start at; anything else
     // (a frame-exact cut, or a blur to draw in) has to be re-encoded.
     const transcoded = options.precise || !!options.process;
-    const wanted = this.index.time(first);
+    const { start: wanted, end } = this.index.shownWindow(first, last);
     const keyPacket = transcoded ? null : await new EncodedPacketSink(this.track).getKeyPacket(wanted, { metadataOnly: true });
     const start = keyPacket?.timestamp ?? wanted;
-    const end = this.index.window(last, last).end;
     const blob = await this.convert({ start, end }, { forceTranscode: transcoded, process: options.process }, options, "trimmed");
     if (!blob.size) throw new Error("Trimming produced an empty clip; try a different selection");
     return { blob, transcoded, start, end };

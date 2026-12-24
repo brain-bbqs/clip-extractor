@@ -106,6 +106,13 @@ export async function seekTo(page: Page, frame: number): Promise<void> {
   await expect(page.locator("#curVal")).toHaveValue(String(frame));
 }
 
+/** Opens the video at `url` the way a person does: by pasting its address in. */
+export async function openUrl(page: Page, url: string): Promise<void> {
+  await page.locator('#srcSeg button[data-src="ember"]').click();
+  await page.locator("#emberUrl").fill(url);
+  await page.locator("#emberLoadBtn").click();
+}
+
 export interface StubArchiveOptions {
   /** Marks the stubbed dataset's draft description with the phrase that flags a dataset as holding
    * human-subjects data, so the warning banner and the blur tool can be driven without one. */

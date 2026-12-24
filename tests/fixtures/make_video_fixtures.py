@@ -2,14 +2,19 @@
 
     python tests/fixtures/make_video_fixtures.py
 
-Needs an `ffmpeg` on the path, built with libvpx-vp9 and libx265. The integration specs synthesize
-their videos in the page wherever they can; these are the two things a browser cannot be asked to
-record, both of them the way a phone stores what it films:
+Needs an `ffmpeg` on the path, 6.0 or later for `-display_rotation` and built with libvpx-vp9 and
+libx265. The integration specs synthesize their videos in the page wherever they can; these are what a
+browser cannot be asked to record, all of them the way a phone stores what it films:
 
 - `portrait.mp4`: landscape frames with an instruction to turn them a quarter turn clockwise, at an
   uneven frame rate. The frames are blue with a red block in the top left corner, so a player that
   follows the instruction shows a tall picture with the block in the top *right* corner. VP9 rather
   than a phone's own codec, because every build of Chromium can decode it.
+- `mirrored.mp4`: the same frames, to be turned and then mirrored. mediabunny, which the player reads
+  a file with, turns them and leaves the mirroring out, so the player shows the picture it shows for
+  `portrait.mp4`. ffmpeg does both, which puts the block in the top *left* corner.
+- `flipped.mp4`: frames stored as the player shows the other two, to be flipped top to bottom and not
+  turned at all. mediabunny leaves that out as well, and ffmpeg puts the block at the bottom.
 - `hevc.mov`: 10-bit HEVC, which iPhones record by default and Chromium on Linux cannot decode.
 """
 
@@ -24,32 +29,38 @@ UNEVEN = "settb=1/1000,setpts=N*100+mod(N*17\\,4)*10"
 
 
 def ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-fflags", "+bitexact", *args], check=True)
+    """Runs ffmpeg with `args`, the output path last. `+bitexact` keeps its version out of the file, and
+    only does so as an option of the output."""
+    *options, output = args
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *options, "-fflags", "+bitexact", output], check=True)
 
 
-def write_portrait(path: Path) -> None:
-    """The frames are encoded first and the rotation added by copying them, since ffmpeg turns the
-    frames themselves when it re-encodes a file that carries one."""
-    upright = path.with_suffix(".tmp.mp4")
+def write_oriented(path: Path, picture: str, *request: str) -> None:
+    """The frames are encoded first and the `request` to turn or flip them added by copying them, since
+    ffmpeg does as it is asked itself when it re-encodes a file that carries one."""
+    unrotated = path.with_suffix(".tmp.mp4")
     ffmpeg(
-        *("-f", "lavfi", "-i", f"{SOURCE},format=yuv420p,{UNEVEN}", "-frames:v", str(FRAMES)),
+        *("-f", "lavfi", "-i", f"{picture},format=yuv420p,{UNEVEN}", "-frames:v", str(FRAMES)),
         *("-fps_mode", "vfr", "-enc_time_base", "1/1000", "-video_track_timescale", "1000"),
-        *("-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", str(upright)),
+        *("-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", str(unrotated)),
     )
-    ffmpeg("-display_rotation:v:0", "-90", "-i", str(upright), "-c", "copy", "-movflags", "+faststart", str(path))
-    upright.unlink()
+    ffmpeg(*request, "-i", str(unrotated), "-c", "copy", "-movflags", "+faststart", str(path))
+    unrotated.unlink()
 
 
 def write_hevc(path: Path) -> None:
     ffmpeg(
         *("-f", "lavfi", "-i", SOURCE, "-frames:v", str(FRAMES), "-pix_fmt", "yuv420p10le"),
-        *("-c:v", "libx265", "-tag:v", "hvc1", "-x265-params", "info=0:log-level=none", "-movflags", "+faststart", str(path)),
+        *("-c:v", "libx265", "-tag:v", "hvc1", "-x265-params", "info=0:log-level=none"),
+        *("-movflags", "+faststart", str(path)),
     )
 
 
 if __name__ == "__main__":
     here = Path(__file__).parent
-    # Both are opened by tests/integration/phoneVideo.spec.ts.
-    write_portrait(here / "portrait.mp4")
+    # All are opened by tests/integration/phoneVideo.spec.ts.
+    write_oriented(here / "portrait.mp4", SOURCE, "-display_rotation:v:0", "-90")
+    write_oriented(here / "mirrored.mp4", SOURCE, "-display_rotation:v:0", "-90", "-display_hflip:v:0")
+    write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock", "-display_vflip:v:0")
     write_hevc(here / "hevc.mov")
     print(f"wrote fixtures to {here}")

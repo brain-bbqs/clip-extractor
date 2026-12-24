@@ -23,6 +23,7 @@ import {
   wholeFileRefusal,
   ENCODING_HELPER_URL,
   LOAD_TIMEOUT_MS,
+  NO_DECODER_REFUSAL,
   PARAGRAPH,
   WHOLE_FILE_LIMIT_BYTES,
 } from "./lib/streamable";
@@ -410,7 +411,10 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
  * leaves every other failure to the fallbacks. Those decode through the browser too, so for this one
  * they could only open a player that never draws a frame, after downloading a URL whole to do it. */
 function refuseUndecodable(e: unknown): void {
-  if (e instanceof UndecodableCodecError) throw new Error(undecodableRefusal(e.codec), { cause: e });
+  if (!(e instanceof UndecodableCodecError)) return;
+  // Without a decoder of any kind every codec is refused, and the one this file uses is not at fault.
+  const refusal = typeof VideoDecoder === "undefined" ? NO_DECODER_REFUSAL : undecodableRefusal(e.codec);
+  throw new Error(refusal, { cause: e });
 }
 
 /** Opens bytes already in hand, falling back through sleap-io.js's backends: its MediaBunny one

@@ -100,8 +100,9 @@ export interface ExtractClipParams {
    * download). Preferred over `sourceUrl`, which has to be fetched in full for ffmpeg. */
   sourceFile: File | null;
   sourceUrl: string | null;
-  /** The open video, when it is one being streamed. With no local bytes this is what the selection
-   * is cut out of, over the same range requests that play it. */
+  /** The open video, when the app's own reader opened it. With no local bytes this is what the
+   * selection is cut out of, over the same range requests that play it, and so it is for frames stored
+   * turned, wherever their bytes are (see {@link extractClip}). */
   backend?: StreamingVideoBackend | null;
   sourceName: string;
   beh: BehEntities;
@@ -199,10 +200,10 @@ function blurProcessor(width: number, height: number, blur: BlurRegion[]): (samp
   };
 }
 
-/** Trims [lo, hi] straight out of a streamed source, reading only the bytes that range needs. */
-async function extractStreamedClip(params: ExtractClipParams & { backend: StreamingVideoBackend }): Promise<ExtractedMedia> {
+/** Trims [lo, hi] straight out of the open video, reading only the bytes that range needs. */
+async function extractOpenClip(params: ExtractClipParams & { backend: StreamingVideoBackend }): Promise<ExtractedMedia> {
   const { backend, beh, lo, hi, trim = "precise", blur = [], onProgress, signal } = params;
-  onProgress?.("Trimming the selection out of the stream…", 0);
+  onProgress?.("Trimming the selection…", 0);
   const { blob, transcoded, start, end } = await backend.extractRange(lo, hi, {
     precise: trim === "precise",
     process: blur.length ? blurProcessor(backend.width, backend.height, blur) : undefined,
@@ -216,7 +217,7 @@ async function extractStreamedClip(params: ExtractClipParams & { backend: Stream
     blob,
     filename: clipFileName(beh),
     mime: "video/mp4",
-    encoding: `mediabunny trim ${start.toFixed(3)}s–${end.toFixed(3)}s out of the streamed source, ${how}, audio dropped${
+    encoding: `mediabunny trim ${start.toFixed(3)}s–${end.toFixed(3)}s out of the source, ${how}, audio dropped${
       blurred ? `, ${blurred}` : ""
     }`,
     // A straight copy is the source's own frames, so the source's own reading of them holds; a
@@ -226,14 +227,19 @@ async function extractStreamedClip(params: ExtractClipParams & { backend: Stream
 }
 
 /** Trims [lo, hi] out of the source video and returns it as an MP4: straight out of the stream when
- * that is what is open, and through ffmpeg.wasm when the bytes are already in the browser. */
+ * that is what is open, and through ffmpeg.wasm when the bytes are already in the browser, unless
+ * their frames are stored turned. */
 export async function extractClip(params: ExtractClipParams): Promise<ExtractedMedia> {
   const { sourceFile, sourceUrl, backend, sourceName, beh, lo, hi, fps, trim = "precise", blur = [], onProgress, signal } = params;
   throwIfInterrupted(signal);
   // Checked before ffmpeg is even loaded: it works out of a virtual filesystem, so it would need
   // the whole container written into memory first, which for a streamed recording means downloading
   // all of it however few frames were selected.
-  if (!sourceFile && backend) return extractStreamedClip({ ...params, backend });
+  //
+  // Nor does ffmpeg get a video whose frames are stored turned. A container can ask for them to be
+  // mirrored as well, which ffmpeg does and mediabunny, which the player goes by, does not. A blur is
+  // placed on what the player shows, so in ffmpeg's picture it would miss what it was put over.
+  if (backend && (!sourceFile || backend.rotation !== 0)) return extractOpenClip({ ...params, backend });
   const ext = (/\.[a-z0-9]+$/i.exec(sourceName) ?? [".mp4"])[0];
   const inName = `in${ext}`;
   const outName = "clip.mp4";
