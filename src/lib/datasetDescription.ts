@@ -6,7 +6,8 @@
 // writes, a second delivery does not get a second copy of any of them; it folds its own
 // `GeneratedBy` entry (BEP028) into whichever is already there, crediting the signed-in archive
 // account as an `Author` too, when there is one, and cross-linking the root and the derivatives file
-// to each other via `DatasetLinks`.
+// to each other via `DatasetLinks`. It only ever adds: nothing a file already says is changed, and one
+// that already says all of this is not written again.
 
 import type { ArchiveConfig } from "@brain-bbqs/ember-client";
 import { findExistingAsset } from "./upload";
@@ -16,6 +17,7 @@ import {
   freshDerivativesDescription,
   freshRootDescription,
   freshSourcedataDescription,
+  isJsonObject,
   mergeAuthor,
   mergeDatasetLinks,
   mergeGeneratedBy,
@@ -54,7 +56,9 @@ async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise
     headers: cfg.accessToken ? { Authorization: `Bearer ${cfg.accessToken}` } : {},
   });
   if (!resp.ok) throw new Error(`Could not read the existing ${path} (HTTP ${resp.status}).`);
-  return (await resp.json()) as DatasetDescription;
+  const doc: unknown = await resp.json();
+  if (!isJsonObject(doc)) throw new Error(`Could not read the existing ${path} (it does not hold a JSON object).`);
+  return doc as DatasetDescription;
 }
 
 /** Reads whichever of the three files the destination dandiset already holds. Left to genuinely fail
@@ -83,7 +87,10 @@ export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promi
  * `DatasetLinks` aliases (see `mergeDatasetLinks`):
  * `clip` and `source` on the root, naming the derivatives directory and sourcedata/rawbids/ directly,
  * and `raw` on the derivatives file, naming its way back to sourcedata/rawbids/, so any of the three
- * can be followed from either of the others without spelling its path out. */
+ * can be followed from either of the others without spelling its path out.
+ *
+ * A file that already holds everything this delivery would add comes back as the very object
+ * `existing` holds, so comparing the two by identity says whether there is anything to write. */
 export function mergedDatasetDescriptions(
   existing: ExistingDatasetDescriptions,
   entry: GeneratedByEntry,

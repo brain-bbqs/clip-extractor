@@ -110,6 +110,9 @@ export interface StubArchiveOptions {
   /** Marks the stubbed dataset's draft description with the phrase that flags a dataset as holding
    * human-subjects data, so the warning banner and the blur tool can be driven without one. */
   humanSubjects?: boolean;
+  /** JSON files the stubbed dataset already holds, by asset path: listed when the app asks what sits
+   * at one of these paths, and served when it downloads what it was told. None by default. */
+  existingFiles?: Record<string, unknown>;
 }
 
 /**
@@ -118,9 +121,13 @@ export interface StubArchiveOptions {
  * check) is @brain-bbqs/test-utils' seedSignedIn, registered after the catch-all below so its
  * routes take precedence; the upload, asset and S3 routes are this app's own.
  */
-export async function stubArchive(page: Page, { humanSubjects = false }: StubArchiveOptions = {}): Promise<StubbedArchive> {
+export async function stubArchive(
+  page: Page,
+  { humanSubjects = false, existingFiles = {} }: StubArchiveOptions = {},
+): Promise<StubbedArchive> {
   const registered: string[] = [];
   const uploaded: Buffer[] = [];
+  const existing = Object.entries(existingFiles).map(([path, content], i) => ({ asset_id: `existing-${i}`, path, content }));
 
   await page.route(API, (route) => {
     const url = route.request().url();
@@ -133,11 +140,17 @@ export async function stubArchive(page: Page, { humanSubjects = false }: StubArc
     if (url.includes("/uploads/u1/complete/")) return json({ complete_url: "https://s3.test/complete", body: "<xml/>" });
     if (url.includes("/uploads/u1/validate/")) return json({ blob_id: "blob-1" });
     if (url.includes("/versions/draft/assets/")) {
-      if (route.request().method() === "GET") return json({ results: [], next: null });
+      if (route.request().method() === "GET") {
+        const asked = new URL(url).searchParams.get("path");
+        const results = existing.filter((file) => file.path === asked).map(({ asset_id, path }) => ({ asset_id, path }));
+        return json({ results, next: null });
+      }
       const { metadata } = JSON.parse(route.request().postData()!) as { metadata: { path: string } };
       registered.push(metadata.path);
       return json({ asset_id: "asset-1", path: metadata.path });
     }
+    const downloaded = existing.find((file) => url.includes(`/assets/${file.asset_id}/download/`));
+    if (downloaded) return json(downloaded.content);
     return json({});
   });
 

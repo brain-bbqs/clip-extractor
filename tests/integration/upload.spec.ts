@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // Drives a real upload against a stubbed archive, to pin down the asset paths every file actually
@@ -13,6 +14,32 @@ import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 // delivery's own directory under derivatives/ and every filename inside it (see lib/bidsPath.ts's
 // derivativesDirectory), which the backreference below holds to the same value.
 const RECORDING = "\\d{17}";
+
+// The entry a delivery signs a `dataset_description.json` with, at whichever version is being tested.
+const GENERATED_BY = {
+  Name: "clip-extractor",
+  Description: "Extracted a trimmed clip or still frame from a source video.",
+  Version: (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version,
+  CodeURL: "https://github.com/brain-bbqs/clip-extractor",
+};
+
+const DESCRIPTION_PATHS = [
+  "dataset_description.json",
+  "derivatives/clip-extractor/dataset_description.json",
+  "sourcedata/rawbids/dataset_description.json",
+];
+
+/** Uploads one frame of a recorded video into the stubbed dataset, to the end. */
+async function uploadFrame(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.locator("#dandisetSingleText")).toContainText("000123");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await seekTo(page, 5);
+  await page.locator("#selectionDescription").fill("Worth sharing with the lab.");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
+}
 
 test("an upload registers the extract, the original and a matching sidecar", async ({ page }) => {
   const { registered, uploaded } = await stubArchive(page);
@@ -88,6 +115,57 @@ test("an upload registers the extract, the original and a matching sidecar", asy
     `https://dandi.emberarchive.org/dandiset/000123/draft/files?location=${encodeURIComponent(directory)}`,
   );
   await expect(status.locator("a")).toHaveAttribute("target", "_blank");
+});
+
+test("an upload adds to a dataset's own description without changing what it says", async ({ page }) => {
+  // Written by somebody else, under a name this app also uses for one of its links.
+  const existing = {
+    Name: "Gerbil family recordings",
+    BIDSVersion: "1.9.0",
+    DatasetType: "raw",
+    License: "CC0-1.0",
+    Authors: ["Someone Else"],
+    GeneratedBy: [{ Name: "other-tool", Version: "2.0.0" }],
+    DatasetLinks: { source: "sourcedata/scanner" },
+  };
+  const { registered, uploaded } = await stubArchive(page, { existingFiles: { "dataset_description.json": existing } });
+  await uploadFrame(page);
+
+  // The two files the dataset did not have yet are still created, after the root's own.
+  expect(registered.slice(-3)).toEqual(DESCRIPTION_PATHS);
+  expect(JSON.parse(uploaded.at(-3)!.toString())).toEqual({
+    ...existing,
+    Authors: ["Someone Else", "ada-lovelace"],
+    GeneratedBy: [{ Name: "other-tool", Version: "2.0.0" }, GENERATED_BY],
+    DatasetLinks: { source: "sourcedata/scanner", clip: "derivatives/clip-extractor" },
+  });
+});
+
+test("an upload leaves descriptions it has nothing to add to alone", async ({ page }) => {
+  const credited = { BIDSVersion: "1.9.0", Authors: ["ada-lovelace"], GeneratedBy: [GENERATED_BY] };
+  const [rootPath, derivativesPath, sourcedataPath] = DESCRIPTION_PATHS;
+  const { registered } = await stubArchive(page, {
+    existingFiles: {
+      [rootPath]: {
+        ...credited,
+        Name: "Gerbil family recordings",
+        DatasetType: "study",
+        DatasetLinks: { clip: "derivatives/clip-extractor", source: "sourcedata/rawbids" },
+      },
+      [derivativesPath]: {
+        ...credited,
+        Name: "Clips of the gerbil family",
+        DatasetType: "derivative",
+        DatasetLinks: { raw: "../../sourcedata/rawbids" },
+      },
+      [sourcedataPath]: { ...credited, Name: "The gerbil family, as recorded", DatasetType: "raw" },
+    },
+  });
+  await uploadFrame(page);
+
+  // Everything else a delivery writes still went up: the frame, the original and a sidecar for each.
+  expect(registered).toHaveLength(4);
+  expect(registered.filter((path) => DESCRIPTION_PATHS.includes(path))).toEqual([]);
 });
 
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {

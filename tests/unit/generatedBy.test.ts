@@ -8,6 +8,7 @@ import {
   mergeDatasetLinks,
   mergeGeneratedBy,
   mergeSourceDataset,
+  type DatasetDescription,
   type SourceDatasetEntry,
 } from "../../src/lib/generatedBy";
 
@@ -15,6 +16,12 @@ const video: SourceDatasetEntry = {
   URL: "https://api-dandi.emberarchive.org/api/dandisets/000479",
   Path: "sub-01/ses-02/beh/mice.mp4",
 };
+
+/** A description as another tool might have left it: `fields` may hold values of a type the field is
+ * not meant to have, which is what a file read out of an archive can always turn out to do. */
+function foreign(fields: Record<string, unknown>): DatasetDescription {
+  return { Name: "000123", BIDSVersion: "1.9.0", DatasetType: "study", ...fields } as DatasetDescription;
+}
 
 describe("buildGeneratedByEntry", () => {
   it("names the tool and a real semver version", () => {
@@ -95,6 +102,21 @@ describe("mergeGeneratedBy", () => {
     const doc = mergeGeneratedBy(existing, entry, freshRootDescription("snippet"));
     expect(doc.GeneratedBy).toEqual([older, entry]);
   });
+
+  it("hands back the very same document once the entry is there, so the caller can tell nothing changed", () => {
+    const existing = foreign({ GeneratedBy: [entry] });
+    expect(mergeGeneratedBy(existing, entry, freshRootDescription("snippet"))).toBe(existing);
+  });
+
+  it.each([{ Name: "other-tool" }, "other-tool", null])("leaves a GeneratedBy that is not a list as it is: %j", (value) => {
+    const existing = foreign({ GeneratedBy: value });
+    expect(mergeGeneratedBy(existing, entry, freshRootDescription("snippet"))).toBe(existing);
+  });
+
+  it("adds beside an empty slot in the list rather than failing on it", () => {
+    const doc = mergeGeneratedBy(foreign({ GeneratedBy: [null] }), entry, freshRootDescription("snippet"));
+    expect(doc.GeneratedBy).toEqual([null, entry]);
+  });
 });
 
 describe("mergeSourceDataset", () => {
@@ -122,6 +144,18 @@ describe("mergeSourceDataset", () => {
     const withVideo = { ...doc, SourceDatasets: [video] };
     expect(mergeSourceDataset(withVideo, otherVideo)).toEqual({ ...doc, SourceDatasets: [video, otherVideo] });
   });
+
+  it.each([{ URL: "https://example.org/dataset" }, "https://example.org/dataset", null])(
+    "leaves a SourceDatasets that is not a list as it is: %j",
+    (value) => {
+      const existing = foreign({ SourceDatasets: value });
+      expect(mergeSourceDataset(existing, video)).toBe(existing);
+    },
+  );
+
+  it("adds beside an empty slot in the list rather than failing on it", () => {
+    expect(mergeSourceDataset(foreign({ SourceDatasets: [null] }), video).SourceDatasets).toEqual([null, video]);
+  });
 });
 
 describe("mergeAuthor", () => {
@@ -142,7 +176,12 @@ describe("mergeAuthor", () => {
 
   it("does not duplicate the same username credited twice", () => {
     const withAuthor = { ...doc, Authors: ["cody"] };
-    expect(mergeAuthor(withAuthor, "cody")).toEqual(withAuthor);
+    expect(mergeAuthor(withAuthor, "cody")).toBe(withAuthor);
+  });
+
+  it.each(["Ada Lovelace", { name: "Ada Lovelace" }, null])("leaves an Authors that is not a list as it is: %j", (value) => {
+    const existing = foreign({ Authors: value });
+    expect(mergeAuthor(existing, "cody")).toBe(existing);
   });
 });
 
@@ -169,11 +208,16 @@ describe("mergeDatasetLinks", () => {
     expect(mergeDatasetLinks(withLink, "clip", "derivatives/clip-extractor")).toBe(withLink);
   });
 
-  it("corrects the alias in place if it somehow pointed somewhere else", () => {
-    const withStaleLink = { ...doc, DatasetLinks: { clip: "derivatives/old-name" } };
-    expect(mergeDatasetLinks(withStaleLink, "clip", "derivatives/clip-extractor")).toEqual({
-      ...doc,
-      DatasetLinks: { clip: "derivatives/clip-extractor" },
-    });
+  it("keeps an alias of the same name that points somewhere else", () => {
+    const withOtherLink = { ...doc, DatasetLinks: { clip: "derivatives/old-name" } };
+    expect(mergeDatasetLinks(withOtherLink, "clip", "derivatives/clip-extractor")).toBe(withOtherLink);
   });
+
+  it.each(["derivatives/clip-extractor", ["derivatives/clip-extractor"], null])(
+    "leaves a DatasetLinks that is not an object as it is: %j",
+    (value) => {
+      const existing = foreign({ DatasetLinks: value });
+      expect(mergeDatasetLinks(existing, "clip", "derivatives/clip-extractor")).toBe(existing);
+    },
+  );
 });
