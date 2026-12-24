@@ -10,6 +10,8 @@ browser cannot be asked to record, all of them the way a phone stores what it fi
   uneven frame rate. The frames are blue with a red block in the top left corner, so a player that
   follows the instruction shows a tall picture with the block in the top *right* corner. VP9 rather
   than a phone's own codec, because every build of Chromium can decode it.
+- `late.mp4`: the same frames at a steady rate, except that one starts a thousandth of a second after
+  it is due, as happens when a file's clock rounds it. The app goes by the rate in such a file.
 - `mirrored.mp4`: the same frames, to be turned and then mirrored. mediabunny, which the player reads
   a file with, turns them and leaves the mirroring out, so the player shows the picture it shows for
   `portrait.mp4`. ffmpeg does both, which puts the block in the top *left* corner.
@@ -26,6 +28,8 @@ WIDTH, HEIGHT = 128, 72
 SOURCE = f"color=c=0x2040c0:s={WIDTH}x{HEIGHT}:r=10,drawbox=x=0:y=0:w=32:h=24:color=0xe02020:t=fill"
 # Frames land up to three hundredths of a second off an even tenth, as a phone's do.
 UNEVEN = "settb=1/1000,setpts=N*100+mod(N*17\\,4)*10"
+# Frame 3 is the late one: the app checks the rate against a few of the others, frame 2 among them.
+LATE = "settb=1/1000,setpts=N*100+eq(N\\,3)"
 
 
 def ffmpeg(*args: str) -> None:
@@ -35,12 +39,12 @@ def ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-v", "error", "-y", *options, "-fflags", "+bitexact", output], check=True)
 
 
-def write_oriented(path: Path, picture: str, *request: str) -> None:
+def write_oriented(path: Path, picture: str, *request: str, timing: str = UNEVEN) -> None:
     """The frames are encoded first and the `request` to turn or flip them added by copying them, since
     ffmpeg does as it is asked itself when it re-encodes a file that carries one."""
     unrotated = path.with_suffix(".tmp.mp4")
     ffmpeg(
-        *("-f", "lavfi", "-i", f"{picture},format=yuv420p,{UNEVEN}", "-frames:v", str(FRAMES)),
+        *("-f", "lavfi", "-i", f"{picture},format=yuv420p,{timing}", "-frames:v", str(FRAMES)),
         *("-fps_mode", "vfr", "-enc_time_base", "1/1000", "-video_track_timescale", "1000"),
         *("-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", str(unrotated)),
     )
@@ -60,6 +64,7 @@ if __name__ == "__main__":
     here = Path(__file__).parent
     # All are opened by tests/integration/phoneVideo.spec.ts.
     write_oriented(here / "portrait.mp4", SOURCE, "-display_rotation:v:0", "-90")
+    write_oriented(here / "late.mp4", SOURCE, "-display_rotation:v:0", "-90", timing=LATE)
     write_oriented(here / "mirrored.mp4", SOURCE, "-display_rotation:v:0", "-90", "-display_hflip:v:0")
     write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock", "-display_vflip:v:0")
     write_hevc(here / "hevc.mov")

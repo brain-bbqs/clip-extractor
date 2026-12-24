@@ -35,7 +35,7 @@ const harness = vi.hoisted(() => ({
   statsTarget: null as number | null,
   track: null as unknown,
   disposed: 0,
-  /** Timestamps `getSample()` was called with. */
+  /** Timestamps of the frames `getSample()` handed back. */
   sampled: [] as number[],
   /** Windows `samples()` was called with. */
   windows: [] as { start: number; end: number }[],
@@ -76,6 +76,11 @@ const harness = vi.hoisted(() => ({
 function reportRead(bytes: number): void {
   if (!bytes) return;
   for (const listener of harness.readListeners) listener({ start: 0, end: bytes });
+}
+
+/** The last frame to start at or before `timestamp`, which is how mediabunny looks one up. */
+function lastFrameBy(timestamp: number): number | undefined {
+  return harness.timestamps.filter((t) => t <= timestamp + 1e-9).sort((a, b) => b - a)[0];
 }
 
 function sample(timestamp: number): FakeSample {
@@ -134,12 +139,11 @@ vi.mock("mediabunny", () => {
         const first = harness.timestamps[0];
         return Promise.resolve(first === undefined ? null : { timestamp: first });
       }
-      /** The last packet at or before `timestamp`, which is what mediabunny's does. */
       getPacket(timestamp: number): Promise<{ timestamp: number } | null> {
         // A container with nothing to seek by walks to the packet instead, which is what the bytes
         // reported here stand for.
         reportRead(harness.bytesPerPacket);
-        const at = harness.timestamps.filter((t) => t <= timestamp + 1e-9).sort((a, b) => b - a)[0];
+        const at = lastFrameBy(timestamp);
         return Promise.resolve(at === undefined ? null : { timestamp: at });
       }
       getKeyPacket(timestamp: number): Promise<{ timestamp: number } | null> {
@@ -183,9 +187,10 @@ vi.mock("mediabunny", () => {
     },
     VideoSampleSink: class {
       getSample(timestamp: number): Promise<FakeSample | null> {
-        harness.sampled.push(timestamp);
-        const known = harness.timestamps.some((t) => Math.abs(t - timestamp) < 1e-9);
-        return Promise.resolve(known ? sample(timestamp) : null);
+        const at = lastFrameBy(timestamp);
+        if (at === undefined) return Promise.resolve(null);
+        harness.sampled.push(at);
+        return Promise.resolve(sample(at));
       }
       async *samples(start: number, end: number): AsyncGenerator<FakeSample> {
         harness.windows.push({ start, end });
@@ -290,6 +295,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** Ten frames at 10fps, but for frame 3, which the file's own clock starts a little after the 0.3 the
+ * rate gives it, when the last frame to have started is frame 2. It is not one of the frames the rate
+ * is checked against, so the rate is what the backend goes by. */
+function startFrame3Late(): void {
+  harness.timestamps = [0, 0.1, 0.2, 0.301, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+  harness.metadataDuration = 1;
+}
 
 async function open(): Promise<StreamingVideoBackend> {
   const backend = await openStreamingBlob(new Blob([]));
@@ -517,6 +530,14 @@ describe("StreamingVideoBackend.getFrame", () => {
     expect(harness.sampled).toEqual([0.2]);
   });
 
+  it("decodes that frame and not the one before, though the file starts it later than the rate does", async () => {
+    startFrame3Late();
+    const backend = await open();
+    expect(await backend.getFrameTimes()).toBeNull();
+    await backend.getFrame(3);
+    expect(harness.sampled).toEqual([0.301]);
+  });
+
   it("serves a frame it already holds without decoding it again", async () => {
     const backend = await open();
     const first = await backend.getFrame(1);
@@ -728,6 +749,24 @@ describe("StreamingVideoBackend.extractRange", () => {
     const result = await backend.extractRange(1, 2, { precise: true });
     expect(result.start).toBe(0.1);
     expect(result.end).toBeCloseTo(0.25, 9);
+  });
+
+  it("starts a precise cut on the selection's first frame, though the file starts it later than the rate does", async () => {
+    startFrame3Late();
+    const backend = await open();
+    expect(await backend.getFrameTimes()).toBeNull();
+    const result = await backend.extractRange(3, 5, { precise: true });
+    const config = harness.conversionOptions as unknown as ConversionConfig;
+    expect(config.trim.start).toBe(0.301);
+    expect(result.start).toBe(0.301);
+    expect(result.end).toBeCloseTo(0.55, 9);
+  });
+
+  it("looks for a fast cut's keyframe from there too, since that frame may be the one", async () => {
+    startFrame3Late();
+    const backend = await open();
+    await backend.extractRange(3, 5, { precise: false });
+    expect(harness.keyPacketAsked).toEqual([0.301]);
   });
 
   it("copies a fast cut from the keyframe at or before the selection", async () => {

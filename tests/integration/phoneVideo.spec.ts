@@ -96,6 +96,7 @@ test("a portrait phone video plays upright, and a frame saved from it is upright
 for (const [source, name] of [
   ["picked", "portrait.mp4"],
   ["streamed", "portrait.mp4"],
+  ["picked", "late.mp4"],
   ["picked", "mirrored.mp4"],
   ["picked", "flipped.mp4"],
 ] as const) {
@@ -123,8 +124,8 @@ for (const [source, name] of [
     await expect.poll(() => colorAt(page, BLURRED)).toMatch(/^neither/);
     expect(await colorAt(page, IN_BLOCK)).toBe("red");
 
-    // Six of the ten frames, which are not evenly spaced.
-    for (const [field, frame] of Object.entries({ "#inVal": "2", "#outVal": "7" })) {
+    // Six of the ten frames, which are not evenly spaced. The first is the one that is late in late.mp4.
+    for (const [field, frame] of Object.entries({ "#inVal": "3", "#outVal": "8" })) {
       await page.locator(field).fill(frame);
       await page.locator(field).press("Enter");
     }

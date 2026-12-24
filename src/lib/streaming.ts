@@ -201,11 +201,16 @@ export interface FrameIndex {
   readonly fps: number;
   /** The presentation timestamp of a frame. */
   time(index: number): number;
+  /** The time to ask the container for a frame at. mediabunny answers with the last frame that starts
+   * at or before the time it is asked about, and a time worked out from the rate can fall just short
+   * of the frame it is for: a file's own clock may have rounded that frame to a tick later. */
+  seekTime(index: number): number;
   /** The timestamp window covering frames `lo..hi`, as mediabunny's sample iterators take it: the
    * end is exclusive, so it runs half a frame past the last one. */
   window(lo: number, hi: number): { start: number; end: number };
   /** The same for frames `lo..hi` counted in the order they are shown, which is how the player counts
-   * them and so what a selection is made in, holding those frames and no others. */
+   * them and so what a selection is made in, holding those frames and no others. It starts at the first
+   * one's `seekTime`, which is not always where that frame itself starts. */
   shownWindow(lo: number, hi: number): { start: number; end: number };
   /** The frame within `lo..hi` a decoded sample belongs to, or null when none of them does. */
   indexAt(timestamp: number, lo: number, hi: number): number | null;
@@ -225,14 +230,18 @@ export function fpsFromSpan(count: number, span: number): number | null {
 /** Frames at a fixed interval: frame `i` is at `first + i / fps`, and no list of them is kept. */
 export function constantRateIndex(first: number, fps: number, count: number): FrameIndex {
   const time = (index: number): number => first + index / fps;
+  // Half a frame on is as far as the file was allowed to stray from the rate either way (see
+  // `modelHolds`).
+  const seekTime = (index: number): number => time(index) + 1 / (2 * fps);
   const window = (lo: number, hi: number) => ({ start: time(lo), end: time(hi) + 1 / (2 * fps) });
   return {
     count,
     fps,
     time,
+    seekTime,
     window,
     // Frames are indexed in the order they are shown here.
-    shownWindow: window,
+    shownWindow: (lo, hi) => ({ ...window(lo, hi), start: seekTime(lo) }),
     indexAt: (timestamp, lo, hi) => {
       const index = Math.round((timestamp - first) * fps);
       return index >= lo && index <= hi ? index : null;
@@ -260,6 +269,8 @@ export function enumeratedIndex(times: number[]): FrameIndex {
     count: times.length,
     fps,
     time: (index) => times[index],
+    // Read out of the file, so exactly where the frame starts.
+    seekTime: (index) => times[index],
     window: (lo, hi) => {
       let start = Infinity;
       let end = -Infinity;
@@ -274,8 +285,9 @@ export function enumeratedIndex(times: number[]): FrameIndex {
     shownWindow: (lo, hi) => {
       shown ??= [...times].sort((a, b) => a - b);
       const last = shown[hi];
-      // Uneven frames can sit closer together than the nudge, which would let the next one in.
-      const next = shown.at(hi + 1) ?? Infinity;
+      // Uneven frames can sit closer together than the nudge, which would let the next one in. One
+      // that shares the last frame's timestamp comes along: no window can hold one without the other.
+      const next = shown.find((t) => t > last) ?? Infinity;
       return { start: shown[lo], end: Math.min(last + nudge, (last + next) / 2) };
     },
     indexAt: (timestamp, lo, hi) => {
@@ -638,8 +650,12 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     // Frames can only be copied over untouched from a point the decoder can start at; anything else
     // (a frame-exact cut, or a blur to draw in) has to be re-encoded.
     const transcoded = options.precise || !!options.process;
-    const { start: wanted, end } = this.index.shownWindow(first, last);
-    const keyPacket = transcoded ? null : await new EncodedPacketSink(this.track).getKeyPacket(wanted, { metadataOnly: true });
+    const { start: seek, end } = this.index.shownWindow(first, last);
+    const packets = new EncodedPacketSink(this.track);
+    // Where the first frame really starts. mediabunny begins a cut with the last frame at or before the
+    // time it is given, so a time that falls a tick short would bring in the frame before as well.
+    const wanted = (await packets.getPacket(seek, { metadataOnly: true }))?.timestamp ?? seek;
+    const keyPacket = transcoded ? null : await packets.getKeyPacket(wanted, { metadataOnly: true });
     const start = keyPacket?.timestamp ?? wanted;
     const blob = await this.convert({ start, end }, { forceTranscode: transcoded, process: options.process }, options, "trimmed");
     if (!blob.size) throw new Error("Trimming produced an empty clip; try a different selection");
@@ -736,7 +752,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     // Reached either directly or after waiting on a read-ahead, which is long enough for the video
     // to have been closed out from under it.
     if (this.closed) return;
-    const sample = await this.sink.getSample(this.index.time(index));
+    const sample = await this.sink.getSample(this.index.seekTime(index));
     if (!sample) return;
     try {
       await this.keep(index, sample);
