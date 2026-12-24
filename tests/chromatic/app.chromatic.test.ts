@@ -27,6 +27,9 @@ forEachViewport(test, "Main page - signed in, with an upload destination to pick
   await expect(page.locator("#view")).toBeVisible();
   // The link parks the playhead on frame 12, and the caption only says so once that frame is drawn.
   await expect(page.locator("#overlayInfo")).toContainText("frame 12");
+  // The "Loading…" message outlasts that by a moment, and it names the size of the mock recording, which
+  // depends on the browser that encodes it.
+  await expect(page.locator("#stageBusy")).toBeHidden();
   await expect(page.locator("#oauthSignedIn")).toBeVisible();
   await expect(page.locator("#dandisetId")).toBeVisible();
   await expect(page.locator("#dandisetId option")).toHaveCount(2);
