@@ -44,6 +44,15 @@ async function saveable(page: Page): Promise<void> {
   await expect(page.locator("#btnDownload")).toBeEnabled();
 }
 
+test("a long subject ID wraps in the note that shows it, on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 800 });
+  await page.goto("/?test&mock_video");
+  await video(page);
+  await page.locator("#subjectId").fill("Cohort 3, cage 12, left ear tag 0457, male, second litter");
+  await expect(page.locator("#subjectNote")).toContainText("sub-Cohort3cage12");
+  await expectNoHorizontalOverflow(page);
+});
+
 for (const { link, ready } of STATES) {
   for (const width of PHONE_WIDTHS) {
     test(`${link} fits a ${width}px-wide phone without a sideways scroll`, async ({ page }) => {

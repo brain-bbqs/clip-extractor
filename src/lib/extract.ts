@@ -17,7 +17,7 @@ import type { PoseModel, SleapVideoBackend, TrimMode } from "./types";
 // upload). Snippets go through ffmpeg.wasm; a single frame is re-decoded onto an offscreen canvas
 // so the saved image carries no player overlay.
 
-/** One extracted file, before it has a name. What it is called (see `clipFileName` and the others
+/** One extracted file, before it has a name. What it is called (see `mediaFileName` and the others
  * below) is the business of the delivery it goes out with: the subject, the session and the delivery's
  * own stamp are all in the name and none of them is in the pixels, so one extraction can serve two
  * deliveries that call it different things. */
@@ -63,13 +63,10 @@ export interface AssetEntities {
   beh: BehEntities;
 }
 
-export function clipFileName(beh: BehEntities): string {
-  const { suffix, ext } = SELECTION_KINDS.snippet;
-  return behFilename(beh, { suffix, ext });
-}
-
-export function frameFileName(beh: BehEntities): string {
-  const { suffix, ext } = SELECTION_KINDS.frame;
+/** The extracted selection itself, a snippet or a frame: the delivery's primary output, so its name
+ * carries nothing beyond the entities every file of the delivery shares. */
+export function mediaFileName(beh: BehEntities, mode: SelectionKind): string {
+  const { suffix, ext } = SELECTION_KINDS[mode];
   return behFilename(beh, { suffix, ext });
 }
 

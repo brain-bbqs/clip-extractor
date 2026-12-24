@@ -86,10 +86,15 @@ async function listSubjectFolders(cfg: ArchiveConfig): Promise<string[]> {
 
 /** Reads what the destination dandiset already says about its participants. A failed read throws, for
  * the reason `readExistingDatasetDescriptions` gives: taking it for "nothing there yet" would replace a
- * whole table with one row. */
-export async function readExistingParticipants(cfg: ArchiveConfig): Promise<ExistingParticipants> {
-  const [table, columns, subjects] = await Promise.all([
-    readExistingAsset(cfg, PARTICIPANTS_TABLE_PATH).then((resp) => resp && resp.text()),
+ * whole table with one row.
+ *
+ * `details` is what this delivery has to record. With nothing to record and no table to keep complete
+ * nothing will be written either, so nothing else is read: an upload with blank fields must not fail
+ * over an answer it has no use for. */
+export async function readExistingParticipants(cfg: ArchiveConfig, details: ParticipantDetails | null): Promise<ExistingParticipants> {
+  const table = await readExistingAsset(cfg, PARTICIPANTS_TABLE_PATH).then((resp) => resp && resp.text());
+  if (table === null && !details) return NO_PARTICIPANTS;
+  const [columns, subjects] = await Promise.all([
     readExistingAsset(cfg, PARTICIPANTS_COLUMNS_PATH).then((resp) => resp && (resp.json() as Promise<Record<string, unknown>>)),
     listSubjectFolders(cfg),
   ]);

@@ -124,10 +124,6 @@ test("an upload leaves a participants table alone that it has nothing to add to,
   await stubExisting(page, { [TABLE]: "participant_id\tspecies\tsex\nsub-M01\tMus musculus\tF\n", [COLUMNS]: JSON.stringify(described) }, [
     "sub-M01",
   ]);
-  const warnings: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "warning") warnings.push(message.text());
-  });
 
   await page.goto("/");
   await expect(page.locator("#dandisetSingleText")).toContainText("000123");
@@ -138,7 +134,12 @@ test("an upload leaves a participants table alone that it has nothing to add to,
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
 
   expect(registered.filter((path) => path.includes("participants"))).toEqual([]);
-  expect(warnings.filter((text) => text.includes("another sex for sub-M01"))).toHaveLength(1);
+  // Said on the page, by the one line that reports the upload, and gone with it.
+  await expect(page.locator("#uploadStatus .status-warning")).toHaveText([
+    `${TABLE} already records another sex for sub-M01; the recorded one was kept.`,
+  ]);
+  await page.locator("#subjectSex").selectOption("Female");
+  await expect(page.locator("#uploadStatus")).toBeEmpty();
 });
 
 test("an upload that names nobody still gets its row in a participants table the dataset keeps", async ({ page }) => {
@@ -171,16 +172,23 @@ test("a video from the archive shows the subject its path names, read-only", asy
   expect(entries.find((entry) => entry.path === TABLE)?.text).toBe("participant_id\tspecies\tsex\nsub-01\tDanio rerio\tn/a\n");
 });
 
-test("what is typed about a subject goes with the video it was typed for", async ({ page }) => {
-  await page.goto("/");
-  await describeFrame(page);
-  await page.locator("#subjectId").fill("M01");
-  await page.locator("#subjectSex").selectOption("Female");
-  await page.locator("#subjectSpecies").fill("Mus musculus");
+for (const [how, leave] of [
+  ["closed by Change video", (page: Page) => page.locator("#btnChangeVideo").click()],
+  // As the pose card's drop zone allows, which takes a video too.
+  ["opened over", async () => {}],
+] as const) {
+  test(`what is typed about a subject goes with the video it was typed for, once that is ${how}`, async ({ page }) => {
+    await page.goto("/");
+    await describeFrame(page);
+    await page.locator("#subjectId").fill("M01");
+    await page.locator("#subjectSex").selectOption("Female");
+    await page.locator("#subjectSpecies").fill("Mus musculus");
 
-  await page.locator("#btnChangeVideo").click();
-  await loadRecordedVideo(page, "another.webm");
-  await expect(page.locator("#subjectId")).toHaveValue("");
-  await expect(page.locator("#subjectSex")).toHaveValue("");
-  await expect(page.locator("#subjectSpecies")).toHaveValue("");
-});
+    await leave(page);
+    await loadRecordedVideo(page, "another.webm");
+    await expect(page.locator("#loadedSourceName")).toHaveText("another.webm");
+    await expect(page.locator("#subjectId")).toHaveValue("");
+    await expect(page.locator("#subjectSex")).toHaveValue("");
+    await expect(page.locator("#subjectSpecies")).toHaveValue("");
+  });
+}

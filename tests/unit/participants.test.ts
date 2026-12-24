@@ -150,6 +150,7 @@ describe("mergedParticipants, on participants.json", () => {
 });
 
 describe("readExistingParticipants", () => {
+  const DETAILS = { sex: "F", species: null } as const;
   const fetchMock = vi.fn<typeof fetch>();
   beforeEach(() => vi.stubGlobal("fetch", fetchMock));
   afterEach(() => {
@@ -179,7 +180,7 @@ describe("readExistingParticipants", () => {
         ],
       }),
     );
-    await expect(readExistingParticipants(cfg)).resolves.toEqual({
+    await expect(readExistingParticipants(cfg, null)).resolves.toEqual({
       table: "participant_id\nsub-1\n",
       columns: { age: {} },
       subjects: ["sub-1", "sub-unknown"],
@@ -188,18 +189,28 @@ describe("readExistingParticipants", () => {
 
   it("finds nothing in a dataset this app has not written to, whose folder the archive answers 404 for", async () => {
     serve({}, () => Response.json({ detail: "Specified path not found." }, { status: 404 }));
-    await expect(readExistingParticipants(cfg)).resolves.toEqual({ table: null, columns: null, subjects: [] });
+    await expect(readExistingParticipants(cfg, DETAILS)).resolves.toEqual({ table: null, columns: null, subjects: [] });
+  });
+
+  it("asks for nothing more once there is no table and nothing to record", async () => {
+    // The answer that would fail the upload, were it asked for.
+    serve({}, () => new Response("", { status: 500 }));
+    await expect(readExistingParticipants(cfg, null)).resolves.toEqual(NO_PARTICIPANTS);
+    expect(vi.mocked(findExistingAsset).mock.calls.map(([, path]) => path)).toEqual([PARTICIPANTS_TABLE_PATH]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("throws on any other failure rather than taking it for an empty dataset", async () => {
     serve({}, () => new Response("", { status: 500 }));
-    await expect(readExistingParticipants(cfg)).rejects.toThrow(ApiError);
+    await expect(readExistingParticipants(cfg, DETAILS)).rejects.toThrow(ApiError);
+    serve({ [PARTICIPANTS_TABLE_PATH]: "participant_id\n" }, () => new Response("", { status: 500 }));
+    await expect(readExistingParticipants(cfg, null)).rejects.toThrow(ApiError);
 
     serve({}, () => Response.json({ results: [] }));
     vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: PARTICIPANTS_TABLE_PATH } as Asset);
     fetchMock.mockImplementation(async (input) =>
       String(input).includes("/download/") ? new Response("", { status: 503 }) : Response.json({ results: [] }),
     );
-    await expect(readExistingParticipants(cfg)).rejects.toThrow(/503/);
+    await expect(readExistingParticipants(cfg, null)).rejects.toThrow(/503/);
   });
 });

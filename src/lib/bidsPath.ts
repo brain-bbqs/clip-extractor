@@ -27,9 +27,9 @@
 //     runs of clip-extractor over the same subject/session produce two different clips, so those get
 //     their own `date-<label>_time-<label>/` directory: separate entities, the same spelling the
 //     pre-BIDS directory layout used.
-//   - `sub-unknown` (the source names no subject at all: a video dropped straight from disk) means
-//     there is nothing else tying two such deliveries apart in `derivatives`, so that tree keeps the
-//     compact `recording-<label>/` directory instead. `sourcedata` stays undisambiguated even here:
+//   - `sub-unknown` (neither the source's own path nor the visitor named a subject) means there is
+//     nothing else tying two such deliveries apart in `derivatives`, so that tree keeps the compact
+//     `recording-<label>/` directory instead. `sourcedata` stays undisambiguated even here:
 //     nothing identifies one locally dropped file from another either, so it is not a case this app
 //     tries to tell apart at all: same overwrite-not-duplicate treatment as the known-subject case.
 //

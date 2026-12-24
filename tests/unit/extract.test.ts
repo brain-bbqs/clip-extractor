@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   bundleFileName,
-  clipFileName,
   extractClip,
   extractFrame,
   extractOverlay,
-  frameFileName,
+  mediaFileName,
   overlayFileName,
   sidecarFileName,
 } from "../../src/lib/extract";
@@ -29,19 +28,17 @@ vi.mock("../../src/lib/ffmpeg", () => ({
 const beh: BehEntities = { sub: "mice", ses: null, known: false, recording: "20260810012356482", date: "20260810", time: "012356" };
 const behWithSession: BehEntities = { ...beh, sub: "1", ses: "2" };
 
-describe("clipFileName", () => {
+describe("mediaFileName", () => {
   it("names a snippet in BEP047 entity style, with the delivery's own recording- entity", () => {
-    expect(clipFileName(beh)).toBe("sub-mice_recording-20260810012356482_video.mp4");
+    expect(mediaFileName(beh, "snippet")).toBe("sub-mice_recording-20260810012356482_video.mp4");
   });
 
   it("includes the session entity when there is one", () => {
-    expect(clipFileName(behWithSession)).toBe("sub-1_ses-2_recording-20260810012356482_video.mp4");
+    expect(mediaFileName(behWithSession, "snippet")).toBe("sub-1_ses-2_recording-20260810012356482_video.mp4");
   });
-});
 
-describe("frameFileName", () => {
   it("names a single frame with BEP047's still-image suffix", () => {
-    expect(frameFileName(beh)).toBe("sub-mice_recording-20260810012356482_image.png");
+    expect(mediaFileName(beh, "frame")).toBe("sub-mice_recording-20260810012356482_image.png");
   });
 });
 
@@ -69,7 +66,7 @@ describe("overlayFileName", () => {
   });
 
   it("shares every entity with the plain extract it renders, differing only in desc-", () => {
-    const plain = frameFileName(beh);
+    const plain = mediaFileName(beh, "frame");
     expect(overlayFileName(beh, "frame")).toBe(plain.replace("_image.png", "_desc-overlay_image.png"));
   });
 });

@@ -79,6 +79,14 @@ button.primary:hover:not(:disabled) {
 .hint.stopped {
   color: var(--warn);
 }
+/* What a delivery that worked still left undone, a line each under its outcome. */
+.status-warning {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--warn);
+  /* It names an asset path and a subject, either of which can be wider than a phone. */
+  overflow-wrap: anywhere;
+}
 
 /* Centered toggle rows (source picker and video/frame selector) */
 .toggle-row {
@@ -203,7 +211,8 @@ input[type="checkbox"].switch:checked::after {
   display: flex;
   gap: 0.5rem;
 }
-input[type="url"] {
+/* The app's text fields: this pane's address, and the subject's ID and species further down. */
+input:is([type="url"], [type="text"]) {
   flex: 1;
   min-width: 0;
   font: inherit;
@@ -1150,15 +1159,8 @@ img.seg-icon {
   gap: 0.4rem 0.75rem;
   margin-bottom: 1.25rem;
 }
-/* The look of the shared `select`, which there is no shared text field to go with. */
 .subject-fields input {
   width: 100%;
-  font: inherit;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
 }
 /* A select left to itself comes out a little shorter than a text field of the same font and padding. */
 .subject-fields :is(input, select) {
@@ -1176,6 +1178,7 @@ img.seg-icon {
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 0;
+  overflow-wrap: anywhere;
   min-height: 1.3em;
 }
 @media (max-width: 600px) {

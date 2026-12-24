@@ -177,8 +177,8 @@ interface AppState {
    * dandiset, its path within it, and the blob its bytes are stored as. Null for a locally dropped
    * file or an arbitrary streamed URL, neither of which the archive has any of this for. The path is
    * where a delivery's `sub-`/`ses-` entities come from (see lib/bidsPath.ts's behEntities; one that
-   * names none falls back to `sub-unknown`), and the whole of it is what the derivatives
-   * `SourceDatasets` records (see lib/provenance.ts's `buildSourceDatasetEntry`). */
+   * names no subject falls back to the ID the visitor typed, then to `sub-unknown`), and the whole of
+   * it is what the derivatives `SourceDatasets` records (see lib/provenance.ts's `buildSourceDatasetEntry`). */
   sourceArchive: ArchiveSource | null;
   cur: number;
   inF: number | null;
@@ -571,6 +571,9 @@ async function loadVideo(
     // Another recording puts something else under them, so they are dropped rather than carried
     // over onto a frame nobody has looked at.
     blurTool.clearRegions();
+    // So is whoever the last video showed: a recording can be opened over another without Change
+    // video, and the first one's subject would name this one's files and be recorded with them.
+    subjectFields.clear();
     forgetReadAhead();
     dropProxy();
     els.view.width = state.width;
@@ -1478,6 +1481,18 @@ function setStatusLink(el: HTMLElement, message: string, href: string, linkText:
   applyHintClass(el, cls);
 }
 
+/** Adds a line per warning under an outcome, for what a delivery that worked still left undone. They
+ * go with the outcome when it is retired, being part of it. */
+function appendStatusWarnings(el: HTMLElement, warnings: string[]): void {
+  for (const warning of warnings) {
+    const line = document.createElement("span");
+    line.className = "status-warning";
+    line.textContent = warning;
+    el.append(line);
+    log(warning, "warn");
+  }
+}
+
 /** True while a status line is showing a finished delivery's outcome (where the bundle was saved,
  * where the upload landed, or why one failed) rather than a caption about what to do next. Those
  * are the only lines worth keeping: everything else is recomputed on any UI change. */
@@ -1678,7 +1693,6 @@ const { assembleSelection } = createSelectionAssembler(els, {
   apiRoot: () => currentConfig().api,
   username: () => destination.user()?.username ?? null,
   sourceIsMock: () => testInjection?.mockVideoFrames != null || testInjection?.mockVideoLongSeconds != null,
-  warn: (message) => log(message, "warn"),
 });
 
 function reportUploadStep(label: string, step: string, fraction: number): void {
@@ -1773,7 +1787,7 @@ async function runUpload(): Promise<void> {
   // dataset the moment the archive validates them) so the count is what the outcome line reports.
   let registered = 0;
   try {
-    const { directories } = await assembleSelection({
+    const { directories, warnings } = await assembleSelection({
       backend,
       signal,
       onReady: async () => {
@@ -1787,7 +1801,7 @@ async function runUpload(): Promise<void> {
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
-      existingParticipants: () => readExistingParticipants(currentConfig()),
+      existingParticipants: (details) => readExistingParticipants(currentConfig(), details),
       // Silent once Stop has been pressed, for the same reason the save route's is.
       onProgress: (message, fraction) => {
         if (signal.aborted) return;
@@ -1812,6 +1826,7 @@ async function runUpload(): Promise<void> {
       "click here to view and share",
       "ok",
     );
+    appendStatusWarnings(els.uploadStatus, warnings);
     log(`Upload complete: ${directories.derivatives}/`, "ok");
   } catch (e) {
     // Back on offer: an upload that failed, or one the visitor stopped, is worth pressing again.

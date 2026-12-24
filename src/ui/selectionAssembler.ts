@@ -13,11 +13,10 @@ import {
 } from "../lib/datasetDescription";
 import { deliveryDirectories, type DeliveryDirectories, type SelectionKind } from "../lib/delivery";
 import {
-  clipFileName,
   extractClip,
   extractFrame,
   extractOverlay,
-  frameFileName,
+  mediaFileName,
   overlayFileName,
   sidecarFileName,
   type AssetEntities,
@@ -92,8 +91,6 @@ export interface SelectionAssemblerHost {
   username: () => string | null;
   /** Whether the open video is a `?test` mock rather than a real recording. */
   sourceIsMock: () => boolean;
-  /** Reports something a delivery left alone that the visitor may have expected it to change. */
-  warn: (message: string) => void;
 }
 
 export interface SelectionAssembler {
@@ -129,8 +126,9 @@ export interface AssembleParams {
    * than replacing whatever another pipeline already recorded there. Omitted for a saved bundle,
    * which has no archive to read one from: its three files are always written fresh. */
   existingDescriptions?: () => Promise<ExistingDatasetDescriptions>;
-  /** The same for the participants table (see lib/participants.ts). */
-  existingParticipants?: () => Promise<ExistingParticipants>;
+  /** The same for the participants table (see lib/participants.ts), told what this delivery has to
+   * record in it. */
+  existingParticipants?: (details: ParticipantDetails | null) => Promise<ExistingParticipants>;
   deliver: DeliverFile;
   onProgress: ExtractProgress;
   /** The running delivery's interrupt (see @brain-bbqs/utils): handed to every step, and read again
@@ -141,6 +139,10 @@ export interface AssembleParams {
 export interface AssembledSelection {
   directories: DeliveryDirectories;
   createdAt: Date;
+  /** What the delivery left as it found it although the visitor said otherwise, for the outcome line to
+   * say: they are the one who can tell which is right. Always empty for a saved bundle, which has
+   * nothing already there to disagree with. */
+  warnings: string[];
 }
 
 /**
@@ -385,9 +387,9 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
   }
 
   /** Serializes `doc` and hands it to `deliver` as a JSON asset at `path`, hashing it on the way like
-   * every other file. Every JSON a delivery writes (the extract's own sidecar, the companions', and
-   * the three `dataset_description.json` files) goes out through here, so all of them are written
-   * with the same two-space indentation and the same content type. */
+   * every other file. Every JSON a delivery writes (the extract's own sidecar, the companions',
+   * `participants.json` and the three `dataset_description.json` files) goes out through here, so all
+   * of them are written with the same two-space indentation and the same content type. */
   async function deliverJson(
     deliver: DeliverFile,
     path: string,
@@ -415,7 +417,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
   /** Lists this delivery's subject in the dataset's participants table (see lib/participants.ts), once
    * there is something to say about it. A dataset that keeps such a table gets a row for a subject
-   * nothing was said about as well, since it has to name every subject it holds files of. */
+   * nothing was said about as well, since it has to name every subject it holds files of. Hands back
+   * what the table was left saying otherwise. */
   async function deliverParticipants(
     deliver: DeliverFile,
     participantId: string,
@@ -423,14 +426,14 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     existing: ExistingParticipants,
     onProgress: ExtractProgress,
     signal: AbortSignal,
-  ): Promise<void> {
-    if (!details && existing.table === null) return;
+  ): Promise<string[]> {
+    if (!details && existing.table === null) return [];
     const { table, columns, warnings } = mergedParticipants(existing, participantId, details);
-    warnings.forEach(host.warn);
     if (table !== null) {
       await deliverText(deliver, PARTICIPANTS_TABLE_PATH, "the participants table", table, "text/tab-separated-values", onProgress, signal);
     }
     if (columns) await deliverJson(deliver, PARTICIPANTS_COLUMNS_PATH, "the participants table's columns", columns, onProgress, signal);
+    return warnings;
   }
 
   /** Hashes one file for delivery, reporting progress on whichever route's status line is listening.
@@ -479,7 +482,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
     // The extracted selection goes first: it is the point of the delivery, and the original, which
     // can be orders of magnitude larger, is a recommended companion, not a prerequisite for it.
-    const mediaPath = behAssetPath(directories.derivatives, kind === "frame" ? frameFileName(beh) : clipFileName(beh));
+    const mediaPath = behAssetPath(directories.derivatives, mediaFileName(beh, kind));
     await deliver({ blob: media.blob, path: mediaPath, contentType: media.mime, label: `the ${kind}`, digest: mediaDigest });
 
     await deliverOverlay(deliver, directories.derivatives, mediaPath, entities, backend, blur, onProgress, signal);
@@ -501,8 +504,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // Read before it is written for the same reason the descriptions below are, and written ahead of
     // them: they say what the dataset is, and this is still part of what is in it.
     throwIfInterrupted(signal);
-    const participants = (await params.existingParticipants?.()) ?? NO_PARTICIPANTS;
-    await deliverParticipants(deliver, `sub-${beh.sub}`, subjectDetails, participants, onProgress, signal);
+    const participants = (await params.existingParticipants?.(subjectDetails)) ?? NO_PARTICIPANTS;
+    const warnings = await deliverParticipants(deliver, `sub-${beh.sub}`, subjectDetails, participants, onProgress, signal);
 
     // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
     // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
@@ -525,7 +528,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
       await deliverJson(deliver, path, path, doc, onProgress, signal);
     }
 
-    return { directories, createdAt };
+    return { directories, createdAt, warnings };
   }
 
   return { assembleSelection };
