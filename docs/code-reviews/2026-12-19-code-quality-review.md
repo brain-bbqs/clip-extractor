@@ -494,11 +494,11 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 - **Observation**: https://nodejs.org/en/about/previous-releases, read 2026-12-19, lists v20 as EOL (last updated Mar 24, 2026) and v22, v24 and v26 as LTS. The production bundle is therefore built and deployed with a runtime that no longer receives fixes, and type-checked against the types of a different major than the one that runs it. The version is written in 8 places with two values and no single source.
 - **Why it is not a quality change**: the Node.js version CI builds with is a toolchain decision.
 - **For a maintainer to decide**: which line to build on (v24 or v26 are the LTS lines with the longest remaining support), and whether to state it once, in an `.nvmrc` that every `setup-node` step reads through `node-version-file`. The three Chromatic workflows come from an organization template (see Not changed).
-- **Status**: APPLIED in [#108](https://github.com/brain-bbqs/clip-extractor/pull/108), after the maintainer decided on 2026-12-22 to move every workflow to Node 22 and state it once. A new `.nvmrc` holds `22`, and all ten `setup-node` steps in the eight workflows read it through `node-version-file` (`chromatic-publish.yml` from `main/.nvmrc`, where it checks the default branch out). The integration job had already moved to 22 in [#105](https://github.com/brain-bbqs/clip-extractor/pull/105), because the coverage tool needs 22.18 or later. Not changed: `package.json` still has no `engines` field, so `.nvmrc` is the only statement of the version.
+- **Status**: APPLIED in [#108](https://github.com/brain-bbqs/clip-extractor/pull/108), after the maintainer decided on 2026-12-22 to move every workflow to Node 22 and state it once. A new `.nvmrc` holds `22`, and all ten `setup-node` steps in the eight workflows read it through `node-version-file` (`chromatic-publish.yml` from `main/.nvmrc`, where it checks the default branch out). The integration job had already moved to 22 in [#105](https://github.com/brain-bbqs/clip-extractor/pull/105), because the coverage tool needs 22.18 or later. `package.json` got no `engines` field then, so `.nvmrc` was the only statement of the version. Moved on to Node 26, the active LTS, in [#116](https://github.com/brain-bbqs/clip-extractor/pull/116), after the maintainer decided on 2026-12-24 to bring this app in line with its siblings: `.nvmrc` holds `26`, and `engines.node` asks for 26 or later, as theirs do.
 
 </details>
 
-#### NV-4: Dependencies are behind, with 18 published advisories (WONTFIX) <a id="nv-4"></a>
+#### NV-4: Dependencies are behind, with 18 published advisories (APPLIED) <a id="nv-4"></a>
 
 <details>
 <summary>Decision needed: how dependency updates arrive, and the order of the major moves</summary>
@@ -516,7 +516,7 @@ Unless a finding says otherwise, "the baseline commands" are the ones the baseli
 
 - **Why it is not a quality change**: bumping dependencies changes the toolchain and, for the shipped ones, the bundle.
 - **For a maintainer to decide**: whether to add an `npm` entry to `.github/dependabot.yml` so version updates arrive the way the action updates do (security updates already do, as pull requests 87 and 91 show); and the order of the major moves (TypeScript and ESLint depend on the shared configuration package).
-- **Status**: WONTFIX for now, by the maintainer's decision on 2026-12-22: Dependabot manages these updates, on a slow cycle that stays as it is until con/spectus is further along. No change to `.github/dependabot.yml`.
+- **Status**: APPLIED in [#116](https://github.com/brain-bbqs/clip-extractor/pull/116), after the maintainer decided on 2026-12-24 to bring this app in line with its siblings. On 2026-12-22 it had been WONTFIX for now, left to Dependabot's slow cycle until con/spectus is further along; but Dependabot was set up for the actions only, and for npm it sent nothing but security fixes. Its new `npm` entry keeps the cycle slow: at most two pull requests a quarter, one for what ships with the page and one for the tools, a week after a release and without major versions. It leaves out `@ffmpeg/*`, whose version is pinned together with its checksums in `src/lib/ffmpeg.ts`. The tools' major versions were taken by hand: ESLint 10, jsdom 31, Storybook 11, Chromatic 19 and TypeScript 6 (`@brain-bbqs/config` 0.2.3 accepts it; 7 still waits for typescript-eslint), with `@brain-bbqs/ui` 0.4. No code had to change, and `npm audit` lists nothing any more. The other libraries the app ships keep their versions.
 
 </details>
 

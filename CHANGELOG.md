@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.19
+
+#### 🏠 Internal
+
+- Moved to Node.js 26 and current major versions of the development tools, with quarterly npm updates through Dependabot; the app behaves as before. ([#116](https://github.com/brain-bbqs/clip-extractor/pull/116))
+
 ## 1.7.18
 
 #### 🐛 Bug Fix
