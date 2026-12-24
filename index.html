@@ -498,6 +498,38 @@
 Note anything that went wrong in it, or any other details you want to share along with the clip."
           ></textarea>
         </label>
+        <!-- Who the selection shows. All three are optional, on both routes: the ID names the files, and
+             the sex and species go into the dataset's participants table (see ui/subjectFields.ts, which
+             also rewrites the line under the ID). The species is free text; the list only saves typing
+             the common ones. -->
+        <div class="subject-fields" role="group" aria-label="Subject">
+          <label for="subjectId">
+            <span>Subject ID</span>
+            <input type="text" id="subjectId" autocomplete="off" spellcheck="false" aria-describedby="subjectNote" />
+          </label>
+          <p class="hint subject-note" id="subjectNote">Optional. Names the files after the subject, and lets you add a sex and species.</p>
+          <label for="subjectSex">
+            <span>Sex</span>
+            <select id="subjectSex" disabled>
+              <option value="">Not given</option>
+              <option value="F">Female</option>
+              <option value="M">Male</option>
+              <option value="O">Other</option>
+            </select>
+          </label>
+          <label for="subjectSpecies">
+            <span>Species</span>
+            <input type="text" id="subjectSpecies" list="speciesNames" spellcheck="false" placeholder="Latin name" disabled />
+          </label>
+          <datalist id="speciesNames">
+            <option value="Mus musculus">House mouse</option>
+            <option value="Rattus norvegicus">Norway rat</option>
+            <option value="Homo sapiens">Human</option>
+            <option value="Macaca mulatta">Rhesus macaque</option>
+            <option value="Danio rerio">Zebrafish</option>
+            <option value="Drosophila melanogaster">Fruit fly</option>
+          </datalist>
+        </div>
         <label class="hint slp-toggle upload-original" id="uploadOriginalRow">
           <span>Include the original content <em>(recommended)</em></span>
           <input type="checkbox" id="uploadOriginal" class="switch" role="switch" checked />

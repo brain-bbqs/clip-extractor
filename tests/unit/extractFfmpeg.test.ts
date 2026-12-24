@@ -9,7 +9,6 @@ import { extractClip, extractFrame, extractOverlay } from "../../src/lib/extract
 import { ENCODED_PIXEL_FORMAT, X264_MP4_ARGS, ffmpegArgs } from "../../src/lib/ffmpeg";
 import { InterruptedError } from "@brain-bbqs/utils";
 import { blurSummary } from "../../src/lib/blur";
-import type { BehEntities } from "../../src/lib/bidsPath";
 import type { PoseModel, SleapVideoBackend } from "../../src/lib/types";
 import type { StreamingVideoBackend } from "../../src/lib/streaming";
 
@@ -122,8 +121,6 @@ function fakeCanvas(): unknown {
   return canvas;
 }
 
-const beh: BehEntities = { sub: "mice", ses: null, known: false, recording: "20260810012356482", date: "20260810", time: "012356" };
-
 beforeEach(() => {
   harness.ff = {
     writeFile: vi.fn(() => Promise.resolve()),
@@ -145,7 +142,7 @@ afterEach(() => {
 });
 
 describe("extractClip, through ffmpeg.wasm", () => {
-  const selection = { sourceUrl: null, sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30 };
+  const selection = { sourceUrl: null, sourceName: "v.mp4", lo: 600, hi: 749, fps: 30 };
   const sourceFile = new File(["sourcebytes"], "v.mp4");
 
   it("trims a local file frame-exactly, quoting the exact command as the file's encoding", async () => {
@@ -154,7 +151,6 @@ describe("extractClip, through ffmpeg.wasm", () => {
     const expected = ffmpegArgs("in.mp4", "clip.mp4", 600, 749, 30, "precise", []);
     expect(harness.runs).toEqual([expected]);
     expect(media.encoding).toBe(`ffmpeg ${expected.join(" ")}`);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
     expect(media.mime).toBe("video/mp4");
     expect(media.blob.size).toBeGreaterThan(0);
   });
@@ -286,7 +282,6 @@ describe("extractClip, blurring a streamed source", () => {
       sourceUrl: "https://example.test/v.mp4",
       backend,
       sourceName: "v.mp4",
-      beh,
       lo: 30,
       hi: 60,
       fps: 30,
@@ -312,7 +307,7 @@ describe("extractFrame", () => {
   function backendWith(frame: unknown): SleapVideoBackend {
     return { getFrame: vi.fn(() => Promise.resolve(frame)) } as unknown as SleapVideoBackend;
   }
-  const params = { frameOrder: null, frame: 5, width: 320, height: 240, beh };
+  const params = { frameOrder: null, frame: 5, width: 320, height: 240 };
 
   it("re-decodes the frame and encodes it as a PNG, reading the layout off the bytes written", async () => {
     const bitmap = new FakeImageBitmap();
@@ -322,7 +317,6 @@ describe("extractFrame", () => {
     // At the frame's own size: the extraction always draws the recording's frame, never the
     // lighter copy playback may be showing, so nothing here is ever scaled.
     expect(canvasControl.contexts[0].drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 320, 240);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_image.png");
     expect(media.mime).toBe("image/png");
     expect(media.encoding).toBe("canvas.toBlob(image/png), decoded frame without pose overlay");
     expect(media.technical).toEqual({ pixelFormat: "rgba", bitDepth: 8 });
@@ -378,7 +372,7 @@ describe("extractOverlay", () => {
       ],
     ]),
   };
-  const base = { frameOrder: null, pose, fps: 30, width: 320, height: 240, beh };
+  const base = { frameOrder: null, pose, fps: 30, width: 320, height: 240 };
 
   function backend(): SleapVideoBackend {
     return { getFrame: vi.fn(() => Promise.resolve(new FakeImageBitmap())) } as unknown as SleapVideoBackend;
@@ -391,7 +385,6 @@ describe("extractOverlay", () => {
     // The skeleton's one edge and two node dots actually hit the canvas.
     expect(ctx.stroke).toHaveBeenCalled();
     expect(ctx.arc).toHaveBeenCalledTimes(2);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_desc-overlay_image.png");
     expect(media.mime).toBe("image/png");
     expect(media.encoding).toBe("canvas.toBlob(image/png), decoded frame with the pose overlay drawn in");
     expect(media.technical).toEqual({ pixelFormat: "rgba", bitDepth: 8 });
@@ -414,7 +407,6 @@ describe("extractOverlay", () => {
     const expected = ["-framerate", "30.0000", "-start_number", "0", "-i", "ov%06d.png", ...X264_MP4_ARGS, "overlay.mp4"];
     expect(harness.runs).toEqual([expected]);
     expect(media.encoding).toBe(`ffmpeg ${expected.join(" ")}`);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_desc-overlay_video.mp4");
     expect(media.technical).toEqual(ENCODED_PIXEL_FORMAT);
     expect(progress).toContainEqual(["Drawing the overlay… frame 3/3", 1]);
     expect(progress).toContainEqual(["Encoding the overlay snippet… 100%", 1]);

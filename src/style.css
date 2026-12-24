@@ -1130,7 +1130,8 @@ img.seg-icon {
   display: block;
   margin-bottom: 1.25rem;
 }
-.deliver-description > span {
+.deliver-description > span,
+.subject-fields label > span {
   display: block;
   margin-bottom: 0.4rem;
   font-size: 0.9rem;
@@ -1140,6 +1141,48 @@ img.seg-icon {
 .deliver-description .required {
   color: var(--err);
   font-weight: 700;
+}
+/* The subject's ID, sex and species, labelled like the description above them. The note belongs to the
+   ID, so it follows it in the page and only sits below the whole row where there is a row. */
+.subject-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 1.25rem;
+}
+/* The look of the shared `select`, which there is no shared text field to go with. */
+.subject-fields input {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+/* A select left to itself comes out a little shorter than a text field of the same font and padding. */
+.subject-fields :is(input, select) {
+  height: 2.6rem;
+  font-size: 0.95rem;
+}
+.subject-fields input:read-only {
+  color: var(--muted);
+}
+.subject-fields :is(input, select):disabled {
+  opacity: 0.6;
+}
+/* Held to a line's height with nothing to say, so the page does not jump as an ID is typed. */
+.subject-note {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+  min-height: 1.3em;
+}
+@media (max-width: 600px) {
+  .subject-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.6rem;
+  }
 }
 textarea {
   display: block;

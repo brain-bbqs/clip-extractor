@@ -13,9 +13,12 @@ import {
 } from "../lib/datasetDescription";
 import { deliveryDirectories, type DeliveryDirectories, type SelectionKind } from "../lib/delivery";
 import {
+  clipFileName,
   extractClip,
   extractFrame,
   extractOverlay,
+  frameFileName,
+  overlayFileName,
   sidecarFileName,
   type AssetEntities,
   type ExtractedMedia,
@@ -23,6 +26,14 @@ import {
 } from "../lib/extract";
 import { buildGeneratedByEntry } from "../lib/generatedBy";
 import { memoOne } from "../lib/memo";
+import {
+  mergedParticipants,
+  NO_PARTICIPANTS,
+  PARTICIPANTS_COLUMNS_PATH,
+  PARTICIPANTS_TABLE_PATH,
+  type ExistingParticipants,
+  type ParticipantDetails,
+} from "../lib/participants";
 import {
   audioTechnicalFields,
   buildBehSidecar,
@@ -39,11 +50,11 @@ import type { PoseModel, SleapVideoBackend } from "../lib/types";
 import { checksumBlob, PHASE_LABEL, type BlobDigest } from "../lib/upload";
 
 // Turns the current selection into the files a delivery writes and hands each one to whichever route
-// asked for it: the selection itself, its pose overlay, the original content, and the sidecars and
-// dataset descriptions that describe them. Both routes come through here, which is what makes a
-// saved bundle hold exactly what an upload would have written. What the files are made from stays
-// in the host's own state, since the player, the pose card and the blur tool each own part of it, so
-// everything here reads it through the host as each step runs.
+// asked for it: the selection itself, its pose overlay, the original content, and the sidecars, the
+// participants table and the dataset descriptions that describe them. Both routes come through here,
+// which is what makes a saved bundle hold exactly what an upload would have written. What the files
+// are made from stays in the host's own state, since the player, the pose card and the blur tool each
+// own part of it, so everything here reads it through the host as each step runs.
 
 /** What the assembly reads of the page's state. The host hands over the one object its own code
  * reads and writes, so a value read here after a long encode is as current as it is there. */
@@ -73,12 +84,16 @@ export interface SelectionAssemblerHost {
   blurGeneration: () => number;
   /** The entities of whatever the selector points at now, stamped with `now`. */
   currentEntities: (now: Date) => AssetEntities;
+  /** What the visitor gave about the subject those entities name, or null when they gave nothing. */
+  subjectDetails: () => ParticipantDetails | null;
   /** The archive's API root, which names the dataset a source video came out of. */
   apiRoot: () => string;
   /** The signed-in account, credited in the dataset descriptions; null when nobody is signed in. */
   username: () => string | null;
   /** Whether the open video is a `?test` mock rather than a real recording. */
   sourceIsMock: () => boolean;
+  /** Reports something a delivery left alone that the visitor may have expected it to change. */
+  warn: (message: string) => void;
 }
 
 export interface SelectionAssembler {
@@ -114,6 +129,8 @@ export interface AssembleParams {
    * than replacing whatever another pipeline already recorded there. Omitted for a saved bundle,
    * which has no archive to read one from: its three files are always written fresh. */
   existingDescriptions?: () => Promise<ExistingDatasetDescriptions>;
+  /** The same for the participants table (see lib/participants.ts). */
+  existingParticipants?: () => Promise<ExistingParticipants>;
   deliver: DeliverFile;
   onProgress: ExtractProgress;
   /** The running delivery's interrupt (see @brain-bbqs/utils): handed to every step, and read again
@@ -151,7 +168,6 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
         frame: entities.inFrame,
         width: state.width,
         height: state.height,
-        beh: entities.beh,
         blur,
         signal,
       });
@@ -163,7 +179,6 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
       // sleap-io.js fallbacks hold no such thing, and fall through to ffmpeg as before.
       backend: backend instanceof StreamingVideoBackend ? backend : null,
       sourceName: entities.sourceName,
-      beh: entities.beh,
       lo: entities.inFrame,
       hi: entities.outFrame,
       fps: state.fps,
@@ -192,7 +207,9 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
   // What makes a second delivery of a selection cheap: saving a bundle and then uploading it re-uses
   // the files the save produced rather than re-encoding an overlay frame by frame and re-hashing a
   // multi-gigabyte source. Each slot is keyed by everything its value was derived from, so a new
-  // selection, video or `.slp` simply fails to match and the work is done again.
+  // selection, video or `.slp` simply fails to match and the work is done again. What a file is called
+  // is not part of its value: the subject may have been named in between, and the delivery's own stamp
+  // always differs, so each delivery names its files afresh.
   const extractOnce = memoOne<ChecksummedMedia>();
   const overlayOnce = memoOne<ChecksummedMedia>();
   const sourceDigestOnce = memoOne<BlobDigest>();
@@ -236,14 +253,13 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
         fps: state.fps,
         width: state.width,
         height: state.height,
-        beh: entities.beh,
         blur,
         onProgress,
         signal,
       });
       return { media, digest: await checksumFor(media.blob, label, onProgress, signal) };
     });
-    const path = behAssetPath(directory, media.filename);
+    const path = behAssetPath(directory, overlayFileName(entities.beh, entities.mode));
     await deliver({ blob: media.blob, path, contentType: media.mime, label, digest });
 
     // Its own light BEP047 sidecar (see lib/provenance.ts's buildCompanionSidecar) rather than the
@@ -380,8 +396,41 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     onProgress: ExtractProgress,
     signal: AbortSignal,
   ): Promise<void> {
-    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
-    await deliver({ blob, path, contentType: "application/json", label, digest: await checksumFor(blob, label, onProgress, signal) });
+    await deliverText(deliver, path, label, JSON.stringify(doc, null, 2), "application/json", onProgress, signal);
+  }
+
+  /** Hands `text` to `deliver` as an asset at `path`, hashing it on the way like every other file. */
+  async function deliverText(
+    deliver: DeliverFile,
+    path: string,
+    label: string,
+    text: string,
+    contentType: string,
+    onProgress: ExtractProgress,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const blob = new Blob([text], { type: contentType });
+    await deliver({ blob, path, contentType, label, digest: await checksumFor(blob, label, onProgress, signal) });
+  }
+
+  /** Lists this delivery's subject in the dataset's participants table (see lib/participants.ts), once
+   * there is something to say about it. A dataset that keeps such a table gets a row for a subject
+   * nothing was said about as well, since it has to name every subject it holds files of. */
+  async function deliverParticipants(
+    deliver: DeliverFile,
+    participantId: string,
+    details: ParticipantDetails | null,
+    existing: ExistingParticipants,
+    onProgress: ExtractProgress,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!details && existing.table === null) return;
+    const { table, columns, warnings } = mergedParticipants(existing, participantId, details);
+    warnings.forEach(host.warn);
+    if (table !== null) {
+      await deliverText(deliver, PARTICIPANTS_TABLE_PATH, "the participants table", table, "text/tab-separated-values", onProgress, signal);
+    }
+    if (columns) await deliverJson(deliver, PARTICIPANTS_COLUMNS_PATH, "the participants table's columns", columns, onProgress, signal);
   }
 
   /** Hashes one file for delivery, reporting progress on whichever route's status line is listening.
@@ -398,9 +447,9 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
   /**
    * Extracts the current selection and hands every file it produces to `deliver`, in the order they
    * are meant to land: the selection itself, its pose overlay and their sidecars, the original
-   * content, then the three `dataset_description.json` files this delivery's `GeneratedBy` entry
-   * belongs in. Both routes come through here, which is what makes a saved bundle hold exactly what an
-   * upload would have written.
+   * content, the participants table, then the three `dataset_description.json` files this delivery's
+   * `GeneratedBy` entry belongs in. Both routes come through here, which is what makes a saved bundle
+   * hold exactly what an upload would have written.
    */
   async function assembleSelection(params: AssembleParams): Promise<AssembledSelection> {
     const { backend, onProgress, signal } = params;
@@ -415,6 +464,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     const createdAt = new Date();
     const entities = host.currentEntities(createdAt);
     const { mode: kind, inFrame: lo, outFrame: hi, beh } = entities;
+    const subjectDetails = host.subjectDetails();
     // Copied, not referenced: every file this delivery writes has to be blurred the same way, and the
     // areas on screen are editable until the moment the controls are disabled.
     const blur = state.blurRegions.map((region) => ({ ...region }));
@@ -429,7 +479,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
     // The extracted selection goes first: it is the point of the delivery, and the original, which
     // can be orders of magnitude larger, is a recommended companion, not a prerequisite for it.
-    const mediaPath = behAssetPath(directories.derivatives, media.filename);
+    const mediaPath = behAssetPath(directories.derivatives, kind === "frame" ? frameFileName(beh) : clipFileName(beh));
     await deliver({ blob: media.blob, path: mediaPath, contentType: media.mime, label: `the ${kind}`, digest: mediaDigest });
 
     await deliverOverlay(deliver, directories.derivatives, mediaPath, entities, backend, blur, onProgress, signal);
@@ -447,6 +497,12 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // The one file that is never re-used: it names this delivery's own instant, so it differs even
     // when everything it describes was carried over from the last one.
     await deliverJson(deliver, sidecarPath, "the sidecar record", sidecar, onProgress, signal);
+
+    // Read before it is written for the same reason the descriptions below are, and written ahead of
+    // them: they say what the dataset is, and this is still part of what is in it.
+    throwIfInterrupted(signal);
+    const participants = (await params.existingParticipants?.()) ?? NO_PARTICIPANTS;
+    await deliverParticipants(deliver, `sub-${beh.sub}`, subjectDetails, participants, onProgress, signal);
 
     // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
     // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a

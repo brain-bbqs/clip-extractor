@@ -7,6 +7,7 @@ import { expectIdContract, readIndexHtml } from "@brain-bbqs/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { DELIVERY_MODES } from "../../src/lib/delivery";
 import { POSE_FILE_EXTENSIONS } from "../../src/lib/match";
+import { SEX_LEVELS } from "../../src/lib/participants";
 import { SELECTOR_MODES } from "../../src/lib/types";
 import { getElements, SOURCE_KINDS } from "../../src/ui/elements";
 
@@ -50,6 +51,12 @@ describe("index.html's closed sets and the lists the code holds for them", () =>
     ["deliverSeg", DELIVERY_MODES],
   ] as const)("#%s offers exactly the values the code knows", (id, choices) => {
     expect(segValues(id).sort()).toEqual([...choices].sort());
+  });
+
+  it("#subjectSex offers leaving it out, then exactly the sexes the participants table can hold", () => {
+    const [blank, ...options] = page().querySelectorAll<HTMLOptionElement>("#subjectSex option");
+    expect(blank.value).toBe("");
+    expect(options.map((option) => [option.value, option.textContent])).toEqual(Object.entries(SEX_LEVELS));
   });
 
   it("#slpFile accepts exactly the extensions the app routes to a pose reader", () => {

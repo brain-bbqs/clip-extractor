@@ -98,7 +98,7 @@ describe("extractClip, on a streamed source", () => {
     } as unknown as StreamingVideoBackend;
   }
 
-  const selection = { sourceUrl: "https://example.test/v.mp4", sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30 };
+  const selection = { sourceUrl: "https://example.test/v.mp4", sourceName: "v.mp4", lo: 600, hi: 749, fps: 30 };
 
   it("cuts the selection out of the stream, without ever loading ffmpeg", async () => {
     ffmpeg.loaded = 0;
@@ -106,7 +106,6 @@ describe("extractClip, on a streamed source", () => {
     const media = await extractClip({ ...selection, sourceFile: null, backend });
     expect(ffmpeg.loaded).toBe(0);
     expect(backend.extractRange).toHaveBeenCalledWith(600, 749, expect.objectContaining({ precise: true }));
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
     expect(media.mime).toBe("video/mp4");
   });
 
@@ -115,7 +114,6 @@ describe("extractClip, on a streamed source", () => {
     const controller = new AbortController();
     const media = await extractClip({ ...selection, sourceFile: null, backend, signal: controller.signal });
     expect(backend.extractRange).toHaveBeenCalledWith(600, 749, expect.objectContaining({ signal: controller.signal }));
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
     expect(media.mime).toBe("video/mp4");
   });
 
@@ -171,9 +169,7 @@ describe("extraction after the delivery was stopped", () => {
 
   it("decodes no frame for a still image", async () => {
     const signal = stopped();
-    await expect(extractFrame({ backend, frameOrder: null, frame: 5, width: 320, height: 240, beh, signal })).rejects.toThrow(
-      InterruptedError,
-    );
+    await expect(extractFrame({ backend, frameOrder: null, frame: 5, width: 320, height: 240, signal })).rejects.toThrow(InterruptedError);
     expect(backend.getFrame).not.toHaveBeenCalled();
   });
 
@@ -190,7 +186,6 @@ describe("extraction after the delivery was stopped", () => {
         fps: 30,
         width: 320,
         height: 240,
-        beh,
         signal,
       }),
     ).rejects.toThrow(InterruptedError);
@@ -204,7 +199,6 @@ describe("extraction after the delivery was stopped", () => {
         sourceFile: new File(["v"], "v.mp4"),
         sourceUrl: null,
         sourceName: "v.mp4",
-        beh,
         lo: 0,
         hi: 10,
         fps: 30,
