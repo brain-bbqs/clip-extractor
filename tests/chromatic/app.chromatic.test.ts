@@ -1,5 +1,7 @@
 import { argosScreenshot } from "@argos-ci/playwright";
-import { test, expect } from "@playwright/test";
+// Chromatic's `test`, so that these same specs serve both services: it archives each page for
+// playwright.chromatic.config.ts, and argosScreenshot takes the picture for playwright.argos.config.ts.
+import { test, expect } from "@chromatic-com/playwright";
 import { expectNoHorizontalOverflow, forEachViewport } from "@brain-bbqs/test-utils/playwright";
 
 forEachViewport(test, "Main page - default (no video loaded)", async ({ page }, viewport) => {

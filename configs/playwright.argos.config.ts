@@ -9,7 +9,7 @@ import { chromiumLaunchOptions } from "./argosLaunchOptions.ts";
 export default defineConfig(
   createPlaywrightConfig({
     rootDir: new URL("..", import.meta.url),
-    testDir: "../tests/argos",
+    testDir: "../tests/chromatic",
     overrides: {
       projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: chromiumLaunchOptions } }],
       reporter: [

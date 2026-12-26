@@ -14,6 +14,7 @@
     "vitest.live.config.ts",
     "playwright.config.ts",
     "playwright.argos.config.ts",
+    "playwright.chromatic.config.ts",
     "storybook/main.ts",
     "storybook/preview.ts"
   ]
