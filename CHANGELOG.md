@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.20
+
+#### 🏠 Internal
+
+- Tried Argos in place of Chromatic for the visual snapshots; the app behaves as before. ([#124](https://github.com/brain-bbqs/clip-extractor/pull/124))
+
 ## 1.7.19
 
 #### 🏠 Internal
