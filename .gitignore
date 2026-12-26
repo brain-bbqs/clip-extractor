@@ -3,6 +3,7 @@ dist/
 coverage/
 coverage-integration/
 storybook-static/
+screenshots/
 test-results/
 playwright-report/
 
