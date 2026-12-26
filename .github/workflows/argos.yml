@@ -63,7 +63,8 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
+        # Firefox and WebKit for the pages alone; the stories are taken in Chromium.
+        run: npx playwright install chromium firefox webkit --with-deps
 
       - name: Snapshot the Storybook stories
         run: npm run test:argos:storybook

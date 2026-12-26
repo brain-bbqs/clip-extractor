@@ -3,15 +3,22 @@ import { createArgosReporterOptions } from "@argos-ci/playwright/reporter";
 import { createPlaywrightConfig } from "@brain-bbqs/config/playwright";
 import { chromiumLaunchOptions } from "./argosLaunchOptions.ts";
 
-// The one Desktop Chrome project is the shared config's, plus the flags. It is deliberately not joined by phone or tablet
-// projects: the viewports each screenshot is taken at are set per test instead. See VIEWPORTS in
-// @brain-bbqs/test-utils/playwright.
+// The screen sizes are the tests' own (VIEWPORTS in @brain-bbqs/test-utils/playwright), not projects:
+// Chromium takes every page at each of them. The other engines take every page once, at the desktop
+// size, which covers what differs between browsers without multiplying the screenshots by three.
+// Argos puts the project's name before a screenshot's, so each browser has its own baselines.
+const DESKTOP_ONLY = /\[desktop\]/;
+
 export default defineConfig(
   createPlaywrightConfig({
     rootDir: new URL("..", import.meta.url),
     testDir: "../tests/chromatic",
     overrides: {
-      projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: chromiumLaunchOptions } }],
+      projects: [
+        { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: chromiumLaunchOptions } },
+        { name: "firefox", grep: DESKTOP_ONLY, use: { ...devices["Desktop Firefox"] } },
+        { name: "webkit", grep: DESKTOP_ONLY, use: { ...devices["Desktop Safari"] } },
+      ],
       reporter: [
         ["list"],
         [
