@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.21
+
+#### 🏠 Internal
+
+- The visual snapshots now also cover Firefox and WebKit (the engine behind Safari); the app behaves as before. ([#125](https://github.com/brain-bbqs/clip-extractor/pull/125))
+
 ## 1.7.20
 
 #### 🏠 Internal
