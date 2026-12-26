@@ -1,0 +1,35 @@
+name: Temporary browser check
+on:
+  push:
+    branches: [cross-browser-snapshots]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      CHROMATIC_STATIC_VERSION: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium firefox webkit --with-deps
+      - name: Take the screenshots three times
+        run: |
+          status=0
+          for i in 1 2 3; do
+            env -u CI npm run test:argos || status=1
+            mkdir -p "shots/$i"
+            find test-results -path '*/argos/*' -name '*.png' | while read -r f; do cp "$f" "shots/$i/$(basename "$(dirname "$f")") $(basename "$f")"; done
+          done
+          (cd shots && md5sum */*.png | sort -k3)
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: shots
+          retention-days: 1
