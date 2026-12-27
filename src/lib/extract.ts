@@ -102,7 +102,7 @@ export interface ExtractClipParams {
   sourceUrl: string | null;
   /** The open video, when the app's own reader opened it. With no local bytes this is what the
    * selection is cut out of, over the same range requests that play it, and so it is for frames stored
-   * turned, wherever their bytes are (see {@link extractClip}). */
+   * turned or mirrored, wherever their bytes are (see {@link extractClip}). */
   backend?: StreamingVideoBackend | null;
   sourceName: string;
   beh: BehEntities;
@@ -228,7 +228,7 @@ async function extractOpenClip(params: ExtractClipParams & { backend: StreamingV
 
 /** Trims [lo, hi] out of the source video and returns it as an MP4: straight out of the stream when
  * that is what is open, and through ffmpeg.wasm when the bytes are already in the browser, unless
- * their frames are stored turned. */
+ * their frames are stored turned or mirrored. */
 export async function extractClip(params: ExtractClipParams): Promise<ExtractedMedia> {
   const { sourceFile, sourceUrl, backend, sourceName, beh, lo, hi, fps, trim = "precise", blur = [], onProgress, signal } = params;
   throwIfInterrupted(signal);
@@ -236,10 +236,10 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
   // the whole container written into memory first, which for a streamed recording means downloading
   // all of it however few frames were selected.
   //
-  // Nor does ffmpeg get a video whose frames are stored turned. A container can ask for them to be
-  // mirrored as well, which ffmpeg does and mediabunny, which the player goes by, does not. A blur is
-  // placed on what the player shows, so in ffmpeg's picture it would miss what it was put over.
-  if (backend && (!sourceFile || backend.rotation !== 0)) return extractOpenClip({ ...params, backend });
+  // Nor does ffmpeg get a video whose frames are stored turned or mirrored. A blur is placed on what
+  // the player shows, which is mediabunny's reading of that instruction. Cutting with mediabunny too
+  // leaves no second reading for the blur to miss its target in.
+  if (backend && (!sourceFile || backend.reoriented)) return extractOpenClip({ ...params, backend });
   const ext = (/\.[a-z0-9]+$/i.exec(sourceName) ?? [".mp4"])[0];
   const inName = `in${ext}`;
   const outName = "clip.mp4";

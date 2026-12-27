@@ -320,14 +320,14 @@ export function nearestIndex(times: number[], lo: number, hi: number, timestamp:
 /**
  * A decoded sample as a bitmap, the way up it is meant to be seen.
  *
- * A phone stores a portrait recording as landscape frames with an instruction to turn them.
- * mediabunny's `toVideoFrame` hands the frame over unturned, while the track's display size, which
- * is what the player, the blur areas and every extraction go by, has the turn applied. Only `draw`
- * turns the picture, so a sample that needs turning goes by way of a canvas, and one that does not
- * is spared the extra copy.
+ * A phone stores a portrait recording as landscape frames with an instruction to turn them, and some
+ * apps store a selfie with one to mirror it. mediabunny's `toVideoFrame` hands the frame over as it
+ * is stored, while the track's display size, which is what the player, the blur areas and every
+ * extraction go by, has the turn applied. Only `draw` follows both instructions, so a sample that
+ * carries either goes by way of a canvas, and one that does not is spared the extra copy.
  */
 async function sampleBitmap(sample: VideoSample): Promise<ImageBitmap> {
-  if (sample.rotation !== 0) {
+  if (sample.rotation !== 0 || sample.flip) {
     const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D context unavailable");
@@ -488,9 +488,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
      * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
      * `open`, and read-only: every reader gets this same record. */
     readonly technical: Readonly<TechnicalDetail>,
-    /** The turn the container asks for, in degrees clockwise. Already applied to the size above and to
-     * every frame handed out; what a caller needs it for is telling that there was one. */
-    readonly rotation: number,
+    /** Whether the container asks for its frames to be turned or mirrored. Already done to the size
+     * above and to every frame handed out; what a caller needs it for is telling that it was asked. */
+    readonly reoriented: boolean,
   ) {
     this.sink = new VideoSampleSink(track);
     this.cache = new FrameCache<ImageBitmap>(Math.max(1, cacheSize));
@@ -573,7 +573,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       const size = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
       const floor = options.cacheSize ?? DEFAULT_CACHE_SIZE;
       const cacheSize = options.cacheBytes === undefined ? floor : frameCacheSize(size.width, size.height, options.cacheBytes, floor);
-      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, await track.getRotation());
+      const reoriented = (await track.getRotation()) !== 0 || (await track.getFlip());
+      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, reoriented);
     } catch (e) {
       // Nothing was handed back, so nothing else can dispose the input or the requests behind it.
       input.dispose();
@@ -640,7 +641,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
    * container in its virtual filesystem: for a remote recording that means downloading all of it,
    * hours for a large one, and more than a 32-bit address space can hold besides, however small the
    * selection is. Here the same range requests that play the video also cut it. A file in hand is cut
-   * this way too when its frames are stored turned (see `extractClip` in lib/extract.ts). */
+   * this way too when its frames are stored turned or mirrored (see `extractClip` in lib/extract.ts). */
   async extractRange(lo: number, hi: number, options: RangeExtractOptions): Promise<ExtractedRange> {
     if (this.closed) throw new Error("The video was closed before the selection could be extracted");
     throwIfInterrupted(options.signal);

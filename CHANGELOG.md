@@ -4,7 +4,7 @@
 
 #### 🐛 Bug Fix
 
-- Portrait phone videos now play and export upright, and an area blurred on one covers the same part of the picture in the snippet. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
+- Portrait and mirrored phone videos now play and export the right way round, and an area blurred on one covers the same part of the picture in the snippet. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A video in a codec the browser cannot play, such as the HEVC iPhones record by default, is now refused with the reason instead of opening as a black player. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 
 ## 1.7.21

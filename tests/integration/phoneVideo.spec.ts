@@ -90,15 +90,16 @@ test("a portrait phone video plays upright, and a frame saved from it is upright
 });
 
 // A snippet is cut through mediabunny, which the player reads with too, or through ffmpeg.wasm, which
-// has its own idea of which way up a picture goes. The last two videos are asked to be mirrored, which
-// only ffmpeg does, so the player shows them as it does the portrait one. A turned video is never
-// handed to ffmpeg; the flipped one is not turned, and is.
+// has its own idea of which way up a picture goes. No video that asks to be turned or mirrored is
+// handed to ffmpeg. The last three ask to be mirrored, one of them after a turn, and all make the
+// portrait one's picture once that is done.
 for (const [source, name] of [
   ["picked", "portrait.mp4"],
   ["streamed", "portrait.mp4"],
   ["picked", "late.mp4"],
   ["picked", "mirrored.mp4"],
   ["picked", "flipped.mp4"],
+  ["picked", "selfie.mp4"],
 ] as const) {
   test(`a blur placed on a ${source} ${name} covers the same pixels in the snippet`, async ({ page }) => {
     const video = fixture(name);

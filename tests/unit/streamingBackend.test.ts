@@ -12,6 +12,8 @@ interface FakeSample {
   close(): void;
   /** Quarter turns the container asks for, in degrees, already applied to the display size. */
   rotation: number;
+  /** Whether the container asks for the frame to be mirrored once turned. */
+  flip: boolean;
   displayWidth: number;
   displayHeight: number;
   draw(ctx: unknown, x: number, y: number): void;
@@ -52,6 +54,8 @@ const harness = vi.hoisted(() => ({
   sampleFormat: null as string | null,
   /** The rotation the track asks for, which decoded samples carry too. */
   sampleRotation: 0,
+  /** Whether the track asks to be mirrored, which decoded samples carry too. */
+  sampleFlip: false,
   /** What the samples' `draw()` was called with. */
   drawn: [] as { ctx: unknown; x: number; y: number }[],
   /** Timestamps `getKeyPacket()` was asked for: the seeks a stream copy starts from. */
@@ -91,6 +95,7 @@ function sample(timestamp: number): FakeSample {
       s.closed = true;
     },
     rotation: harness.sampleRotation,
+    flip: harness.sampleFlip,
     displayWidth: harness.sampleRotation % 180 === 0 ? 320 : 240,
     displayHeight: harness.sampleRotation % 180 === 0 ? 240 : 320,
     draw: (ctx, x, y) => {
@@ -267,6 +272,7 @@ beforeEach(() => {
     },
     getCodecParameterString: () => Promise.resolve("avc1.640028"),
     getRotation: () => Promise.resolve(harness.sampleRotation),
+    getFlip: () => Promise.resolve(harness.sampleFlip),
   };
   harness.disposed = 0;
   harness.sampled = [];
@@ -277,6 +283,7 @@ beforeEach(() => {
   harness.sourceSize = null;
   harness.sampleFormat = null;
   harness.sampleRotation = 0;
+  harness.sampleFlip = false;
   harness.drawn = [];
   harness.keyPacketAsked = [];
   harness.keyPacketTimestamp = null;
@@ -559,11 +566,22 @@ describe("StreamingVideoBackend.getFrame", () => {
   });
 });
 
-describe("StreamingVideoBackend, on frames stored turned on their side", () => {
-  it("says what turn the container asked for", async () => {
-    expect((await open()).rotation).toBe(0);
+describe("StreamingVideoBackend, on frames stored turned or mirrored", () => {
+  it("says whether the container asked for either", async () => {
+    expect((await open()).reoriented).toBe(false);
     harness.sampleRotation = 270;
-    expect((await open()).rotation).toBe(270);
+    expect((await open()).reoriented).toBe(true);
+    harness.sampleRotation = 0;
+    harness.sampleFlip = true;
+    expect((await open()).reoriented).toBe(true);
+  });
+
+  it("draws a frame that is only to be mirrored, too", async () => {
+    harness.sampleFlip = true;
+    const backend = await open();
+    await backend.getFrame(2);
+    expect(harness.drawn).toHaveLength(1);
+    expect(bitmaps[0].frame).toBeInstanceOf(FakeOffscreenCanvas);
   });
 
   it("draws the frame upright, at the size it is displayed at", async () => {
@@ -574,7 +592,7 @@ describe("StreamingVideoBackend, on frames stored turned on their side", () => {
     const canvas = bitmaps[0].frame as FakeOffscreenCanvas;
     expect(canvas).toBeInstanceOf(FakeOffscreenCanvas);
     expect([canvas.width, canvas.height]).toEqual([240, 320]);
-    // `draw` is the one call of mediabunny's that applies the rotation.
+    // `draw` is the one call of mediabunny's that applies the instruction.
     expect(harness.drawn).toEqual([{ ctx: { canvas }, x: 0, y: 0 }]);
   });
 

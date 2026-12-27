@@ -12,11 +12,9 @@ browser cannot be asked to record, all of them the way a phone stores what it fi
   than a phone's own codec, because every build of Chromium can decode it.
 - `late.mp4`: the same frames at a steady rate, except that one starts a thousandth of a second after
   it is due, as happens when a file's clock rounds it. The app goes by the rate in such a file.
-- `mirrored.mp4`: the same frames, to be turned and then mirrored. mediabunny, which the player reads
-  a file with, turns them and leaves the mirroring out, so the player shows the picture it shows for
-  `portrait.mp4`. ffmpeg does both, which puts the block in the top *left* corner.
-- `flipped.mp4`: frames stored as the player shows the other two, to be flipped top to bottom and not
-  turned at all. mediabunny leaves that out as well, and ffmpeg puts the block at the bottom.
+- `mirrored.mp4`, `flipped.mp4` and `selfie.mp4`: frames that make the same picture as `portrait.mp4`
+  once they are turned and then mirrored, flipped top to bottom, or mirrored left to right. A player
+  that leaves any of it out shows the block in another corner.
 - `hevc.mov`: 10-bit HEVC, which iPhones record by default and Chromium on Linux cannot decode.
 """
 
@@ -65,7 +63,8 @@ if __name__ == "__main__":
     # All are opened by tests/integration/phoneVideo.spec.ts.
     write_oriented(here / "portrait.mp4", SOURCE, "-display_rotation:v:0", "-90")
     write_oriented(here / "late.mp4", SOURCE, "-display_rotation:v:0", "-90", timing=LATE)
-    write_oriented(here / "mirrored.mp4", SOURCE, "-display_rotation:v:0", "-90", "-display_hflip:v:0")
-    write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock", "-display_vflip:v:0")
+    write_oriented(here / "mirrored.mp4", f"{SOURCE},vflip", "-display_rotation:v:0", "-90", "-display_hflip:v:0")
+    write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock,vflip", "-display_vflip:v:0")
+    write_oriented(here / "selfie.mp4", f"{SOURCE},transpose=clock,hflip", "-display_hflip:v:0")
     write_hevc(here / "hevc.mov")
     print(f"wrote fixtures to {here}")
