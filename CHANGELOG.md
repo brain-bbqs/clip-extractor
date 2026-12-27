@@ -1,10 +1,22 @@
 # Changelog
 
-## 1.7.20
+## 1.7.22
 
 #### 🐛 Bug Fix
 
 - Uploading into a dataset that already describes itself no longer changes anything its description says, and leaves the description files alone when there is nothing to add. ([#120](https://github.com/brain-bbqs/clip-extractor/pull/120))
+
+## 1.7.21
+
+#### 🏠 Internal
+
+- The visual snapshots now also cover Firefox and WebKit (the engine behind Safari); the app behaves as before. ([#125](https://github.com/brain-bbqs/clip-extractor/pull/125))
+
+## 1.7.20
+
+#### 🏠 Internal
+
+- Tried Argos in place of Chromatic for the visual snapshots; the app behaves as before. ([#124](https://github.com/brain-bbqs/clip-extractor/pull/124))
 
 ## 1.7.19
 
