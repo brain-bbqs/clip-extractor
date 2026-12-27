@@ -88,6 +88,9 @@ function buildApp({ withSlp = false, signedIn = false }: AppStoryOptions = {}): 
 
 export default {
   title: "App",
+  // The story is the whole page, so it is captured at the viewport's width rather than shrunk to its
+  // content and doubled in size, which is what Argos does with a single component.
+  parameters: { argos: { fitToContent: false } },
 };
 
 export const Default = {

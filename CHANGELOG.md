@@ -10,6 +10,18 @@
 
 - Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
 
+## 1.7.21
+
+#### 🏠 Internal
+
+- The visual snapshots now also cover Firefox and WebKit (the engine behind Safari); the app behaves as before. ([#125](https://github.com/brain-bbqs/clip-extractor/pull/125))
+
+## 1.7.20
+
+#### 🏠 Internal
+
+- Tried Argos in place of Chromatic for the visual snapshots; the app behaves as before. ([#124](https://github.com/brain-bbqs/clip-extractor/pull/124))
+
 ## 1.7.19
 
 #### 🏠 Internal
