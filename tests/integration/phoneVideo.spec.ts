@@ -100,6 +100,12 @@ for (const [source, name] of [
   ["picked", "mirrored.mp4"],
   ["picked", "flipped.mp4"],
   ["picked", "selfie.mp4"],
+  // No phone's doing, but a blur can miss on them for the same reason: ffmpeg starts out from another
+  // picture than the one on the player.
+  ["picked", "tall_pixels.mp4"],
+  ["picked", "resized.mp4"],
+  ["streamed", "resized.mp4"],
+  ["picked", "two_tracks.mp4"],
 ] as const) {
   test(`a blur placed on a ${source} ${name} covers the same pixels in the snippet`, async ({ page }) => {
     const video = fixture(name);
@@ -133,7 +139,9 @@ for (const [source, name] of [
     await page.locator('#deliverSeg button[data-deliver="download"]').click();
     const snippet = await saveExtract(page, "_video.mp4");
 
-    const track = (await new Input({ source: new BufferSource(snippet), formats: ALL_FORMATS }).getPrimaryVideoTrack())!;
+    const input = new Input({ source: new BufferSource(snippet), formats: ALL_FORMATS });
+    expect(await input.getVideoTracks()).toHaveLength(1);
+    const track = (await input.getPrimaryVideoTrack())!;
     expect((await track.computePacketStats()).packetCount).toBe(6);
     // The last of them is shown until the frame after it was, in a source whose frames are a tenth of a
     // second apart, give or take the three hundredths some are off by.

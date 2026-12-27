@@ -145,7 +145,7 @@ afterEach(() => {
 });
 
 describe("extractClip, through ffmpeg.wasm", () => {
-  const selection = { sourceUrl: null, sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30 };
+  const selection = { sourceUrl: null, sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30, width: 320, height: 240 };
   const sourceFile = new File(["sourcebytes"], "v.mp4");
 
   it("trims a local file frame-exactly, quoting the exact command as the file's encoding", async () => {
@@ -171,7 +171,7 @@ describe("extractClip, through ffmpeg.wasm", () => {
 
   it("carries the open video's own reading through a stream copy of the same frames", async () => {
     const technical = { codec: "h264", codecRFC6381: "avc1.640028", pixelFormat: "yuv420p", bitDepth: 8 };
-    const backend = { technical, reoriented: false } as unknown as StreamingVideoBackend;
+    const backend = { technical, ownReaderOnly: false } as unknown as StreamingVideoBackend;
     const media = await extractClip({ ...selection, sourceFile, backend, trim: "fast" });
     expect(media.technical).toEqual(technical);
   });
@@ -280,7 +280,7 @@ describe("extractClip, blurring a streamed source", () => {
     const extractRange = vi.fn<StreamingVideoBackend["extractRange"]>(() =>
       Promise.resolve({ blob: new Blob(["clip"], { type: "video/mp4" }), transcoded: true, start: 1, end: 2 }),
     );
-    const backend = { width: 320, height: 240, reoriented: false, technical: {}, extractRange } as unknown as StreamingVideoBackend;
+    const backend = { width: 320, height: 240, ownReaderOnly: false, technical: {}, extractRange } as unknown as StreamingVideoBackend;
     const media = await extractClip({
       sourceFile: null,
       sourceUrl: "https://example.test/v.mp4",
@@ -290,6 +290,8 @@ describe("extractClip, blurring a streamed source", () => {
       lo: 30,
       hi: 60,
       fps: 30,
+      width: 320,
+      height: 240,
       blur,
     });
     const options = vi.mocked(extractRange).mock.calls[0][2] as unknown as {
@@ -300,7 +302,7 @@ describe("extractClip, blurring a streamed source", () => {
     const out = options.process(sample);
     // The source frame was drawn onto the canvas and a fresh sample carries its timing: the
     // canvas itself is reused, so handing it over would let the next frame paint over this one.
-    expect(sample.draw).toHaveBeenCalled();
+    expect(sample.draw).toHaveBeenCalledWith(expect.anything(), 0, 0, 320, 240);
     expect(out).not.toBe(sample);
     expect(out.timestamp).toBe(1.5);
     expect(out.duration).toBe(0.033);

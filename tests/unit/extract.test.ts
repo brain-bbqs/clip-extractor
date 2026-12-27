@@ -88,18 +88,27 @@ describe("bundleFileName", () => {
 });
 
 describe("extractClip, on a streamed source", () => {
-  function streamingBackend(transcoded = true, reoriented = false) {
+  function streamingBackend(transcoded = true, ownReaderOnly = false) {
     return {
       width: 320,
       height: 240,
-      reoriented,
+      ownReaderOnly,
       codec: "vp9",
       technical: { codec: "vp9", codecRFC6381: "vp09.00.10.08", pixelFormat: "yuv420p", bitDepth: 8 },
       extractRange: vi.fn(() => Promise.resolve({ blob: new Blob(["clip"], { type: "video/mp4" }), transcoded, start: 20, end: 25 })),
     } as unknown as StreamingVideoBackend;
   }
 
-  const selection = { sourceUrl: "https://example.test/v.mp4", sourceName: "v.mp4", beh, lo: 600, hi: 749, fps: 30 };
+  const selection = {
+    sourceUrl: "https://example.test/v.mp4",
+    sourceName: "v.mp4",
+    beh,
+    lo: 600,
+    hi: 749,
+    fps: 30,
+    width: 320,
+    height: 240,
+  };
 
   it("cuts the selection out of the stream, without ever loading ffmpeg", async () => {
     ffmpeg.loaded = 0;
@@ -161,7 +170,7 @@ describe("extractClip, on a streamed source", () => {
 
   // ffmpeg would reorient the frames by its own reading of the container, which need not be the one
   // the player went by, and a blur would then land somewhere other than where it was placed.
-  it("keeps to the player's own reader for frames stored turned or mirrored, wherever their bytes are", async () => {
+  it("keeps to the player's own reader for a file ffmpeg might make another picture of, wherever their bytes are", async () => {
     ffmpeg.loaded = 0;
     const backend = streamingBackend(true, true);
     const media = await extractClip({ ...selection, sourceFile: new File(["bytes"], "v.mp4"), backend });
@@ -220,6 +229,8 @@ describe("extraction after the delivery was stopped", () => {
         lo: 0,
         hi: 10,
         fps: 30,
+        width: 320,
+        height: 240,
         signal: stopped(),
       }),
     ).rejects.toThrow(InterruptedError);

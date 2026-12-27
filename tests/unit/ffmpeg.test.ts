@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { encodedFraction, ffmpegArgs } from "../../src/lib/ffmpeg";
 
 describe("ffmpegArgs", () => {
+  const shown = { width: 640, height: 480 };
+
   it("builds a frame-exact trim filter in precise mode", () => {
     const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise");
     expect(args).toContain("-vf");
@@ -17,7 +19,7 @@ describe("ffmpegArgs", () => {
     { name: "a re-encode", blur: [] },
     { name: "a blurred re-encode", blur: [{ x: 10, y: 10, radius: 20 }] },
   ])("writes $name at the source's own rate, one frame per selected frame", ({ blur }) => {
-    const args = ffmpegArgs("in.webm", "clip.mp4", 6, 21, 28.806584362, "precise", blur);
+    const args = ffmpegArgs("in.webm", "clip.mp4", 6, 21, 28.806584362, "precise", blur, shown);
     const filter = args[args.indexOf(blur.length ? "-filter_complex" : "-vf") + 1];
     expect(filter).toContain("trim=start_frame=6:end_frame=22,setpts=N/(28.8066*TB)");
     expect(args[args.indexOf("-r") + 1]).toBe("28.8066");
@@ -54,28 +56,37 @@ describe("ffmpegArgs", () => {
     // that ever did.
     expect(ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast")).toContain("-an");
     expect(ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise")).toContain("-an");
-    expect(ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast", blur)).toContain("-an");
-    expect(ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", blur)).toContain("-an");
+    expect(ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast", blur, shown)).toContain("-an");
+    expect(ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", blur, shown)).toContain("-an");
   });
 
   it("trims and blurs in one graph, mapping the label the blur ends on", () => {
-    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }]);
+    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }], shown);
     expect(args).not.toContain("-vf");
     const graph = args[args.indexOf("-filter_complex") + 1];
-    expect(graph.startsWith("[0:v]trim=start_frame=10:end_frame=41,setpts=N/(30.0000*TB),split=2")).toBe(true);
+    expect(graph.startsWith("[0:v]trim=start_frame=10:end_frame=41,setpts=N/(30.0000*TB),scale=640:480,setsar=1,split=2")).toBe(true);
     expect(graph.endsWith("[blurout]")).toBe(true);
     expect(args[args.indexOf("-map") + 1]).toBe("[blurout]");
     expect(args).toContain("libx264");
   });
 
-  it("blurs the frames as they are stored, which is where the areas were placed", () => {
-    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }]);
+  it("leaves the frames the way up they are stored, as the players it stands in for do", () => {
+    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }], shown);
     // An option of the input, so only ahead of it does it apply.
-    expect(args.slice(0, 3)).toEqual(["-noautorotate", "-i", "in.mp4"]);
+    expect(args.slice(0, args.indexOf("in.mp4") + 1)).toEqual(["-noautorotate", "-reinit_filter", "0", "-i", "in.mp4"]);
+  });
+
+  it("stretches the frames to the size the areas were placed at, rounded up to one H.264 can hold", () => {
+    const args = ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }], { width: 853, height: 480 });
+    expect(args[args.indexOf("-filter_complex") + 1]).toContain(",scale=854:480,setsar=1,split=2");
+  });
+
+  it("refuses to blur without knowing that size", () => {
+    expect(() => ffmpegArgs("in.mp4", "clip.mp4", 10, 40, 30, "precise", [{ x: 320, y: 240, radius: 60 }])).toThrow(/not known/);
   });
 
   it("re-encodes even in fast mode once anything is blurred, since a stream copy cannot burn one in", () => {
-    const args = ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast", [{ x: 10, y: 10, radius: 20 }]);
+    const args = ffmpegArgs("in.mp4", "clip.mp4", 30, 89, 30, "fast", [{ x: 10, y: 10, radius: 20 }], shown);
     expect(args).not.toContain("copy");
     expect(args).toContain("-filter_complex");
     expect(args).toContain("libx264");

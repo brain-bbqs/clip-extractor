@@ -4,7 +4,7 @@
 
 Needs an `ffmpeg` on the path, 6.0 or later for `-display_rotation` and built with libvpx-vp9 and
 libx265. The integration specs synthesize their videos in the page wherever they can; these are what a
-browser cannot be asked to record, all of them the way a phone stores what it films:
+browser cannot be asked to record, most of them the way a phone stores what it films:
 
 - `portrait.mp4`: landscape frames with an instruction to turn them a quarter turn clockwise, at an
   uneven frame rate. The frames are blue with a red block in the top left corner, so a player that
@@ -15,6 +15,10 @@ browser cannot be asked to record, all of them the way a phone stores what it fi
 - `mirrored.mp4`, `flipped.mp4` and `selfie.mp4`: frames that make the same picture as `portrait.mp4`
   once they are turned and then mirrored, flipped top to bottom, or mirrored left to right. A player
   that leaves any of it out shows the block in another corner.
+- `tall_pixels.mp4`, `resized.mp4` and `two_tracks.mp4`: that picture stored in ways no phone is known
+  to: at a quarter of its height, with pixels four times as tall as they are wide; at twice its size
+  from the third frame on; and as the second of two tracks but the one to show, the first having the
+  block in the bottom right corner.
 - `hevc.mov`: 10-bit HEVC, which iPhones record by default and Chromium on Linux cannot decode.
 """
 
@@ -50,6 +54,29 @@ def write_oriented(path: Path, picture: str, *request: str, timing: str = UNEVEN
     unrotated.unlink()
 
 
+def write_resized(path: Path, picture: str) -> None:
+    """Two recordings of different sizes put one after the other, which the file states the first size of."""
+    parts = [(path.with_suffix(f".{i}.tmp.mp4"), frames, size) for i, (frames, size) in enumerate([(2, "72:128"), (8, "144:256")])]
+    for part, frames, size in parts:
+        ffmpeg(
+            *("-f", "lavfi", "-i", f"{picture},scale={size}:flags=neighbor,format=yuv420p", "-frames:v", str(frames)),
+            *("-video_track_timescale", "1000", "-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", str(part)),
+        )
+    listing = path.with_suffix(".tmp.txt")
+    listing.write_text("".join(f"file '{part.name}'\n" for part, _, _ in parts))
+    ffmpeg("-f", "concat", "-i", str(listing), "-c", "copy", "-movflags", "+faststart", str(path))
+    for made in [listing, *(part for part, _, _ in parts)]:
+        made.unlink()
+
+
+def write_two_tracks(path: Path, other: str, main: str) -> None:
+    ffmpeg(
+        *("-f", "lavfi", "-i", f"{other},format=yuv420p", "-f", "lavfi", "-i", f"{main},format=yuv420p"),
+        *("-map", "0:v", "-map", "1:v", "-frames:v", str(FRAMES), "-disposition:v:0", "0", "-disposition:v:1", "default"),
+        *("-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", "-movflags", "+faststart", str(path)),
+    )
+
+
 def write_hevc(path: Path) -> None:
     ffmpeg(
         *("-f", "lavfi", "-i", SOURCE, "-frames:v", str(FRAMES), "-pix_fmt", "yuv420p10le"),
@@ -66,5 +93,8 @@ if __name__ == "__main__":
     write_oriented(here / "mirrored.mp4", f"{SOURCE},vflip", "-display_rotation:v:0", "-90", "-display_hflip:v:0")
     write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock,vflip", "-display_vflip:v:0")
     write_oriented(here / "selfie.mp4", f"{SOURCE},transpose=clock,hflip", "-display_hflip:v:0")
+    write_oriented(here / "tall_pixels.mp4", f"{SOURCE},transpose=clock,scale=72:32:flags=neighbor,setsar=1/4")
+    write_resized(here / "resized.mp4", f"{SOURCE},transpose=clock")
+    write_two_tracks(here / "two_tracks.mp4", f"{SOURCE},transpose=clock,vflip", f"{SOURCE},transpose=clock")
     write_hevc(here / "hevc.mov")
     print(f"wrote fixtures to {here}")

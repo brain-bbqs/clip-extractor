@@ -56,6 +56,8 @@ const harness = vi.hoisted(() => ({
   sampleRotation: 0,
   /** Whether the track asks to be mirrored, which decoded samples carry too. */
   sampleFlip: false,
+  /** How many video tracks the file holds. */
+  videoTracks: 1,
   /** What the samples' `draw()` was called with. */
   drawn: [] as { ctx: unknown; x: number; y: number }[],
   /** Timestamps `getKeyPacket()` was asked for: the seeks a stream copy starts from. */
@@ -126,6 +128,9 @@ vi.mock("mediabunny", () => {
     Input: class {
       getPrimaryVideoTrack(): Promise<unknown> {
         return Promise.resolve(harness.track);
+      }
+      getVideoTracks(): Promise<unknown[]> {
+        return Promise.resolve(Array(harness.videoTracks).fill(harness.track));
       }
       dispose(): void {
         harness.disposed++;
@@ -284,6 +289,7 @@ beforeEach(() => {
   harness.sampleFormat = null;
   harness.sampleRotation = 0;
   harness.sampleFlip = false;
+  harness.videoTracks = 1;
   harness.drawn = [];
   harness.keyPacketAsked = [];
   harness.keyPacketTimestamp = null;
@@ -567,13 +573,16 @@ describe("StreamingVideoBackend.getFrame", () => {
 });
 
 describe("StreamingVideoBackend, on frames stored turned or mirrored", () => {
-  it("says whether the container asked for either", async () => {
-    expect((await open()).reoriented).toBe(false);
+  it("asks to be cut here rather than by ffmpeg for either, or for a second video track", async () => {
+    expect((await open()).ownReaderOnly).toBe(false);
     harness.sampleRotation = 270;
-    expect((await open()).reoriented).toBe(true);
+    expect((await open()).ownReaderOnly).toBe(true);
     harness.sampleRotation = 0;
     harness.sampleFlip = true;
-    expect((await open()).reoriented).toBe(true);
+    expect((await open()).ownReaderOnly).toBe(true);
+    harness.sampleFlip = false;
+    harness.videoTracks = 2;
+    expect((await open()).ownReaderOnly).toBe(true);
   });
 
   it("draws a frame that is only to be mirrored, too", async () => {
@@ -739,6 +748,7 @@ describe("StreamingVideoBackend.close", () => {
 describe("StreamingVideoBackend.extractRange", () => {
   interface ConversionConfig {
     audio: { discard: boolean };
+    tracks: string;
     video: { forceTranscode: boolean; process?: unknown };
     trim: { start: number; end: number };
   }
@@ -748,6 +758,7 @@ describe("StreamingVideoBackend.extractRange", () => {
     const result = await backend.extractRange(1, 3, { precise: true });
     const config = harness.conversionOptions as unknown as ConversionConfig;
     expect(config.audio).toEqual({ discard: true });
+    expect(config.tracks).toBe("primary");
     expect(config.video.forceTranscode).toBe(true);
     expect(config.trim.start).toBeCloseTo(0.1, 9);
     expect(config.trim.end).toBeCloseTo(0.4, 9);

@@ -352,6 +352,12 @@ async function sampleBitmap(sample: VideoSample): Promise<ImageBitmap> {
   }
 }
 
+/** Whether ffmpeg might make another picture of a file than `track` does here. It has a reading of its
+ * own of a request to turn or mirror the frames, and of which of several video tracks is the main one. */
+async function ffmpegMayDiffer(input: Input, track: InputVideoTrack): Promise<boolean> {
+  return (await track.getRotation()) !== 0 || (await track.getFlip()) || (await input.getVideoTracks()).length > 1;
+}
+
 /** Hands the event loop a turn. Used to break up work that never awaits anything else. */
 function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -499,9 +505,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
      * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
      * `open`, and read-only: every reader gets this same record. */
     readonly technical: Readonly<TechnicalDetail>,
-    /** Whether the container asks for its frames to be turned or mirrored. Already done to the size
-     * above and to every frame handed out; what a caller needs it for is telling that it was asked. */
-    readonly reoriented: boolean,
+    /** Whether ffmpeg might make another picture of this file than this backend does (see
+     * {@link ffmpegMayDiffer}), so that a selection has to be cut out of it here. */
+    readonly ownReaderOnly: boolean,
   ) {
     this.sink = new VideoSampleSink(track);
     this.cache = new FrameCache<ImageBitmap>(Math.max(1, cacheSize));
@@ -584,8 +590,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       const size = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
       const floor = options.cacheSize ?? DEFAULT_CACHE_SIZE;
       const cacheSize = options.cacheBytes === undefined ? floor : frameCacheSize(size.width, size.height, options.cacheBytes, floor);
-      const reoriented = (await track.getRotation()) !== 0 || (await track.getFlip());
-      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, reoriented);
+      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, await ffmpegMayDiffer(input, track));
     } catch (e) {
       // Nothing was handed back, so nothing else can dispose the input or the requests behind it.
       input.dispose();
@@ -652,7 +657,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
    * container in its virtual filesystem: for a remote recording that means downloading all of it,
    * hours for a large one, and more than a 32-bit address space can hold besides, however small the
    * selection is. Here the same range requests that play the video also cut it. A file in hand is cut
-   * this way too when its frames are stored turned or mirrored (see `extractClip` in lib/extract.ts). */
+   * this way too when ffmpeg might make another picture of it (see `extractClip` in lib/extract.ts). */
   async extractRange(lo: number, hi: number, options: RangeExtractOptions): Promise<ExtractedRange> {
     if (this.closed) throw new Error("The video was closed before the selection could be extracted");
     throwIfInterrupted(options.signal);
@@ -732,6 +737,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     const conversion = await Conversion.init({
       input: this.input,
       output,
+      // Only the track on the player: whatever else is in the file, nobody was shown.
+      tracks: "primary",
       // The player is video-only, and a recording this app exists to de-identify should not carry
       // voices out of it in a track nobody was shown. The frame-exact cut has always dropped audio;
       // this drops it whichever way the cut is made.

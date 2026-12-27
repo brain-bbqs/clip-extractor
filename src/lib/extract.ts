@@ -101,8 +101,8 @@ export interface ExtractClipParams {
   sourceFile: File | null;
   sourceUrl: string | null;
   /** The open video, when the app's own reader opened it. With no local bytes this is what the
-   * selection is cut out of, over the same range requests that play it, and so it is for frames stored
-   * turned or mirrored, wherever their bytes are (see {@link extractClip}). */
+   * selection is cut out of, over the same range requests that play it, and so it is for a file ffmpeg
+   * would make another picture of, wherever their bytes are (see {@link extractClip}). */
   backend?: StreamingVideoBackend | null;
   sourceName: string;
   beh: BehEntities;
@@ -110,10 +110,13 @@ export interface ExtractClipParams {
   lo: number;
   hi: number;
   fps: number;
+  /** The size the player shows the video at. */
+  width: number;
+  height: number;
   /** "precise" (the default) re-encodes for a frame-exact cut; "fast" stream-copies from the
    * nearest keyframe and may include a few extra leading frames. */
   trim?: TrimMode;
-  /** Areas blurred into every frame on the way out, in source pixels. */
+  /** Areas blurred into every frame on the way out, in pixels of the size above. */
   blur?: BlurRegion[];
   onProgress?: ExtractProgress;
   /** Stops the extraction partway through, when the visitor asks for it (see @brain-bbqs/utils). */
@@ -192,7 +195,9 @@ function blurProcessor(width: number, height: number, blur: BlurRegion[]): (samp
   const { canvas, ctx } = canvas2d(width, height);
   return (sample) => {
     ctx.clearRect(0, 0, width, height);
-    sample.draw(ctx, 0, 0);
+    // To the size the player shows it at, which a frame's own can differ from: a recording can change
+    // size partway, and a file can state another size than its frames turn out to have.
+    sample.draw(ctx, 0, 0, width, height);
     paintBlurRegions(ctx, blur, width, height);
     // A fresh sample per frame rather than the canvas itself: the canvas is reused, and handing it
     // over would let the next frame paint over one the encoder had not read yet.
@@ -228,9 +233,24 @@ async function extractOpenClip(params: ExtractClipParams & { backend: StreamingV
 
 /** Trims [lo, hi] out of the source video and returns it as an MP4: straight out of the stream when
  * that is what is open, and through ffmpeg.wasm when the bytes are already in the browser, unless
- * their frames are stored turned or mirrored. */
+ * ffmpeg would make another picture of them than the player does. */
 export async function extractClip(params: ExtractClipParams): Promise<ExtractedMedia> {
-  const { sourceFile, sourceUrl, backend, sourceName, beh, lo, hi, fps, trim = "precise", blur = [], onProgress, signal } = params;
+  const {
+    sourceFile,
+    sourceUrl,
+    backend,
+    sourceName,
+    beh,
+    lo,
+    hi,
+    fps,
+    width,
+    height,
+    trim = "precise",
+    blur = [],
+    onProgress,
+    signal,
+  } = params;
   throwIfInterrupted(signal);
   // Checked before ffmpeg is even loaded: it works out of a virtual filesystem, so it would need
   // the whole container written into memory first, which for a streamed recording means downloading
@@ -238,8 +258,9 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
   //
   // Nor does ffmpeg get a video whose frames are stored turned or mirrored. A blur is placed on what
   // the player shows, which is mediabunny's reading of that instruction. Cutting with mediabunny too
-  // leaves no second reading for the blur to miss its target in.
-  if (backend && (!sourceFile || backend.reoriented)) return extractOpenClip({ ...params, backend });
+  // leaves no second reading for the blur to miss its target in. The same goes for a file with several
+  // video tracks, of which ffmpeg may take another than the one on the player.
+  if (backend && (!sourceFile || backend.ownReaderOnly)) return extractOpenClip({ ...params, backend });
   const ext = (/\.[a-z0-9]+$/i.exec(sourceName) ?? [".mp4"])[0];
   const inName = `in${ext}`;
   const outName = "clip.mp4";
@@ -265,7 +286,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
 
   throwIfInterrupted(signal);
   await ff.writeFile(inName, inputBytes);
-  const args = ffmpegArgs(inName, outName, lo, hi, fps, trim, blur);
+  const args = ffmpegArgs(inName, outName, lo, hi, fps, trim, blur, { width, height });
   const command = `ffmpeg ${args.join(" ")}`;
   console.info(`$ ${command}`);
   // A re-encode runs the frames through a filter, so ffmpeg decodes the source from its start up to

@@ -69,11 +69,15 @@ const ENCODE_ARGS = ["-an", ...X264_MP4_ARGS];
 // since `-c copy` would otherwise carry every stream in the source straight through.
 const NO_AUDIO = "-an";
 
+/** The next even number up, which is what H.264 at this app's pixel format needs a side to be. */
+const even = (side: number): number => 2 * Math.ceil(side / 2);
+
 /** Builds the ffmpeg CLI args for trimming [lo, hi] (inclusive, frame indices) out of `inName`,
  * blurring `blur`'s regions into every frame on the way through. "fast" stream-copies at the nearest
  * keyframe (may include a few extra leading frames); "precise" re-encodes with a frame-exact `trim`
  * filter. Any blur region forces a re-encode whatever the trim mode says: a stream copy hands the
- * source's own frames over untouched, which is the one thing a blur must not do. */
+ * source's own frames over untouched, which is the one thing a blur must not do. `shown` is the size
+ * the player shows the video at, which is what the regions were placed on. */
 export function ffmpegArgs(
   inName: string,
   outName: string,
@@ -82,6 +86,7 @@ export function ffmpegArgs(
   fps: number,
   trim: TrimMode,
   blur: BlurRegion[] = [],
+  shown: { width: number; height: number } | null = null,
 ): string[] {
   const start = lo / fps;
   const dur = (hi - lo + 1) / fps;
@@ -110,20 +115,28 @@ export function ffmpegArgs(
   const rate = fps.toFixed(4);
   const trimChain = `trim=start_frame=${lo}:end_frame=${hi + 1},setpts=N/(${rate}*TB)`;
   if (!blur.length) return ["-i", inName, "-vf", trimChain, "-r", rate, ...ENCODE_ARGS, outName];
+  if (!shown) throw new Error("The size the blurred areas were placed at is not known");
+  // The areas were placed on the picture as the player shows it, which is not always how it is stored:
+  // its pixels may not be square, and a recording can change size partway, which the player stretches
+  // to the one size. Every frame is stretched the same way before anything is blurred. The
+  // `-reinit_filter 0` below keeps ffmpeg from starting the whole graph over at a change of size, which
+  // would count the selection from there.
+  const stretch = `scale=${even(shown.width)}:${even(shown.height)},setsar=1`;
   // The blur needs the trimmed frame on two branches at once, which a linear `-vf` chain cannot
   // express, hence the graph, and the explicit `-map` naming the label it ends on.
   //
   // `-noautorotate` because a source whose turn or mirroring the player follows is not cut here (see
   // extractClip). That leaves the ones a fallback player opened, and those players do neither, so
   // ffmpeg must not before it blurs. Left alone, the request is carried over into the snippet
-  // instead. One of those players squashes a frame stored on its side into its turned size, and an
-  // area placed on that would still miss; no file is known to reach it there.
+  // instead.
   return [
     "-noautorotate",
+    "-reinit_filter",
+    "0",
     "-i",
     inName,
     "-filter_complex",
-    `[0:v]${trimChain},${blurFilterChain(blur)}`,
+    `[0:v]${trimChain},${stretch},${blurFilterChain(blur)}`,
     "-map",
     "[blurout]",
     "-r",
