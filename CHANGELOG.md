@@ -1,11 +1,23 @@
 # Changelog
 
-## 1.7.20
+## 1.7.22
 
 #### 🐛 Bug Fix
 
 - Portrait phone videos now play and export upright, and an area blurred on one covers the same part of the picture in the snippet. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A video in a codec the browser cannot play, such as the HEVC iPhones record by default, is now refused with the reason instead of opening as a black player. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
+
+## 1.7.21
+
+#### 🏠 Internal
+
+- The visual snapshots now also cover Firefox and WebKit (the engine behind Safari); the app behaves as before. ([#125](https://github.com/brain-bbqs/clip-extractor/pull/125))
+
+## 1.7.20
+
+#### 🏠 Internal
+
+- Tried Argos in place of Chromatic for the visual snapshots; the app behaves as before. ([#124](https://github.com/brain-bbqs/clip-extractor/pull/124))
 
 ## 1.7.19
 
