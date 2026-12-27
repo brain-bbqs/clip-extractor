@@ -286,7 +286,7 @@ export async function extractClip(params: ExtractClipParams): Promise<ExtractedM
 
   throwIfInterrupted(signal);
   await ff.writeFile(inName, inputBytes);
-  const args = ffmpegArgs(inName, outName, lo, hi, fps, trim, blur, { width, height });
+  const args = ffmpegArgs(inName, outName, lo, hi, fps, { width, height }, trim, blur);
   const command = `ffmpeg ${args.join(" ")}`;
   console.info(`$ ${command}`);
   // A re-encode runs the frames through a filter, so ffmpeg decodes the source from its start up to

@@ -19,6 +19,7 @@ browser cannot be asked to record, most of them the way a phone stores what it f
   to: at a quarter of its height, with pixels four times as tall as they are wide; at twice its size
   from the third frame on; and as the second of two tracks but the one to show, the first having the
   block in the bottom right corner.
+- `counted.mp4`: grays 20 levels apart, the first at 40, that change size where `resized.mp4` does.
 - `hevc.mov`: 10-bit HEVC, which iPhones record by default and Chromium on Linux cannot decode.
 """
 
@@ -54,18 +55,21 @@ def write_oriented(path: Path, picture: str, *request: str, timing: str = UNEVEN
     unrotated.unlink()
 
 
-def write_resized(path: Path, picture: str) -> None:
+def write_resized(path: Path, *pictures: str) -> None:
     """Two recordings of different sizes put one after the other, which the file states the first size of."""
-    parts = [(path.with_suffix(f".{i}.tmp.mp4"), frames, size) for i, (frames, size) in enumerate([(2, "72:128"), (8, "144:256")])]
-    for part, frames, size in parts:
+    parts = [
+        (path.with_suffix(f".{i}.tmp.mp4"), picture, frames, size)
+        for i, (picture, frames, size) in enumerate(zip(pictures, (2, 8), ("72:128", "144:256"), strict=True))
+    ]
+    for part, picture, frames, size in parts:
         ffmpeg(
             *("-f", "lavfi", "-i", f"{picture},scale={size}:flags=neighbor,format=yuv420p", "-frames:v", str(frames)),
             *("-video_track_timescale", "1000", "-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0", "-flags:v", "+bitexact", str(part)),
         )
     listing = path.with_suffix(".tmp.txt")
-    listing.write_text("".join(f"file '{part.name}'\n" for part, _, _ in parts))
+    listing.write_text("".join(f"file '{part.name}'\n" for part, *_ in parts))
     ffmpeg("-f", "concat", "-i", str(listing), "-c", "copy", "-movflags", "+faststart", str(path))
-    for made in [listing, *(part for part, _, _ in parts)]:
+    for made in [listing, *(part for part, *_ in parts)]:
         made.unlink()
 
 
@@ -94,7 +98,10 @@ if __name__ == "__main__":
     write_oriented(here / "flipped.mp4", f"{SOURCE},transpose=clock,vflip", "-display_vflip:v:0")
     write_oriented(here / "selfie.mp4", f"{SOURCE},transpose=clock,hflip", "-display_hflip:v:0")
     write_oriented(here / "tall_pixels.mp4", f"{SOURCE},transpose=clock,scale=72:32:flags=neighbor,setsar=1/4")
-    write_resized(here / "resized.mp4", f"{SOURCE},transpose=clock")
+    write_resized(here / "resized.mp4", *[f"{SOURCE},transpose=clock"] * 2)
+    # In RGB, so that the levels are the ones the player shows.
+    grays = "color=c=black:s=72x128:r=10,format=gbrp,geq=r='{0}':g='{0}':b='{0}'"
+    write_resized(here / "counted.mp4", grays.format("40+20*N"), grays.format("80+20*N"))
     write_two_tracks(here / "two_tracks.mp4", f"{SOURCE},transpose=clock,vflip", f"{SOURCE},transpose=clock")
     write_hevc(here / "hevc.mov")
     print(f"wrote fixtures to {here}")

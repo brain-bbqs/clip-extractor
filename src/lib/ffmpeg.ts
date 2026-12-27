@@ -77,16 +77,16 @@ const even = (side: number): number => 2 * Math.ceil(side / 2);
  * keyframe (may include a few extra leading frames); "precise" re-encodes with a frame-exact `trim`
  * filter. Any blur region forces a re-encode whatever the trim mode says: a stream copy hands the
  * source's own frames over untouched, which is the one thing a blur must not do. `shown` is the size
- * the player shows the video at, which is what the regions were placed on. */
+ * the player shows the video at, which is what the regions were placed on, and a re-encode is written at. */
 export function ffmpegArgs(
   inName: string,
   outName: string,
   lo: number,
   hi: number,
   fps: number,
+  shown: { width: number; height: number },
   trim: TrimMode,
   blur: BlurRegion[] = [],
-  shown: { width: number; height: number } | null = null,
 ): string[] {
   const start = lo / fps;
   const dur = (hi - lo + 1) / fps;
@@ -113,37 +113,23 @@ export function ffmpegArgs(
   // back to back at the source's own rate, as the overlay encode does, writes exactly the
   // `hi - lo + 1` frames at the rate the sidecar reports.
   const rate = fps.toFixed(4);
-  const trimChain = `trim=start_frame=${lo}:end_frame=${hi + 1},setpts=N/(${rate}*TB)`;
-  if (!blur.length) return ["-i", inName, "-vf", trimChain, "-r", rate, ...ENCODE_ARGS, outName];
-  if (!shown) throw new Error("The size the blurred areas were placed at is not known");
-  // The areas were placed on the picture as the player shows it, which is not always how it is stored:
-  // its pixels may not be square, and a recording can change size partway, which the player stretches
-  // to the one size. Every frame is stretched the same way before anything is blurred. The
-  // `-reinit_filter 0` below keeps ffmpeg from starting the whole graph over at a change of size, which
-  // would count the selection from there.
-  const stretch = `scale=${even(shown.width)}:${even(shown.height)},setsar=1`;
-  // The blur needs the trimmed frame on two branches at once, which a linear `-vf` chain cannot
-  // express, hence the graph, and the explicit `-map` naming the label it ends on.
-  //
+  // The selection was made, and any area to blur placed, on the picture as the player shows it, which is
+  // not always how it is stored: its pixels may not be square, and a recording can change size partway,
+  // which the player stretches to the one size. So every frame is stretched to that size, and to the
+  // one color range, which a recording can change with its size. `-reinit_filter 0` keeps ffmpeg from
+  // starting the filters over at such a change, which would count the selection from there and write
+  // frames nobody chose.
+  const stretch = `scale=${even(shown.width)}:${even(shown.height)}:out_range=tv,setsar=1`;
+  const chain = `trim=start_frame=${lo}:end_frame=${hi + 1},setpts=N/(${rate}*TB),${stretch}`;
   // `-noautorotate` because a source whose turn or mirroring the player follows is not cut here (see
   // extractClip). That leaves the ones a fallback player opened, and those players do neither, so
-  // ffmpeg must not before it blurs. Left alone, the request is carried over into the snippet
-  // instead.
-  return [
-    "-noautorotate",
-    "-reinit_filter",
-    "0",
-    "-i",
-    inName,
-    "-filter_complex",
-    `[0:v]${trimChain},${stretch},${blurFilterChain(blur)}`,
-    "-map",
-    "[blurout]",
-    "-r",
-    rate,
-    ...ENCODE_ARGS,
-    outName,
-  ];
+  // ffmpeg must not either. Left alone, the request is carried over into the snippet instead.
+  const input = ["-noautorotate", "-reinit_filter", "0", "-i", inName];
+  const output = ["-r", rate, ...ENCODE_ARGS, outName];
+  if (!blur.length) return [...input, "-vf", chain, ...output];
+  // The blur needs the trimmed frame on two branches at once, which a linear `-vf` chain cannot
+  // express, hence the graph, and the explicit `-map` naming the label it ends on.
+  return [...input, "-filter_complex", `[0:v]${chain},${blurFilterChain(blur)}`, "-map", "[blurout]", ...output];
 }
 
 /** Whether the trim can be served by copying the source's own frames rather than re-encoding them:

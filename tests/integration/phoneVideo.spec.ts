@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import { frameFit } from "../../src/lib/blur";
 import { test, expect, type Page } from "./fixtures";
-import { listTar, openUrl, serveFfmpegCore } from "./helpers";
+import { listTar, openUrl, seekTo, serveFfmpegCore } from "./helpers";
 
 // Videos stored the way a phone stores them: turned on their side with an instruction to turn them
 // back, at an uneven frame rate, in a codec not every browser can play. The fixtures are small
@@ -91,8 +91,8 @@ test("a portrait phone video plays upright, and a frame saved from it is upright
 
 // A snippet is cut through mediabunny, which the player reads with too, or through ffmpeg.wasm, which
 // has its own idea of which way up a picture goes. No video that asks to be turned or mirrored is
-// handed to ffmpeg. The last three ask to be mirrored, one of them after a turn, and all make the
-// portrait one's picture once that is done.
+// handed to ffmpeg. Three ask to be mirrored, one of them after a turn, and all make the portrait
+// one's picture once that is done.
 for (const [source, name] of [
   ["picked", "portrait.mp4"],
   ["streamed", "portrait.mp4"],
@@ -100,8 +100,8 @@ for (const [source, name] of [
   ["picked", "mirrored.mp4"],
   ["picked", "flipped.mp4"],
   ["picked", "selfie.mp4"],
-  // No phone's doing, but a blur can miss on them for the same reason: ffmpeg starts out from another
-  // picture than the one on the player.
+  // No phone's doing, but a blur can miss on them for the same reason: the frames a cut starts out from
+  // are not the picture on the player.
   ["picked", "tall_pixels.mp4"],
   ["picked", "resized.mp4"],
   ["streamed", "resized.mp4"],
@@ -155,6 +155,33 @@ for (const [source, name] of [
     expect(await colorAt(page, BLURRED)).toMatch(/^neither/);
   });
 }
+
+// ffmpeg used to start counting the selection over where the size changes, so frames from after the
+// selection came out in place of its first ones.
+test("a snippet of a video that changes size partway holds the frames that were selected", async ({ page }) => {
+  test.setTimeout(180_000);
+  await serveFfmpegCore(page);
+  await page.goto("/");
+  await pickVideo(page, "counted.mp4", "video/mp4", fixture("counted.mp4"));
+  await expect(page.locator("#view")).toBeVisible();
+  for (const [field, frame] of Object.entries({ "#inVal": "3", "#outVal": "6" })) {
+    await page.locator(field).fill(frame);
+    await page.locator(field).press("Enter");
+  }
+  const snippet = await saveExtract(page, "_video.mp4");
+  const track = (await new Input({ source: new BufferSource(snippet), formats: ALL_FORMATS }).getPrimaryVideoTrack())!;
+  expect((await track.computePacketStats()).packetCount).toBe(4);
+
+  await page.goto("/");
+  await pickVideo(page, "snippet.mp4", "video/mp4", snippet);
+  await expect(page.locator("#view")).toBeVisible();
+  // Every frame is a gray 20 levels lighter than the one before it, the first at 40.
+  const gray = () => page.locator("#view").evaluate((view: HTMLCanvasElement) => view.getContext("2d")!.getImageData(36, 64, 1, 1).data[0]);
+  for (const [frame, level] of [100, 120, 140, 160].entries()) {
+    await seekTo(page, frame);
+    await expect.poll(async () => Math.abs((await gray()) - level)).toBeLessThan(8);
+  }
+});
 
 test.describe("a video in a codec this browser cannot play", () => {
   test.beforeEach(async ({ page }) => {

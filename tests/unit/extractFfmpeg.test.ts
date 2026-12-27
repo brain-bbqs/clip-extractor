@@ -151,7 +151,7 @@ describe("extractClip, through ffmpeg.wasm", () => {
   it("trims a local file frame-exactly, quoting the exact command as the file's encoding", async () => {
     const media = await extractClip({ ...selection, sourceFile });
     expect(harness.ff.writeFile).toHaveBeenCalledWith("in.mp4", new Uint8Array(Buffer.from("sourcebytes")));
-    const expected = ffmpegArgs("in.mp4", "clip.mp4", 600, 749, 30, "precise", []);
+    const expected = ffmpegArgs("in.mp4", "clip.mp4", 600, 749, 30, { width: 320, height: 240 }, "precise", []);
     expect(harness.runs).toEqual([expected]);
     expect(media.encoding).toBe(`ffmpeg ${expected.join(" ")}`);
     expect(media.filename).toBe("sub-mice_recording-20260810012356482_video.mp4");
