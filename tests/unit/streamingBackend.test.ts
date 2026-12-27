@@ -144,12 +144,12 @@ vi.mock("mediabunny", () => {
         const first = harness.timestamps[0];
         return Promise.resolve(first === undefined ? null : { timestamp: first });
       }
-      getPacket(timestamp: number): Promise<{ timestamp: number } | null> {
+      getPacket(timestamp: number): Promise<{ timestamp: number; duration: number } | null> {
         // A container with nothing to seek by walks to the packet instead, which is what the bytes
         // reported here stand for.
         reportRead(harness.bytesPerPacket);
         const at = lastFrameBy(timestamp);
-        return Promise.resolve(at === undefined ? null : { timestamp: at });
+        return Promise.resolve(at === undefined ? null : { timestamp: at, duration: 0.1 });
       }
       getKeyPacket(timestamp: number): Promise<{ timestamp: number } | null> {
         harness.keyPacketAsked.push(timestamp);
@@ -750,12 +750,12 @@ describe("StreamingVideoBackend.extractRange", () => {
     expect(config.audio).toEqual({ discard: true });
     expect(config.video.forceTranscode).toBe(true);
     expect(config.trim.start).toBeCloseTo(0.1, 9);
-    expect(config.trim.end).toBeCloseTo(0.35, 9);
+    expect(config.trim.end).toBeCloseTo(0.4, 9);
     // A frame-exact cut never needs the keyframe before the selection.
     expect(harness.keyPacketAsked).toEqual([]);
     expect(result.transcoded).toBe(true);
     expect(result.start).toBeCloseTo(0.1, 9);
-    expect(result.end).toBeCloseTo(0.35, 9);
+    expect(result.end).toBeCloseTo(0.4, 9);
     expect(result.blob.type).toBe("video/mp4");
     expect(result.blob.size).toBe(11);
   });
@@ -766,7 +766,19 @@ describe("StreamingVideoBackend.extractRange", () => {
     const backend = await open();
     const result = await backend.extractRange(1, 2, { precise: true });
     expect(result.start).toBe(0.1);
-    expect(result.end).toBeCloseTo(0.25, 9);
+    expect(result.end).toBe(0.3);
+  });
+
+  // mediabunny shortens a cut's last frame to the end it is given.
+  it("ends a cut where the next frame really starts, though the file starts it later than the rate does", async () => {
+    startFrame3Late();
+    const backend = await open();
+    expect((await backend.extractRange(1, 2, { precise: true })).end).toBe(0.301);
+  });
+
+  it("ends a cut that takes the file's last frame when that frame does", async () => {
+    const backend = await open();
+    expect((await backend.extractRange(3, 4, { precise: true })).end).toBeCloseTo(0.5, 9);
   });
 
   it("starts a precise cut on the selection's first frame, though the file starts it later than the rate does", async () => {
@@ -777,7 +789,7 @@ describe("StreamingVideoBackend.extractRange", () => {
     const config = harness.conversionOptions as unknown as ConversionConfig;
     expect(config.trim.start).toBe(0.301);
     expect(result.start).toBe(0.301);
-    expect(result.end).toBeCloseTo(0.55, 9);
+    expect(result.end).toBeCloseTo(0.6, 9);
   });
 
   it("looks for a fast cut's keyframe from there too, since that frame may be the one", async () => {
@@ -820,7 +832,7 @@ describe("StreamingVideoBackend.extractRange", () => {
     const backend = await open();
     const result = await backend.extractRange(-3, 99, { precise: true });
     expect(result.start).toBeCloseTo(0, 9);
-    expect(result.end).toBeCloseTo(0.45, 9);
+    expect(result.end).toBeCloseTo(0.5, 9);
   });
 
   it("forwards the conversion's progress to whoever is watching", async () => {

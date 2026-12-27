@@ -113,10 +113,11 @@ export function ffmpegArgs(
   // The blur needs the trimmed frame on two branches at once, which a linear `-vf` chain cannot
   // express, hence the graph, and the explicit `-map` naming the label it ends on.
   //
-  // `-noautorotate` because the areas were placed on the frames as they are stored: a source whose
-  // turn or mirroring the player follows is not cut here (see extractClip), which leaves the ones a
-  // fallback player opened, and those players show the frames as stored. ffmpeg would reorient them
-  // before it blurs. Left alone, the request is carried over into the snippet instead.
+  // `-noautorotate` because a source whose turn or mirroring the player follows is not cut here (see
+  // extractClip). That leaves the ones a fallback player opened, and those players do neither, so
+  // ffmpeg must not before it blurs. Left alone, the request is carried over into the snippet
+  // instead. One of those players squashes a frame stored on its side into its turned size, and an
+  // area placed on that would still miss; no file is known to reach it there.
   return [
     "-noautorotate",
     "-i",

@@ -135,6 +135,9 @@ for (const [source, name] of [
 
     const track = (await new Input({ source: new BufferSource(snippet), formats: ALL_FORMATS }).getPrimaryVideoTrack())!;
     expect((await track.computePacketStats()).packetCount).toBe(6);
+    // The last of them is shown until the frame after it was, in a source whose frames are a tenth of a
+    // second apart, give or take the three hundredths some are off by.
+    expect(await track.computeDuration()).toBeGreaterThan(0.56);
 
     // Read back by opening it, so it is held to exactly what the player was. Nothing is blurred on
     // the player now, so any mixing of the two colors is in the file.
@@ -185,7 +188,8 @@ test.describe("a video in a codec this browser cannot play", () => {
     await expectRefused(page);
     // The streaming open asks for ranges; the whole-file download it used to fall back to does not.
     expect(ranges.length).toBeGreaterThan(0);
-    expect(ranges.filter((range) => range === undefined)).toEqual([]);
+    // Not `toEqual([])`, which a list holding only `undefined` passes.
+    expect(ranges.filter((range) => range === undefined)).toHaveLength(0);
   });
 });
 
