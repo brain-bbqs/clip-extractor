@@ -93,7 +93,7 @@ Also keep an eye on:
   - `@brain-bbqs/ember-client`: the BBQS apps' shared EMBER client, covering
     OAuth sign-in (its PKCE verifier in `sessionStorage`), the stored
     settings (the `localStorage` sink described below), archive API calls,
-    the admin-owned dandiset check, upload part planning, and the
+    the task force check, upload part planning, and the
     dandi-etag and MD5 hashing. It depends only on `@brain-bbqs/utils` and
     `spark-md5`; this app takes `spark-md5` only transitively through it.
   - `@brain-bbqs/ui`: the BBQS apps' shared page shell: its stylesheet
@@ -132,63 +132,42 @@ Also keep an eye on:
   upstream and ship code that reads `localStorage`; don't add one without a
   reason.
 
-## The admin-owned dandiset check calls a third party, but without our token
+## The task force check reads a public list, without our token
 
 `listIncomingDandisets` (from `@brain-bbqs/ember-client`, called in
-`src/main.ts`) calls a companion service
-(not part of this repo, currently hosted on PythonAnywhere) to check whether
-a BBQS/EMBER admin co-owns an "Incoming: " dandiset, once per candidate
-dandiset on every load of the picker.
+`src/ui/destination.ts`) offers an "Incoming: " dandiset only if a member of
+the data ingest task force co-owns it. On every load of the picker it reads
+two things:
 
-That call carries **no credentials of ours**, and it must stay that way. The
-service reads the dandiset's owner list from the archive with its own API key
-and intersects it with the admin roster it holds server-side, rather than
-borrowing the caller's token to do the read. So the request is a bare
-unauthenticated `GET` of a dandiset identifier, and the signed-in user's OAuth
-token still only ever goes to the archive itself.
+- **Who the members are**, from
+  [`data-ingest-task-force.json`](https://github.com/brain-bbqs/bbqs-web-components/blob/main/data-ingest-task-force.json)
+  on `main` of bbqs-web-components, through `raw.githubusercontent.com`. The
+  file is public on purpose, and the request carries **no credentials of
+  ours**. It must stay that way: the signed-in user's token is for the archive
+  alone. `tests/unit/main.signed-in.test.ts` pins that, as does the
+  package's own suite.
+- **Who owns each candidate**, from the archive itself, with the user's token.
+  The archive tells an owner who the other owners are, embargoed or not.
 
-An earlier version of this check did forward the user's live access token to
-that host on every picker load, which put a credential capable of acting as
-the signed-in user on a machine this repo doesn't control. Do not reintroduce
-that: if the service ever needs to know something it can't resolve with its
-own credentials, change the service, not the header.
-The package's own `tests/unit/dandisets.test.ts` (in
-[bbqs-web-components](https://github.com/brain-bbqs/bbqs-web-components/tree/main/packages/ember-client))
-pins the absence of the `Authorization` header on this call.
-
-What the design does concentrate is credential custody on the service side:
-alongside the roster, that host stores a long-lived archive API key, which is
-more powerful than any single user's token, and the account behind it needs
-enough read access to see the owner list of every sanctioned "Incoming: "
-dandiset (embargoed ones are invisible to non-owners, so in practice that
-means an archive superuser or an account co-owning them). That's a deliberate
-trade of many transient user tokens transiting a third party for one stored
-credential the admins own and can rotate on their own schedule. Before
-pointing this at a different or newly-deployed instance of that service,
-confirm it is served over HTTPS, that it does not log its API key, the roster,
-or the owner lists it reads, and that the key belongs to an account whose only
-job is this check.
-
-The residual leak is small and non-identifying: because the endpoint is
-unauthenticated, anyone can ask whether a given dandiset identifier is
-BBQS-sanctioned. That reveals nothing about who the admins are, grants no
-access to embargoed content, and is rate-limited service-side.
+The list is data, not code: it is parsed as JSON, its names are only compared
+with the owners', and they are never rendered. It can be changed by whoever can
+merge to that repository, whose packages this app already runs. If the list or
+the owners cannot be read, the check fails closed: the dandiset is not offered.
 
 This is also not a hard access-control boundary even when working correctly:
 real upload authorization is still enforced entirely by DANDI's own dandiset
-ownership permissions. The service's `adminOwned` answer only curates what
-this app's picker shows; it grants no capability on its own. When the service
-cannot be reached at all, the check fails closed (the dandiset is not
-offered) and the picker says so rather than reporting an empty list as "you
-have not been added to any datasets".
+ownership permissions. The check only curates what this app's picker shows; it
+grants no capability on its own. When it could not be made, the picker says so
+rather than reporting an empty list as "you have not been added to any
+datasets".
 
 Under `?sandbox` (testing only) the check is skipped altogether
-(`listSandboxIncomingDandisets` in `src/lib/sandbox.ts`): the service reads
-production's owner lists, so it would judge a sandbox dandiset by whichever
-production dandiset shares its identifier. Every "Incoming: " dandiset the
-signed-in account owns on the sandbox is offered instead. Since the check is
-curation rather than access control (above), that changes only what the
-picker lists, and only for uploads landing on the sandbox.
+(`listSandboxIncomingDandisets` in `src/lib/sandbox.ts`): the list names
+members by their production accounts, which they need not have on the sandbox.
+Every "Incoming: " dandiset the signed-in account owns on the sandbox is
+offered instead. Since the check is curation rather than access control
+(above), that changes only what the picker lists, and only for uploads landing
+on the sandbox.
 
 ## Handling a "clear text storage" alert on a new credential
 

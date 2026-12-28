@@ -20,8 +20,8 @@ import { OWNED_DANDISETS_PATH } from "./embargoed";
 //
 // Nothing reads production while it is on. The browse pane lists the sandbox's datasets, public ones
 // included, through the sandbox's API rather than production's open-data bucket (see the pane's
-// `apiOnly`), and the upload destination list skips the BBQS/EMBER admin-check service, which
-// answers for production's datasets (see listSandboxIncomingDandisets).
+// `apiOnly`), and the upload destination list skips the check for a member of the data ingest task
+// force, who need not have an account there (see listSandboxIncomingDandisets).
 
 /** The query param that turns sandbox mode on. Present at all, with any value or none, is on. */
 const SANDBOX_PARAM = "sandbox";
@@ -87,14 +87,12 @@ export function takeSandboxLogin(): string | null {
 
 /**
  * The upload destinations under `?sandbox`: every "Incoming: " dataset the account owns on the
- * sandbox, without `listIncomingDandisets`' admin-owner check.
+ * sandbox, without `listIncomingDandisets`' check that a member of the data ingest task force co-owns it.
  *
- * That check asks a BBQS/EMBER companion service whether an admin co-owns each candidate, and the
- * service reads production's owner lists, so it would judge a sandbox dataset by whatever production
- * dataset happens to share its identifier. It only ever curated what the picker offers (the archive's
- * own ownership permissions are what authorize an upload; see SECURITY.md), and a sandbox upload
- * lands on test data, so it is dropped here rather than answered wrongly. Same call, filter and
- * order as the checked list otherwise.
+ * The members are listed by their production accounts, which they need not have on the sandbox. The
+ * check only ever curated what the picker offers (the archive's own ownership permissions are what
+ * authorize an upload; see SECURITY.md), and a sandbox upload lands on test data, so it is dropped
+ * here. Same call, filter and order as the checked list otherwise.
  */
 export async function listSandboxIncomingDandisets(cfg: ArchiveConfig): Promise<IncomingDandisetsResult> {
   const resp = await apiFetch<DandisetListResponse>(cfg, OWNED_DANDISETS_PATH);
