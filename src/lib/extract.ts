@@ -37,17 +37,14 @@ export interface ExtractedMedia {
 /** Reports what extraction is doing, plus 0..1 progress when the step can measure it. */
 export type ExtractProgress = (message: string, fraction?: number) => void;
 
-// Every file this app produces is named per BEP047 (see lib/bidsPath.ts), and every delivery's own
-// files land together in one directory of their own, `.../beh/<recording-<label>|date-..._time-...>/`
-// (see `derivativesDirectory`), whose disambiguating entity each of them also carries, so a file
-// stays self-describing away from that directory:
+// Every file this app produces is named per BEP047 (see lib/bidsPath.ts), the ones of one delivery by
+// the `recording-<label>` they share:
 //   sub-<label>_recording-<label>_image.png
 //   sub-<label>_recording-<label>_image.json
 //   sub-<label>_recording-<label>_video.mp4
 //   sub-<label>_recording-<label>_video.json
-//   sub-<label>_recording-<label>_desc-overlay_video.mp4
-// Files describing or rendering the same selection share every entity with it and differ only in
-// `desc-`, so they sit side by side in a listing. The original video is not renamed beyond that same
+//   sub-<label>_acq-overlay_recording-<label>_video.mp4
+// The original video is not renamed beyond that same
 // scheme; see deliverOriginalVideo in ui/selectionAssembler.ts. The bundle those all pack into carries no entities
 // at all (see `bundleFileName`), being a download rather than a file in the tree.
 
@@ -72,8 +69,8 @@ export function mediaFileName(beh: BehEntities, mode: SelectionKind): string {
 
 /** The sidecar shares every entity with the media file it describes, `.json` in place of the media
  * extension, so the pair sits side by side in a listing. */
-export function sidecarFileName(beh: BehEntities, mode: SelectionKind, desc?: string): string {
-  return behSidecarName(beh, { suffix: SELECTION_KINDS[mode].suffix, desc });
+export function sidecarFileName(beh: BehEntities, mode: SelectionKind, acq?: string): string {
+  return behSidecarName(beh, { suffix: SELECTION_KINDS[mode].suffix, acq });
 }
 
 /** The saved bundle: every file an upload would have written, tarred and gzipped into one download.
@@ -87,12 +84,17 @@ export function bundleFileName(sourceDandisetId: string | null): string {
   return `${sourceDandisetId?.trim() || "local-dataset"}.tar.gz`;
 }
 
-/** The same selection with the pose drawn into the pixels: `desc-overlay` where the plain extract
- * carries no `desc-` at all, the derivatives entity BIDS already defines for "a different output of
- * the same recording". */
+/** The pose file that travels with a delivery, under the delivery's own name and its own extension. */
+export function poseFileName(beh: BehEntities, originalName: string): string {
+  const dot = originalName.lastIndexOf(".");
+  return behFilename(beh, { suffix: "pose", ext: dot > 0 ? originalName.slice(dot + 1).toLowerCase() : "slp" });
+}
+
+/** The same selection with the pose drawn into the pixels: `acq-overlay` where the plain extract
+ * carries no `acq-` at all. */
 export function overlayFileName(beh: BehEntities, mode: SelectionKind): string {
   const { suffix, ext } = SELECTION_KINDS[mode];
-  return behFilename(beh, { desc: "overlay", suffix, ext });
+  return behFilename(beh, { acq: "overlay", suffix, ext });
 }
 
 export interface ExtractClipParams {

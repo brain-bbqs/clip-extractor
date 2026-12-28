@@ -23,6 +23,7 @@ const archive = routeFetch([
   },
   { match: `${API}/dandisets/000123/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
   { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
+  { match: `${API}/dandisets/000123/versions/draft/assets/`, respond: () => jsonResponse({ results: [], next: null }) },
   {
     match: `${API}/dandisets/000123/versions/draft/`,
     respond: () => jsonResponse({ name: "Incoming: Test Lab", description: "A test dataset." }),
@@ -53,11 +54,14 @@ describe("main.ts boot, signed in", () => {
   });
 
   it("sends the stored token to the archive and nothing to where the task force list is", async () => {
-    await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(1));
+    await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(3));
     const archiveCalls = archive.callsTo(API);
     expect(archiveCalls.map((c) => c.url.slice(API.length)).sort()).toEqual([
       "/dandisets/000123/users/",
       "/dandisets/000123/versions/draft/",
+      // Whether the dataset is a BIDS one: its description, and then whether it holds anything at all.
+      "/dandisets/000123/versions/draft/assets/?metadata=false&page_size=1",
+      "/dandisets/000123/versions/draft/assets/?path=dataset_description.json&metadata=false&page_size=100",
       "/dandisets/?user=me&embargoed=true&page_size=1000",
       "/users/me/",
     ]);

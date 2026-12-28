@@ -8,7 +8,7 @@ import { listTar, loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 const TABLE = "derivatives/clip-extractor/participants.tsv";
 const COLUMNS = "derivatives/clip-extractor/participants.json";
-const STAMP = "date-\\d{8}_time-\\d{6}";
+const STAMP = "recording-\\d{17}";
 
 /** Opens a locally dropped video, which no archive path names a subject for, on a described frame. */
 async function describeFrame(page: Page): Promise<void> {
@@ -55,24 +55,24 @@ test("an export with the subject filled in names its files after it and lists it
 
   const entries = await exportBundle(page);
   const paths = entries.map((entry) => entry.path);
-  const directory = paths[0].slice(0, paths[0].lastIndexOf("/"));
-  // A subject somebody named, so the delivery is told apart by date and time as an archive one is.
-  expect(directory).toMatch(new RegExp(`^derivatives/clip-extractor/sub-mouse1/beh/${STAMP}$`));
-  const stem = `sub-mouse1_${directory.slice(directory.lastIndexOf("/") + 1)}`;
+  const stem = paths[5].slice(0, -"_image.png".length);
+  expect(stem).toMatch(new RegExp(`^derivatives/clip-extractor/sub-mouse1/beh/sub-mouse1_${STAMP}$`));
   expect(paths).toEqual([
-    `${directory}/${stem}_image.png`,
-    "sourcedata/rawbids/sub-mouse1/beh/sub-mouse1_video.webm",
-    "sourcedata/rawbids/sub-mouse1/beh/sub-mouse1_video.json",
-    `${directory}/${stem}_image.json`,
-    TABLE,
-    COLUMNS,
     "dataset_description.json",
     "derivatives/clip-extractor/dataset_description.json",
     "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
+    `${stem}_image.png`,
+    "sourcedata/rawbids/sub-mouse1/beh/sub-mouse1_video.webm",
+    "sourcedata/rawbids/sub-mouse1/beh/sub-mouse1_video.json",
+    `${stem}_image.json`,
+    TABLE,
+    COLUMNS,
   ]);
 
-  expect(entries[4].text).toBe("participant_id\tspecies\tsex\nsub-mouse1\tMus musculus\tF\n");
-  const columns = JSON.parse(entries[5].text) as Record<string, { Description: string; Levels?: Record<string, string> }>;
+  expect(entries[9].text).toBe("participant_id\tspecies\tsex\nsub-mouse1\tMus musculus\tF\n");
+  const columns = JSON.parse(entries[10].text) as Record<string, { Description: string; Levels?: Record<string, string> }>;
   expect(Object.keys(columns)).toEqual(["participant_id", "species", "sex"]);
   expect(columns.sex.Levels).toEqual({ F: "Female", M: "Male", O: "Other" });
 });
@@ -98,8 +98,8 @@ test("an upload folds its subject into the participants table the dataset alread
   await page.locator("#btnUpload").click();
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
 
-  // Between the delivery's own files and the descriptions of the dataset, table first.
-  expect(registered.slice(-5, -3)).toEqual([TABLE, COLUMNS]);
+  // Last, once the folder it has a row for is there, table first.
+  expect(registered.slice(-2)).toEqual([TABLE, COLUMNS]);
   // Every request of the stub is a single part, so the parts line up with the paths.
   const bodyOf = (path: string): string => uploaded[registered.indexOf(path)].toString();
   expect(bodyOf(TABLE)).toBe(
@@ -168,7 +168,7 @@ test("a video from the archive shows the subject its path names, read-only", asy
   // Named by the archive already, so there is a subject to give a species to.
   await page.locator("#subjectSpecies").fill("Danio rerio");
   const entries = await exportBundle(page);
-  expect(entries[0].path).toMatch(new RegExp(`/sub-01_ses-02_${STAMP}_image\\.png$`));
+  expect(entries[5].path).toMatch(new RegExp(`/sub-01_ses-02_${STAMP}_image\\.png$`));
   expect(entries.find((entry) => entry.path === TABLE)?.text).toBe("participant_id\tspecies\tsex\nsub-01\tDanio rerio\tn/a\n");
 });
 

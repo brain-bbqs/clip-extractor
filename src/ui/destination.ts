@@ -15,6 +15,7 @@ import {
   type StoredArchiveSettings,
 } from "@brain-bbqs/ember-client";
 import { errorMessage } from "@brain-bbqs/utils";
+import { readDatasetLayout } from "../lib/datasetDescription";
 import type { DeliveryMode } from "../lib/delivery";
 import { listSandboxIncomingDandisets, rememberSandboxLogin } from "../lib/sandbox";
 import { fakeIncomingDatasets, type TestInjection } from "../lib/testInjection";
@@ -58,6 +59,9 @@ export interface DestinationHost {
   renderBlurTool: () => void;
 }
 
+/** Whether a clip can be added to the picked dataset: `other` is a dataset that is not a BIDS one. */
+export type DestinationLayout = "checking" | "ok" | "other";
+
 export interface Destination {
   /** The archive config calls about the picked dataset run under. */
   currentConfig: () => ArchiveConfig;
@@ -87,6 +91,8 @@ export interface Destination {
   humanSubjectsFlagged: () => boolean;
   /** True while that dataset's warning has not been confirmed for this session. */
   humanSubjectsUnconfirmed: () => boolean;
+  /** Whether the picked dataset's layout lets a clip be added to it. */
+  destinationLayout: () => DestinationLayout;
   renderHumanSubjectsBanner: () => void;
 }
 
@@ -238,7 +244,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
       applyDatasetList(fakeIncomingDatasets(fakedDatasets, host.testInjection.embargoed, host.testInjection.humanSubjects));
       updateViewDatasetLink();
       host.applyDeliveryMode();
-      void refreshHumanSubjectsGate();
+      refreshDatasetChecks();
       host.syncBrowsePane();
       return;
     }
@@ -265,7 +271,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     host.saveSettings();
     updateViewDatasetLink();
     host.applyDeliveryMode();
-    void refreshHumanSubjectsGate();
+    refreshDatasetChecks();
     host.syncBrowsePane();
   }
 
@@ -315,8 +321,44 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     // Whether the warning applies is a property of the dataset, so it is re-read for the new one.
     // The re-read starts by redrawing the banner, which redraws the delivery card for the new
     // dataset with it (see the gate's own callback below), so the card is not redrawn here as well.
-    void refreshHumanSubjectsGate();
+    refreshDatasetChecks();
   });
+
+  // ---- Layout check ----
+  // The files this app writes are BIDS ones, so they go only into a dandiset that is a BIDS dataset, or
+  // still empty (see lib/datasetDescription.ts's `readDatasetLayout`).
+  let layout: DestinationLayout = "ok";
+  let layoutSeq = 0;
+
+  /** Re-reads how the selected dataset is laid out. One that cannot be read is let through here, since
+   * the upload asks again before it sends anything, and says there what went wrong. */
+  async function refreshLayout(): Promise<void> {
+    const seq = ++layoutSeq;
+    const cfg = currentConfig();
+    // The fake datasets of `?test&num_datasets=` are not in any archive to ask about.
+    if (!cfg.dandisetId || !oauthTokens || host.fakedDatasetCount() !== null) {
+      layout = "ok";
+      host.updateDeliveryGate();
+      return;
+    }
+    layout = "checking";
+    host.updateDeliveryGate();
+    let found: DestinationLayout = "ok";
+    try {
+      if ((await readDatasetLayout(cfg)) === "other") found = "other";
+    } catch (e) {
+      host.log(`Could not check how the selected dataset is laid out: ${errorMessage(e)}`, "warn");
+    }
+    if (seq !== layoutSeq) return;
+    layout = found;
+    host.updateDeliveryGate();
+  }
+
+  /** Re-reads what decides whether the selected dataset can be uploaded to. */
+  function refreshDatasetChecks(): void {
+    void refreshLayout();
+    void refreshHumanSubjectsGate();
+  }
 
   // ---- Human-subjects gate (mirrors bbqs-uploader) ----
   // A dataset holding recordings of people is flagged by admins in its draft description (see
@@ -426,6 +468,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     settingsToSave,
     humanSubjectsFlagged,
     humanSubjectsUnconfirmed,
+    destinationLayout: () => layout,
     renderHumanSubjectsBanner,
   };
 }

@@ -12,36 +12,23 @@
 // dandiset as a whole, passes. That is the point of the name: the *raw*, *BIDS*-shaped copy of what
 // this app read the selection out of, sitting in the place `sourcedata/` is for.
 //
-// BEP047 has no entity for "which delivery is this": the closest fits (`run`, `split`) mean
-// something else, so every delivery's derivatives carry a disambiguating entity of their own, of one
-// of two forms depending on whether the subject is a real one. It marks both the *directory* those
-// files land in, one level below `beh/`, and each filename inside it: the directory is what makes a
-// listing of `beh/` read as one group per delivery, and the filename repeating it is what keeps every
-// file self-describing once it is copied or downloaded somewhere its directory does not follow.
+// BEP047 has no entity for "which delivery is this", so every file of a delivery's derivatives shares a
+// `recording-<label>` made of the delivery's own instant: an entity the BEP does allow there, where a
+// folder per delivery, or entities of this app's own, would not be valid. The files sit directly in
+// `beh/`, where the shared label is what lists one delivery's files together.
 //
-//   - A known subject (the source video's own path named one or, failing that, the visitor did)
-//     means its `sourcedata` copy is the one true copy of that recording: re-delivering it is expected
-//     to overwrite, not duplicate, so `sourcedata` gets no disambiguator at all (see
-//     `sourcedataOriginalFilename`, entity-shaped like everything else but with nothing appended to
-//     distinguish one delivery's copy from another's). `derivatives`, though, still needs one: two
-//     runs of clip-extractor over the same subject/session produce two different clips, so those get
-//     their own `date-<label>_time-<label>/` directory: separate entities, the same spelling the
-//     pre-BIDS directory layout used.
-//   - `sub-unknown` (neither the source's own path nor the visitor named a subject) means there is
-//     nothing else tying two such deliveries apart in `derivatives`, so that tree keeps the compact
-//     `recording-<label>/` directory instead. `sourcedata` stays undisambiguated even here:
-//     nothing identifies one locally dropped file from another either, so it is not a case this app
-//     tries to tell apart at all: same overwrite-not-duplicate treatment as the known-subject case.
+// The `sourcedata` copy carries no such label. A known subject (named by the source video's own
+// path or, failing that, by the visitor) makes it the one true copy of that recording, which
+// re-delivering is expected to overwrite, not duplicate; and `sub-unknown` says nothing that would tell
+// two locally dropped files apart either.
 //
 // A saved bundle's own filename carries none of this: no subject, no stamp, nothing BIDS defines.
 // It is a download rather than a file inside the tree it holds, and stops existing the moment it is
 // unpacked, so it is named for the dandiset it belongs to instead (see lib/extract.ts's
 // `bundleFileName`).
 //
-// `desc-<label>`, the entity BIDS derivatives already define for distinguishing outputs of the
-// same underlying recording, marks the pose-overlay rendering (`desc-overlay`), the one thing
-// BEP047's own vocabulary has no entity for. The plain extracted clip carries no `desc-` of its own:
-// it is the delivery's primary output, so there is nothing it needs setting apart from.
+// The pose-overlay rendering is told apart from the plain clip by `acq-overlay`. BIDS derivatives have
+// `desc-<label>` for that, but not on a BEP047 suffix.
 
 import { foldDiacritics, sanitizeSegment, type SanitizeSegmentOptions } from "@brain-bbqs/utils";
 
@@ -64,16 +51,8 @@ export function bidsLabel(value: string, fallback: string): string {
 export interface BehEntities {
   sub: string;
   ses: string | null;
-  /** Whether `sub` came from a real archive path or from the visitor, rather than the `sub-unknown`
-   * fallback. Decides which of `recording`/`date`+`time` `behFilename` uses to disambiguate this
-   * delivery from any other of the same subject/session; see the module comment above. */
-  known: boolean;
-  /** The compact digits-only instant stamp, used only when `!known`. */
+  /** This delivery's own instant, digits only: what tells its files from another delivery's. */
   recording: string;
-  /** This delivery's date, used only when `known` (paired with `time` in place of `recording`). */
-  date: string;
-  /** This delivery's time, used only when `known`. */
-  time: string;
 }
 
 /** Parses `sub-<label>[/ses-<label>]` off the front of an archive-relative path, e.g. `sub-1/mice.mp4`
@@ -93,16 +72,6 @@ export function parseSourceSubjectSession(sourcePath: string | null): { sub: str
  * millisecond; no sidecar repeats it. */
 export function recordingLabel(now: Date): string {
   return now.toISOString().replace(/[^0-9]/g, "");
-}
-
-/** `YYYYMMDD`, UTC: `toISOString` is fixed-width, so this slice is stable. */
-export function dateLabel(now: Date): string {
-  return now.toISOString().slice(0, 10).replace(/-/g, "");
-}
-
-/** `HHMMSS`, UTC. */
-export function timeLabel(now: Date): string {
-  return now.toISOString().slice(11, 19).replace(/:/g, "");
 }
 
 /** The label of the subject nobody named. */
@@ -127,10 +96,7 @@ export function behEntities(now: Date, sourcePath: string | null, typedSubject =
   return {
     sub: sub ?? UNKNOWN_SUBJECT,
     ses: parsed.ses ? bidsLabel(parsed.ses, "") || null : null,
-    known: sub !== null,
     recording: recordingLabel(now),
-    date: dateLabel(now),
-    time: timeLabel(now),
   };
 }
 
@@ -153,7 +119,8 @@ export function sourcedataDirectory(e: BehEntities): string {
  * own header comment), and that holds for the `sub-unknown` fallback too, not just a known
  * subject/session: nothing else identifies one locally dropped file from another either, so this is
  * not a case `sourcedata` tries to disambiguate at all. Keeps the original file's own extension:
- * BEP047 says nothing about which container a `_video` suffix must sit in.
+ * the bytes are the recording's own, and BEP047 not listing a `.mov` among its containers does not make
+ * them another file (see lib/bidsIgnore.ts).
  *
  * `hasAudio` picks the suffix: BEP047 distinguishes a silent recording (`_video`) from one carrying
  * sound (`_audiovideo`), and the source copy is the only file this app writes that can be either,
@@ -165,43 +132,28 @@ export function sourcedataOriginalFilename(e: BehEntities, originalName: string,
   return `${subjectSessionSegments(e).join("_")}_${hasAudio ? "audiovideo" : "video"}.${ext}`;
 }
 
-/** Where this app's own output sits:
- * `derivatives/clip-extractor/sub-<label>/[ses-<label>/]beh/<date-<label>_time-<label>|recording-<label>>`.
- * Every file one delivery writes lands in this one directory, named for the disambiguating entity
- * that tells one delivery's files apart from another's own (see this module's header comment and
- * `disambiguatorEntities`), so a listing of `beh/` reads as one subdirectory per delivery. */
+/** Where this app's own output sits: `derivatives/clip-extractor/sub-<label>/[ses-<label>/]beh`, which
+ * every delivery for the subject shares. */
 export function derivativesDirectory(e: BehEntities): string {
-  return ["derivatives", DERIVATIVES_PIPELINE, ...subjectSessionSegments(e), "beh", disambiguatorEntities(e).join("_")].join("/");
+  return ["derivatives", DERIVATIVES_PIPELINE, ...subjectSessionSegments(e), "beh"].join("/");
 }
 
 export interface BehFilenameParts {
-  /** BIDS derivatives' own entity for "which output, of the same recording, is this": `overlay`
-   * for the pose-drawn rendering; omitted for the plain extracted clip, which is the delivery's
-   * primary output and so needs nothing to set it apart from itself. */
-  desc?: string;
-  /** What the file holds: BEP047's `video`/`audio`/`audiovideo`/`image`, or (for content BEP047
-   * has no suffix for, like a SLEAP `.slp`) a plain descriptive word: sourcedata is not validated
-   * as strictly as the rest of a BIDS tree. */
+  /** Which rendering of the same selection this is: `overlay` for the pose-drawn one; omitted for the
+   * plain extracted clip, which is the delivery's primary output. */
+  acq?: string;
+  /** What the file holds: BEP047's `video`/`audio`/`audiovideo`/`image`, or `pose` for a pose file,
+   * which BEP047 has no suffix for (see lib/bidsIgnore.ts). */
   suffix: string;
   ext: string;
 }
 
-/** The entity that tells one delivery's files apart from another's; see this module's own header
- * comment. It names both this delivery's own directory (`derivativesDirectory`) and every filename
- * inside it: the directory is what makes a listing of `beh/` read as one group per delivery, and the
- * filename repeating it is what keeps each file self-describing once it is copied, downloaded or
- * quoted somewhere its directory no longer travels with it. */
-function disambiguatorEntities(e: BehEntities): string[] {
-  return e.known ? [`date-${e.date}`, `time-${e.time}`] : [`recording-${e.recording}`];
-}
-
-/** `sub-<label>[_ses-<label>]_<date-<label>_time-<label>|recording-<label>>[_desc-<label>]_<suffix>.<ext>`:
- * every file one delivery writes shares this prefix and sits together in that delivery's own
- * directory (see `derivativesDirectory`). */
+/** `sub-<label>[_ses-<label>][_acq-<label>]_recording-<label>_<suffix>.<ext>`, the entities in the order
+ * BIDS puts them in. */
 export function behFilename(e: BehEntities, parts: BehFilenameParts): string {
-  const bits = [...subjectSessionSegments(e), ...disambiguatorEntities(e)];
-  if (parts.desc) bits.push(`desc-${parts.desc}`);
-  bits.push(parts.suffix);
+  const bits = subjectSessionSegments(e);
+  if (parts.acq) bits.push(`acq-${parts.acq}`);
+  bits.push(`recording-${e.recording}`, parts.suffix);
   return `${bits.join("_")}.${parts.ext}`;
 }
 
@@ -221,4 +173,10 @@ export function behAssetPath(directory: string, filename: string): string {
     .map((s) => sanitizeSegment(s, "_", SEGMENT_OPTIONS))
     .concat(filename)
     .join("/");
+}
+
+/** The BIDS URI of a file in `derivatives/clip-extractor/`, for a sidecar beside it to name it by. That is
+ * a dataset of its own, so a path from the study root would not resolve inside it. */
+export function derivativesUri(path: string): string {
+  return `bids::${path.slice(`derivatives/${DERIVATIVES_PIPELINE}/`.length)}`;
 }

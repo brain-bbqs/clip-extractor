@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.0
+## 1.9.0
 
 #### 🚀 Enhancement
 
@@ -9,6 +9,12 @@
 #### 🐛 Bug Fix
 
 - Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
+
+## 1.8.0
+
+#### 🚀 Enhancement
+
+- Clips are now saved under names that are valid BIDS, straight in the subject's `beh` folder, and can be uploaded only to a BIDS dataset or an empty one. ([#126](https://github.com/brain-bbqs/clip-extractor/pull/126))
 
 ## 1.7.22
 

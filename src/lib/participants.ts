@@ -12,7 +12,7 @@
 // with nothing claimed about them.
 
 import { apiFetch, ApiError, nextPagePath, type ArchiveConfig } from "@brain-bbqs/ember-client";
-import { DERIVATIVES_DIRECTORY, readExistingAsset } from "./datasetDescription";
+import { DERIVATIVES_DIRECTORY, readExistingText } from "./datasetDescription";
 
 /** The one place that says which dataset keeps the table; see above for why this one. */
 const PARTICIPANTS_DIRECTORY = DERIVATIVES_DIRECTORY;
@@ -92,10 +92,10 @@ async function listSubjectFolders(cfg: ArchiveConfig): Promise<string[]> {
  * nothing will be written either, so nothing else is read: an upload with blank fields must not fail
  * over an answer it has no use for. */
 export async function readExistingParticipants(cfg: ArchiveConfig, details: ParticipantDetails | null): Promise<ExistingParticipants> {
-  const table = await readExistingAsset(cfg, PARTICIPANTS_TABLE_PATH).then((resp) => resp && resp.text());
+  const table = await readExistingText(cfg, PARTICIPANTS_TABLE_PATH);
   if (table === null && !details) return NO_PARTICIPANTS;
   const [columns, subjects] = await Promise.all([
-    readExistingAsset(cfg, PARTICIPANTS_COLUMNS_PATH).then((resp) => resp && (resp.json() as Promise<Record<string, unknown>>)),
+    readExistingText(cfg, PARTICIPANTS_COLUMNS_PATH).then((text) => (text === null ? null : (JSON.parse(text) as Record<string, unknown>))),
     listSubjectFolders(cfg),
   ]);
   return { table, columns, subjects };

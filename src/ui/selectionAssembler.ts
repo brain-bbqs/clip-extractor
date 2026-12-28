@@ -1,8 +1,9 @@
 import type { ClipExtractorElements } from "./elements";
 import { throwIfInterrupted, verbatimFilename } from "@brain-bbqs/utils";
 import { audioFormatInfo } from "../lib/audioFormat";
-import { behAssetPath, sourcedataOriginalFilename, type BehEntities } from "../lib/bidsPath";
+import { behAssetPath, derivativesUri, sourcedataOriginalFilename, type BehEntities } from "../lib/bidsPath";
 import type { ArchiveSource } from "../lib/archives";
+import { BIDSIGNORE_PATHS, mergedBidsIgnore } from "../lib/bidsIgnore";
 import type { BlurRegion } from "../lib/blur";
 import {
   mergedDatasetDescriptions,
@@ -18,6 +19,7 @@ import {
   extractOverlay,
   mediaFileName,
   overlayFileName,
+  poseFileName,
   sidecarFileName,
   type AssetEntities,
   type ExtractedMedia,
@@ -129,6 +131,8 @@ export interface AssembleParams {
   /** The same for the participants table (see lib/participants.ts), told what this delivery has to
    * record in it. */
   existingParticipants?: (details: ParticipantDetails | null) => Promise<ExistingParticipants>;
+  /** Reads the `.bidsignore` already at a path there (see lib/bidsIgnore.ts), or null; omitted likewise. */
+  existingBidsIgnore?: (path: string) => Promise<string | null>;
   deliver: DeliverFile;
   onProgress: ExtractProgress;
   /** The running delivery's interrupt (see @brain-bbqs/utils): handed to every step, and read again
@@ -271,7 +275,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     const sidecar = buildCompanionSidecar({
       description: "The selection with the pose overlay drawn into the pixels.",
       technical,
-      sources: [mediaPath],
+      sources: [derivativesUri(mediaPath)],
       checksum: toFileDigest(digest),
     });
     const sidecarPath = behAssetPath(directory, sidecarFileName(entities.beh, entities.mode, "overlay"));
@@ -357,6 +361,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
   async function deliverAnnotationFile(
     deliver: DeliverFile,
     directory: string,
+    beh: BehEntities,
     onProgress: ExtractProgress,
     signal: AbortSignal,
   ): Promise<void> {
@@ -365,7 +370,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     const label = "the annotations";
     const digest = await annotationDigestOnce(`pose-${host.poseGeneration()}`, () => checksumFor(poseFile, label, onProgress, signal));
     if (!els.uploadOriginal.checked) return;
-    const path = behAssetPath(directory, verbatimFilename(poseFile.name));
+    const path = behAssetPath(directory, poseFileName(beh, poseFile.name));
     await deliver({ blob: poseFile, path, contentType: poseFile.type || "application/octet-stream", label, digest });
   }
 
@@ -447,12 +452,43 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     );
   }
 
+  /** Writes the files that make the destination a BIDS dataset: the `dataset_description.json` files and
+   * the `.bidsignore` ones. Ahead of any media, so that a delivery stopped partway leaves a dataset the
+   * next one can still go into (see `readDatasetLayout`). */
+  async function deliverDatasetFiles(params: AssembleParams, deliver: DeliverFile, kind: SelectionKind): Promise<void> {
+    const { onProgress, signal } = params;
+    // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
+    // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
+    // complete raw BIDS dataset by itself), folded in rather than overwritten (see
+    // lib/datasetDescription.ts). A bundle has no archive to read existing ones from, so it always
+    // writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
+    // hand, same as any other file a bundle might collide with.
+    throwIfInterrupted(signal);
+    const existing = (await params.existingDescriptions?.()) ?? { root: null, derivatives: null, sourcedata: null };
+    const sourceDataset = buildSourceDatasetEntry(host.apiRoot(), state.sourceArchive);
+    // The host's signed-in identity, which is set whichever route is used: a visitor can be signed in
+    // while using Export, and deserves the same credit in `Authors` there.
+    const descriptions = mergedDatasetDescriptions(existing, buildGeneratedByEntry(), sourceDataset, kind, host.username());
+    for (const [path, doc] of [
+      [DATASET_DESCRIPTION_PATH, descriptions.root],
+      [DERIVATIVES_DESCRIPTION_PATH, descriptions.derivatives],
+      [SOURCEDATA_DESCRIPTION_PATH, descriptions.sourcedata],
+    ] as const) {
+      await deliverJson(deliver, path, path, doc, onProgress, signal);
+    }
+    for (const path of BIDSIGNORE_PATHS) {
+      const text = mergedBidsIgnore((await params.existingBidsIgnore?.(path)) ?? null);
+      if (text === null) continue;
+      const blob = new Blob([text], { type: "text/plain" });
+      await deliver({ blob, path, contentType: "text/plain", label: path, digest: await checksumFor(blob, path, onProgress, signal) });
+    }
+  }
+
   /**
    * Extracts the current selection and hands every file it produces to `deliver`, in the order they
-   * are meant to land: the selection itself, its pose overlay and their sidecars, the original
-   * content, the participants table, then the three `dataset_description.json` files this delivery's
-   * `GeneratedBy` entry belongs in. Both routes come through here, which is what makes a saved bundle
-   * hold exactly what an upload would have written.
+   * are meant to land: the dataset-level files, the selection itself, its pose overlay and their
+   * sidecars, the original content, then the participants table. Both routes come through here, which
+   * is what makes a saved bundle hold exactly what an upload would have written.
    */
   async function assembleSelection(params: AssembleParams): Promise<AssembledSelection> {
     const { backend, onProgress, signal } = params;
@@ -480,20 +516,22 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     await params.onReady?.();
     const directories = deliveryDirectories(beh);
 
-    // The extracted selection goes first: it is the point of the delivery, and the original, which
+    await deliverDatasetFiles(params, deliver, kind);
+
+    // Of the media, the extracted selection goes first: it is the point of the delivery, and the original, which
     // can be orders of magnitude larger, is a recommended companion, not a prerequisite for it.
     const mediaPath = behAssetPath(directories.derivatives, mediaFileName(beh, kind));
     await deliver({ blob: media.blob, path: mediaPath, contentType: media.mime, label: `the ${kind}`, digest: mediaDigest });
 
     await deliverOverlay(deliver, directories.derivatives, mediaPath, entities, backend, blur, onProgress, signal);
     await deliverOriginalVideo(deliver, directories.sourcedata, beh, onProgress, signal);
-    await deliverAnnotationFile(deliver, directories.derivatives, onProgress, signal);
+    await deliverAnnotationFile(deliver, directories.derivatives, beh, onProgress, signal);
 
     const provenanceInput: ProvenanceInput = { description: els.selectionDescription.value };
 
     // The sidecar the extracted clip/frame itself carries: the description typed for this delivery,
     // the file's checksums and BEP047's own technical keys (see lib/provenance.ts). Its `GeneratedBy`
-    // entry goes into the `dataset_description.json` files below instead.
+    // entry goes into the `dataset_description.json` files instead (see `deliverDatasetFiles`).
     const technical = pictureTechnicalFields(kind, hi - lo + 1, media.technical);
     const sidecar = buildBehSidecar(provenanceInput, technical, toFileDigest(mediaDigest));
     const sidecarPath = behAssetPath(directories.derivatives, sidecarFileName(beh, kind));
@@ -501,32 +539,10 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // when everything it describes was carried over from the last one.
     await deliverJson(deliver, sidecarPath, "the sidecar record", sidecar, onProgress, signal);
 
-    // Read before it is written for the same reason the descriptions below are, and written ahead of
-    // them: they say what the dataset is, and this is still part of what is in it.
+    // Read before it is written, as the descriptions are: it is added to, not replaced.
     throwIfInterrupted(signal);
     const participants = (await params.existingParticipants?.(subjectDetails)) ?? NO_PARTICIPANTS;
     const warnings = await deliverParticipants(deliver, `sub-${beh.sub}`, subjectDetails, participants, onProgress, signal);
-
-    // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
-    // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
-    // complete raw BIDS dataset by itself), folded in rather than overwritten (see
-    // lib/datasetDescription.ts). A bundle has no archive to read existing ones from, so it always
-    // writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
-    // hand, same as any other file a bundle might collide with.
-    throwIfInterrupted(signal);
-    const existing = (await params.existingDescriptions?.()) ?? { root: null, derivatives: null, sourcedata: null };
-    const generatedByEntry = buildGeneratedByEntry();
-    const sourceDataset = buildSourceDatasetEntry(host.apiRoot(), state.sourceArchive);
-    // The host's signed-in identity, which is set whichever route is used: a visitor can be signed in
-    // while using Export, and deserves the same credit in `Authors` there.
-    const descriptions = mergedDatasetDescriptions(existing, generatedByEntry, sourceDataset, kind, host.username());
-    for (const [path, doc] of [
-      [DATASET_DESCRIPTION_PATH, descriptions.root],
-      [DERIVATIVES_DESCRIPTION_PATH, descriptions.derivatives],
-      [SOURCEDATA_DESCRIPTION_PATH, descriptions.sourcedata],
-    ] as const) {
-      await deliverJson(deliver, path, path, doc, onProgress, signal);
-    }
 
     return { directories, createdAt, warnings };
   }

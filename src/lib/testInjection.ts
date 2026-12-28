@@ -83,7 +83,7 @@ export interface TestInjection {
    * EMBER at a fixed, BIDS-entity-shaped path (`sub-01/ses-02/…`, dressed the same way
    * `fakeArchiveBrowse` names its own fake listing) rather than dropped locally, so the more advanced
    * metadata an archive-sourced delivery carries (a real `URL` in `SourceDatasets`, a known
-   * subject/session, and so a `date-`/`time-` directory rather than `recording-`) can be previewed
+   * subject/session) can be previewed
    * too, crossed with `mockReadyMode`'s own frame/snippet choice. `&from_local` is the explicit
    * spelling of the default this leaves alone: no URL, the `sub-unknown` fallback, and no
    * `SourceDatasets` entry at all (see lib/provenance.ts's `buildSourceDatasetEntry`). */

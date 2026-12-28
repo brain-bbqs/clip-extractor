@@ -82,7 +82,7 @@ test("a subject named between two deliveries renames the files, and still encode
   const status = page.locator("#downloadStatus");
   await expect(status).toContainText("Exported");
   const saved = listTar(readFileSync((await download.path())!)).map((entry) => entry.path);
-  expect(saved[0]).toMatch(/\/sub-M01_date-\d{8}_time-\d{6}_image\.png$/);
+  expect(saved.filter((path) => /\/beh\/sub-M01_recording-\d{17}_image\.png$/.test(path))).toHaveLength(1);
   const afterSave = await countEncodes(page);
   expect(afterSave).toBe(2);
 
@@ -95,17 +95,13 @@ test("a subject named between two deliveries renames the files, and still encode
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
   expect(await countEncodes(page)).toBe(afterSave);
 
-  // The frame, its overlay and the sidecars of both share one name and one directory, none of it the
+  // The frame, its overlay, the pose and the sidecars share one subject and one stamp, none of it the
   // first delivery's.
   const derivatives = registered.filter((path) => path.includes("/beh/") && path.startsWith("derivatives/"));
-  const stem = derivatives[0].replace(/_image\.png$/, "");
-  expect(stem).toMatch(/^derivatives\/clip-extractor\/sub-M02\/beh\/(date-\d{8}_time-\d{6})\/sub-M02_\1$/);
-  expect(derivatives).toEqual([
-    `${stem}_image.png`,
-    `${stem}_desc-overlay_image.png`,
-    `${stem}_desc-overlay_image.json`,
-    `${derivatives[0].slice(0, derivatives[0].lastIndexOf("/"))}/mice_new.tracked.slp`,
-    `${stem}_image.json`,
-  ]);
+  const [, recording] = /_recording-(\d{17})_/.exec(derivatives[0])!;
+  expect(derivatives).toHaveLength(5);
+  for (const path of derivatives) {
+    expect(path).toMatch(new RegExp(`^derivatives/clip-extractor/sub-M02/beh/sub-M02_(acq-\\w+_)?recording-${recording}_`));
+  }
   expect(registered.filter((path) => path.includes("M01"))).toEqual([]);
 });
