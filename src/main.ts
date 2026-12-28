@@ -44,7 +44,7 @@ import { alignDenseFrames, probeNwbSeriesLength } from "./lib/nwb";
 import { paintBlurRegions, type BlurRegion } from "./lib/blur";
 import { EMBER_INSTANCE, fetchArchiveUser, resolveConfig, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { oauth as productionOAuth, sandboxOAuth } from "./lib/oauth";
-import { type ArchiveSource } from "./lib/archives";
+import { isEmberUrl, type ArchiveSource } from "./lib/archives";
 import { isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
 import { sandboxSettingsStore, settingsStore as productionSettingsStore, THEME_KEY } from "./lib/settings";
 import { EMBER_SANDBOX_INSTANCE, readSandbox, takeSandboxLogin, withSandboxParam } from "./lib/sandbox";
@@ -583,6 +583,7 @@ async function loadVideo(
     // Another recording puts something else under them, so they are dropped rather than carried
     // over onto a frame nobody has looked at.
     blurTool.clearRegions();
+    renderBlurOffer();
     forgetReadAhead();
     dropProxy();
     els.view.width = state.width;
@@ -656,6 +657,7 @@ function unloadVideo(): void {
   // describing what is on screen the moment they are gone.
   sourceGeneration++;
   blurTool.clearRegions();
+  renderBlurOffer();
   forgetReadAhead();
   dropProxy();
   els.view.style.display = "none";
@@ -917,7 +919,20 @@ function caption(at: number): string {
 // them and every extraction carries them; the tool below owns the rings, the controls, and what
 // happens when either is used. Whether it is offered at all is the human-subjects gate's answer
 // (see ui/destination.ts), or an area already placed, which must stay removable however the
-// destination changed underneath it.
+// destination changed underneath it. Never for a video opened from EMBER, which
+// was de-identified before it was uploaded: the tool is for what has not been through that yet.
+
+/** Whether the open video was read from EMBER, rather than from the computer or another site. */
+function sourceIsOnEmber(): boolean {
+  return state.sourceArchive !== null || (state.sourceUrl !== null && isEmberUrl(state.sourceUrl));
+}
+
+/** Has the human-subjects notice point at the blur tool, or say why the open video gets none. */
+function renderBlurOffer(): void {
+  const refused = sourceIsOnEmber();
+  els.humanSubjectsBlurOffer.hidden = refused;
+  els.humanSubjectsBlurRefusal.hidden = !refused;
+}
 
 const blurTool = createBlurTool(els, {
   regions: () => state.blurRegions,
@@ -926,7 +941,7 @@ const blurTool = createBlurTool(els, {
   },
   frame: () => ({ loaded: state.backend !== null, width: state.width, height: state.height }),
   busy: () => deliveryBusy,
-  offered: () => humanSubjectsFlagged(),
+  offered: () => humanSubjectsFlagged() && !sourceIsOnEmber(),
   // Moving, resizing or removing an area changes every pixel an extraction would write, so anything
   // already extracted has to be re-made rather than re-used.
   markChanged: () => {

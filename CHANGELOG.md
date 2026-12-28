@@ -1,12 +1,18 @@
 # Changelog
 
-## 1.9.1
+## 1.9.2
 
 #### 🐛 Bug Fix
 
 - Portrait and mirrored phone videos now play and export the right way round. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A snippet now holds exactly the selected frames, with any blur where it was placed, also for a video that is turned or mirrored, has non-square pixels or several tracks, or changes size partway. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A video in a codec the browser cannot play, such as the HEVC iPhones record by default, is now refused with the reason instead of opening as a black player. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
+
+## 1.9.1
+
+#### 🐛 Bug Fix
+
+- The blur tool is no longer offered for a video opened from EMBER, whose de-identified original is already there; the purpose of the blur tool remains intended for local files and links from other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
 
 ## 1.9.0
 
