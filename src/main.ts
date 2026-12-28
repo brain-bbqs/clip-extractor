@@ -365,7 +365,8 @@ const INDEX_PROGRESS_MS = 2000;
 const STAGE_PROGRESS_MS = 250;
 
 /** Says on the stage what a video being opened is waiting for. Each load has its own, which falls silent
- * once another video has been asked for: the stage is the other one's by then. */
+ * once another video has been asked for, the stage being the other one's by then, and once the load is
+ * over: one that ran out of time is given up on but not cancelled, and would cover its own refusal. */
 type ReportWait = (label: string, detail?: string) => void;
 
 /** A throttled reporter for how much of `name` has been read while it is being opened. */
@@ -572,8 +573,9 @@ async function loadVideo(
   els.stage.hidden = false;
   // Raised before the first await, and lowered once there is a frame on the stage, or an error in
   // the console, so the wait is never unaccounted for.
+  let settled = false;
   const waitingFor: ReportWait = (label, detail) => {
-    if (request === loadRequest) stageStatus.show(label, detail);
+    if (request === loadRequest && !settled) stageStatus.show(label, detail);
   };
   waitingFor(`Loading ${name}…`);
   try {
@@ -655,6 +657,7 @@ async function loadVideo(
     // nobody can click is only half an answer.
     report(name, friendlyError(e));
   } finally {
+    settled = true;
     // Otherwise the wait on screen is the other video's.
     if (request === loadRequest) stageStatus.hide();
   }

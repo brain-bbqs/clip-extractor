@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.2
+
+#### 🐛 Bug Fix
+
+- When a video takes too long to open, the message saying so is no longer covered by the loading spinner. ([#PRNUM](https://github.com/brain-bbqs/clip-extractor/pull/PRNUM))
+
 ## 1.10.1
 
 #### 🐛 Bug Fix

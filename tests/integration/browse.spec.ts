@@ -359,13 +359,14 @@ test("streaming a refused link's address again opens the whole of the link", asy
   await page.route(`${API}/assets/asset-000265-0/download/`, (route) =>
     route.fulfill(refused ? { status: 503, body: "" } : { contentType: "video/webm", body: clip }),
   );
-  await page.goto(`${LINKED_ADDRESS}&description=rears`);
+  await page.goto(`${LINKED_ADDRESS.replace("in=4", "in=2")}&description=rears`);
   await expect(page.locator("#emptyStage")).toContainText("mice.mp4 cannot be opened");
 
   refused = false;
   await page.locator("#emberLoadBtn").click();
   await expect(page.locator("#loadedSourceName")).toHaveText("mice.mp4");
-  await expect(page.locator("#inVal")).toHaveValue("4");
+  // Not where a clip of this length opens by itself, which is on 4.
+  await expect(page.locator("#inVal")).toHaveValue("2");
   await expect(page.locator("#selectionDescription")).toHaveValue("rears");
   await expect(page.locator("#downloadPreviewName")).toContainText("000265");
 });
