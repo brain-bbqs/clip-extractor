@@ -23,12 +23,17 @@ describe("main.ts boot with ?test&num_datasets=2&human_subjects", () => {
     expect(select.hidden).toBe(false);
     expect(el("dandisetMessage").hidden).toBe(true);
     expect([...select.options].map((o) => o.textContent)).toEqual([
+      "Choose a dataset",
       "(214000) Incoming: Test Lab 1 (human subjects)",
       "(214001) Incoming: Test Lab 2 (human subjects)",
     ]);
   });
 
-  it("raises the human-subjects banner, awaiting confirmation, with Upload disabled", () => {
+  it("raises the human-subjects banner, awaiting confirmation, with Upload disabled, once one is picked", () => {
+    expect(el("humanSubjectsBanner").hidden).toBe(true);
+    const select = el<HTMLSelectElement>("dandisetId");
+    select.value = "214000";
+    select.dispatchEvent(new Event("change"));
     expect(el("uploadPane").hidden).toBe(false);
     expect(el("humanSubjectsBanner").hidden).toBe(false);
     expect(el("humanSubjectsUnconfirmed").hidden).toBe(false);

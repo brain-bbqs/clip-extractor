@@ -5,7 +5,7 @@
 | URL                                              | Expected Appearance                                         | Link                                                                                         |
 | ------------------------------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `?test&signed_out`                               | Page as seen by a signed-out visitor                        | [Open](https://clip-extractor.brain-bbqs.org/?test&signed_out)                               |
-| `?test&num_datasets=0`                           | "Not added to any direct-upload datasets"                   | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=0)                           |
+| `?test&num_datasets=0`                           | "You do not own any dataset on EMBER yet"                   | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=0)                           |
 | `?test&num_datasets=1`                           | Single fake dataset, Upload enabled                         | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1)                           |
 | `?test&num_datasets=2`                           | Dropdown of 2 fake datasets                                 | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=2)                           |
 | `?test&num_datasets=1&embargoed=false`           | Non-embargoed fake dataset: error card, Upload disabled     | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1&embargoed=false)           |
@@ -107,9 +107,6 @@ the sandbox.
 - **Nothing reads production.** Browse EMBER lists the sandbox's datasets, public and your own
   embargoed ones, and their videos through the sandbox's API rather than production's open-data
   bucket, and gets each video's stream link from the API's download redirect.
-- **No task force check.** The upload destination list offers every "Incoming: " dataset your sandbox
-  account owns, whether or not a member of the data ingest task force co-owns it, since the members
-  need not have accounts there.
 
 ## Daily live checks
 

@@ -70,17 +70,29 @@ async function isListedOwner(cfg: ArchiveConfig, identifier: string, username: s
 }
 
 /** The signed-in account's own datasets, embargoed ones included, in one page of the archive's
- * maximum size. The sandbox's destination list (lib/sandbox.ts) makes the same request. */
-export const OWNED_DANDISETS_PATH = "/dandisets/?user=me&embargoed=true&page_size=1000";
+ * maximum size, which comfortably covers any one person's, so further pages are never followed. */
+const OWNED_DANDISETS_PATH = "/dandisets/?user=me&embargoed=true&page_size=1000";
+
+/** A dataset the signed-in account owns, as the upload destination list shows it. */
+export interface OwnedDandiset {
+  identifier: string;
+  title: string;
+  embargoed: boolean;
+}
+
+/** Every dataset the signed-in account owns: where an upload may go. Whether a clip fits one is asked
+ * of the dataset once it is picked, and whether it may be written to is the archive's to enforce. */
+export async function listOwnedDandisets(cfg: ArchiveConfig): Promise<OwnedDandiset[]> {
+  const resp = await apiFetch<DandisetListResponse>(cfg, OWNED_DANDISETS_PATH);
+  return (resp?.results ?? []).map((d) => ({
+    identifier: d.identifier,
+    title: listedTitle(d),
+    embargoed: d.embargo_status === "EMBARGOED",
+  }));
+}
 
 /**
  * The embargoed datasets `username` is listed as an owner of.
- *
- * `page_size=1000` is the archive's maximum and comfortably covers any one person's datasets, so
- * further pages are never followed; the same call as the upload destination list in
- * `listIncomingDandisets` (@brain-bbqs/ember-client), minus that list's "Incoming: " and
- * task force gates. Those gate where an upload may *go*; this only asks what its owner may already
- * read.
  *
  * Fails closed throughout: with no username to check against, and for any dataset whose owner list
  * cannot be read, nothing is offered. Someone else's embargoed data is not a thing to show on a

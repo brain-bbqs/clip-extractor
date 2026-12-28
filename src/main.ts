@@ -1299,7 +1299,7 @@ bindDropzone(els.slpDropzone, {
 // EMBER sign-in + upload destination (mirrors bbqs-uploader)
 // ============================================================
 // Sign-in, the destination picker and the human-subjects gate are wired up in ui/destination.ts,
-// which holds the tokens, the signed-in account and the list of incoming datasets. What it needs
+// which holds the tokens, the signed-in account and the list of its datasets. What it needs
 // from the rest of the page is below; what the rest of the page stores for it is in loadSettings and
 // saveSettings, which keep the whole page's settings under one key.
 
@@ -1403,7 +1403,7 @@ function setDeliveryMode(mode: DeliveryMode): void {
 
 /** Shows the side the visitor last picked, including across a refresh, which is why the choice is
  * persisted rather than kept in memory. With no choice on record, Upload leads whenever it is
- * actually usable (signed in, with at least one incoming dataset) and Download leads otherwise,
+ * actually usable (signed in, with at least one dataset) and Download leads otherwise,
  * since there would be nowhere to upload to.
  *
  * Signing out forces Download without touching the stored choice: the toggle is off screen then

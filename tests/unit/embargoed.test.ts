@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isAssetDownloadUrl,
   listApiVideos,
+  listOwnedDandisets,
   listOwnedEmbargoedDandisets,
   listPublicDandisetIds,
   listPublicDandisets,
@@ -90,6 +91,40 @@ describe("listOwnedEmbargoedDandisets", () => {
   it("has nothing to offer when the visitor owns nothing embargoed", async () => {
     stub([{ identifier: "000265", embargo_status: "OPEN", draft_version: { name: "Public" } }]);
     expect(await listOwnedEmbargoedDandisets(cfg, "ada")).toEqual([]);
+  });
+});
+
+describe("listOwnedDandisets", () => {
+  it("offers every dataset the account owns, whatever its title or embargo, in one signed-in request", async () => {
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        jsonResponse({
+          results: [
+            { identifier: "000002", draft_version: { name: "Incoming: Zebra Lab" }, embargo_status: "EMBARGOED" },
+            {
+              identifier: "000001",
+              draft_version: { name: "Draft title" },
+              most_recent_published_version: { name: "Mice at play" },
+              embargo_status: "OPEN",
+            },
+          ],
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await listOwnedDandisets(cfg)).toEqual([
+      { identifier: "000002", title: "Incoming: Zebra Lab", embargoed: true },
+      { identifier: "000001", title: "Mice at play", embargoed: false },
+    ]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://api.example.org/api/dandisets/?user=me&embargoed=true&page_size=1000",
+    ]);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("Authorization")).toBe(`Bearer ${cfg.accessToken}`);
+  });
+
+  it("offers nothing to an account that owns nothing", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse({})));
+    expect(await listOwnedDandisets(cfg)).toEqual([]);
   });
 });
 

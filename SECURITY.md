@@ -93,9 +93,8 @@ Also keep an eye on:
   - `@brain-bbqs/ember-client`: the BBQS apps' shared EMBER client, covering
     OAuth sign-in (its PKCE verifier in `sessionStorage`), the stored
     settings (the `localStorage` sink described below), archive API calls,
-    the task force check, upload part planning, and the
-    dandi-etag and MD5 hashing. It depends only on `@brain-bbqs/utils` and
-    `spark-md5`; this app takes `spark-md5` only transitively through it.
+    upload part planning, and the dandi-etag and MD5 hashing. It depends only
+    on `@brain-bbqs/utils` and `spark-md5`; this app takes `spark-md5` only transitively through it.
   - `@brain-bbqs/ui`: the BBQS apps' shared page shell: its stylesheet
     (`src/style.css`), and the header, footer, drop target and "What's New"
     behaviour `src/main.ts` and `src/ui/elements.ts` import. The "What's New"
@@ -132,42 +131,17 @@ Also keep an eye on:
   upstream and ship code that reads `localStorage`; don't add one without a
   reason.
 
-## The task force check reads a public list, without our token
+## What the upload destination list is, and is not
 
-`listIncomingDandisets` (from `@brain-bbqs/ember-client`, called in
-`src/ui/destination.ts`) offers an "Incoming: " dandiset only if a member of
-the data ingest task force co-owns it. On every load of the picker it reads
-two things:
+The picker offers every dandiset the signed-in account owns (`listOwnedDandisets`
+in `src/lib/embargoed.ts`), whatever its title and whoever else owns it. It
+grants nothing: DANDI's own ownership permissions decide whether an upload is
+accepted. What the app adds is that it only uploads to a dandiset that is
+embargoed, and that is a BIDS dataset or still empty.
 
-- **Who the members are**, from
-  [`data-ingest-task-force.json`](https://github.com/brain-bbqs/bbqs-web-components/blob/main/data-ingest-task-force.json)
-  on `main` of bbqs-web-components, through `raw.githubusercontent.com`. The
-  file is public on purpose, and the request carries **no credentials of
-  ours**. It must stay that way: the signed-in user's token is for the archive
-  alone. `tests/unit/main.signed-in.test.ts` pins that, as does the
-  package's own suite.
-- **Who owns each candidate**, from the archive itself, with the user's token.
-  The archive tells an owner who the other owners are, embargoed or not.
-
-The list is data, not code: it is parsed as JSON, its names are only compared
-with the owners', and they are never rendered. It can be changed by whoever can
-merge to that repository, whose packages this app already runs. If the list or
-the owners cannot be read, the check fails closed: the dandiset is not offered.
-
-This is also not a hard access-control boundary even when working correctly:
-real upload authorization is still enforced entirely by DANDI's own dandiset
-ownership permissions. The check only curates what this app's picker shows; it
-grants no capability on its own. When it could not be made, the picker says so
-rather than reporting an empty list as "you have not been added to any
-datasets".
-
-Under `?sandbox` (testing only) the check is skipped altogether
-(`listSandboxIncomingDandisets` in `src/lib/sandbox.ts`): the list names
-members by their production accounts, which they need not have on the sandbox.
-Every "Incoming: " dandiset the signed-in account owns on the sandbox is
-offered instead. Since the check is curation rather than access control
-(above), that changes only what the picker lists, and only for uploads landing
-on the sandbox.
+This is where the app differs from bbqs-uploader, which takes raw files and so
+offers only "Incoming: " dandisets co-owned by the BBQS data ingest task force.
+Its `SECURITY.md` describes that check; this app makes no such request.
 
 ## Handling a "clear text storage" alert on a new credential
 

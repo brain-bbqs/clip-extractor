@@ -1,4 +1,4 @@
-import { stubTaskForceCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
+import { stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
@@ -12,7 +12,7 @@ import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 // upload's own instant, so only its shape (17 digits) is pinned down here.
 const RECORDING = "\\d{17}";
 
-/** Gives the stubbed account a second incoming dataset to pick, 000456. */
+/** Gives the stubbed account a second dataset to pick, 000456. */
 async function stubTwoDatasets(page: Page): Promise<void> {
   // Registered after the stub, so this listing takes precedence over its one-dataset one.
   await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
@@ -23,13 +23,12 @@ async function stubTwoDatasets(page: Page): Promise<void> {
         previous: null,
         results: [
           { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
-          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Other Lab" }, embargo_status: "EMBARGOED" },
         ],
       },
     }),
   );
-  await stubTaskForceCheck(page, "000456");
-  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+  await stubDraftMetadata(page, "000456", { title: "Other Lab" });
 }
 
 test("an upload registers the extract, the original and a matching sidecar", async ({ page }) => {
@@ -159,8 +158,8 @@ test("an upload stays with the dataset it was started for", async ({ page }) => 
     if (dandiset && request.method() !== "GET") asked.push(dandiset[1]);
   });
   await page.goto("/");
-  await expect(page.locator("#dandisetId")).toHaveValue("000123");
   await loadRecordedVideo(page, "mice.webm");
+  await page.locator("#dandisetId").selectOption("000123");
   await page.locator('#modeSeg button[data-mode="frame"]').click();
   await page.locator("#selectionDescription").fill("Meant for the first dataset.");
   await page.locator("#btnUpload").click();
@@ -209,9 +208,9 @@ test("the completion link retires when a different destination is picked", async
 
   await page.goto("/");
   const destination = page.locator("#dandisetId");
-  await expect(destination).toHaveValue("000123");
 
   await loadRecordedVideo(page, "mice.webm");
+  await destination.selectOption("000123");
   await page.locator('#modeSeg button[data-mode="frame"]').click();
   await seekTo(page, 5);
   await page.locator("#selectionDescription").fill("Worth sharing with the lab.");

@@ -4,12 +4,10 @@ import {
   containsHumanSubjects,
   fetchArchiveUser,
   fetchDraftMetadata,
-  listIncomingDandisets,
   resolveConfig,
   type ArchiveConfig,
   type ArchiveUser,
   type DandiInstance,
-  type IncomingDandiset,
   type OAuthClient,
   type OAuthTokenSet,
   type StoredArchiveSettings,
@@ -17,11 +15,12 @@ import {
 import { errorMessage } from "@brain-bbqs/utils";
 import { readDatasetLayout } from "../lib/datasetDescription";
 import type { DeliveryMode } from "../lib/delivery";
-import { listSandboxIncomingDandisets, rememberSandboxLogin } from "../lib/sandbox";
-import { fakeIncomingDatasets, type TestInjection } from "../lib/testInjection";
+import { listOwnedDandisets, type OwnedDandiset } from "../lib/embargoed";
+import { rememberSandboxLogin } from "../lib/sandbox";
+import { fakeOwnedDatasets, type TestInjection } from "../lib/testInjection";
 import { stashUrlState } from "../lib/urlState";
 
-// Who is signed in and where an upload goes: the sign-in itself, the picker of incoming datasets,
+// Who is signed in and where an upload goes: the sign-in itself, the picker of their datasets,
 // and the human-subjects gate a flagged dataset raises. The three sit together because each reads
 // the other two: the picker lists what the signed-in account owns, and the gate asks about the
 // dataset the picker holds. The tokens, the account and the dataset list are held here and nowhere
@@ -34,7 +33,7 @@ export interface DestinationHost {
   archiveInstance: DandiInstance;
   /** That archive's OAuth client. */
   oauth: OAuthClient;
-  /** Whether this is `?sandbox`, whose datasets need no task force member among their owners. */
+  /** Whether this is `?sandbox`, whose sign-in has to be told apart when it returns. */
   sandbox: boolean;
   /** The `?test` plan, or null on an ordinary load. */
   testInjection: TestInjection | null;
@@ -72,7 +71,7 @@ export interface Destination {
   ensureFreshOAuth: () => Promise<void>;
   /** Finishes a sign-in that is landing on this load. */
   resumeSignIn: () => Promise<void>;
-  /** Re-lists the signed-in account's incoming datasets and redraws everything that follows them. */
+  /** Re-lists the signed-in account's datasets and redraws everything that follows them. */
   refreshDandisetOptions: () => Promise<void>;
   /** The signed-in account's tokens, or null while signed out. */
   tokens: () => OAuthTokenSet | null;
@@ -81,7 +80,7 @@ export interface Destination {
   /** Holds an account resolved elsewhere on the page, for a caller that could not wait for the
    * header's own lookup. */
   setUser: (user: ArchiveUser | null) => void;
-  /** How many incoming datasets the picker holds. */
+  /** How many datasets the picker holds. */
   datasetCount: () => number;
   /** Takes back what `settingsToSave` handed over in an earlier session. */
   restoreSettings: (settings: StoredArchiveSettings) => void;
@@ -102,16 +101,16 @@ export interface Destination {
  * page. `account` is the shared shell's account menu, which is not among this app's own elements.
  */
 export function createDestination(els: ClipExtractorElements, account: AccountElements, host: DestinationHost): Destination {
-  // Authorization Code + PKCE against the EMBER archive, then the same "Incoming: " dataset
-  // discovery the uploader uses: datasets the signed-in user owns whose title carries the BBQS
-  // staging-dataset prefix and that a data ingest task force member co-owns (see `listIncomingDandisets`).
+  // Authorization Code + PKCE against the EMBER archive, then every dataset the signed-in user owns.
+  // Unlike bbqs-uploader, which takes raw files into the BBQS staging datasets alone, a clip can go
+  // to any of them: what keeps it out of a dataset it does not fit is the layout check below.
   let oauthTokens: OAuthTokenSet | null = null;
   // The dandiset id restored from a previous session, applied once the dropdown holds the signed-in
-  // user's incoming datasets (a <select> can't carry a value before its options exist).
+  // user's datasets (a <select> can't carry a value before its options exist).
   let storedDandisetId = "";
   // The picker's current option list, kept around so currentConfig() can read the selected
   // dataset's embargo status without a second API round-trip.
-  let currentDatasets: IncomingDandiset[] = [];
+  let currentDatasets: OwnedDandiset[] = [];
   // The signed-in account, resolved once for the header avatar and reused to name the uploader in
   // each upload's provenance record.
   let currentUser: ArchiveUser | null = null;
@@ -178,43 +177,40 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     showDandisetView("message");
   }
 
-  function showDandisetSingle(dataset: IncomingDandiset): void {
+  function showDandisetSingle(dataset: OwnedDandiset): void {
     showDandisetView("single");
     const idCode = document.createElement("code");
     idCode.textContent = dataset.identifier;
     els.dandisetSingleText.replaceChildren("Uploading directly to EMBER Dandiset ", idCode, `, "${dataset.title}"`);
   }
 
-  function applyDatasetList(datasets: IncomingDandiset[], unverified = 0): void {
+  function applyDatasetList(datasets: OwnedDandiset[]): void {
     currentDatasets = datasets;
     if (!datasets.length) {
-      // "Nothing to offer" has two very different causes: the owner check answered no (or the user
-      // genuinely owns no incoming datasets), or it never answered at all. Telling someone to ask
-      // for access when the check simply could not be made sends them after the wrong bug.
       setDandisetPlaceholder(
-        unverified > 0
-          ? "Could not check who owns your incoming datasets; datasets that cannot be verified are never offered. See the browser console for details."
-          : "You have not been added to any direct-upload datasets; please reach out to the BBQS data ingest task force to request this.",
+        "You do not own any dataset on EMBER yet. Create one there, or ask an owner of an existing one to add you to its owners.",
       );
       return;
     }
     // Dropdown mode always ranks options by ascending integer id, oldest dandiset first, regardless
     // of the order the archive returned them in.
     const ordered = datasets.length > 1 ? [...datasets].sort((a, b) => Number(a.identifier) - Number(b.identifier)) : datasets;
-    els.dandisetId.replaceChildren(
-      ...ordered.map((d) => {
-        const opt = document.createElement("option");
-        opt.value = d.identifier;
-        opt.textContent = `(${d.identifier}) ${d.title}`;
-        return opt;
-      }),
-    );
-    const match = ordered.find((d) => d.identifier === storedDandisetId);
-    const selected = match ?? ordered[0];
+    const option = (value: string, text: string): HTMLOptionElement => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = text;
+      return opt;
+    };
+    const options = ordered.map((d) => option(d.identifier, `(${d.identifier}) ${d.title}`));
+    // Only one, or one picked before, is taken as the destination unasked. Among several, any guess
+    // could send a clip into the wrong dataset, so the visitor picks.
+    const selected = ordered.length === 1 ? ordered[0] : ordered.find((d) => d.identifier === storedDandisetId);
+    if (!selected) options.unshift(option("", "Choose a dataset"));
+    els.dandisetId.replaceChildren(...options);
     // The select stays populated even while hidden (single-dataset view) so currentConfig() keeps
     // reading a real dandiset id from it.
-    els.dandisetId.value = selected.identifier;
-    if (datasets.length === 1) showDandisetSingle(selected);
+    els.dandisetId.value = selected?.identifier ?? "";
+    if (ordered.length === 1) showDandisetSingle(ordered[0]);
     else showDandisetView("dropdown");
   }
 
@@ -227,13 +223,13 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   async function refreshDandisetOptions(): Promise<void> {
     if (!isSignedIn()) {
       currentDatasets = [];
-      setDandisetPlaceholder("Please sign in to see your incoming datasets.");
+      setDandisetPlaceholder("Please sign in to see your datasets.");
       updateViewDatasetLink();
       host.applyDeliveryMode();
       host.syncBrowsePane();
       return;
     }
-    // `?test&num_datasets=` fakes the destination list in place of the real listIncomingDandisets
+    // `?test&num_datasets=` fakes the destination list in place of the real listOwnedDandisets
     // call, the one EMBER API round trip a live smoketest must never make, since there is no real
     // sign-in behind it. Everything downstream of applyDatasetList (the embargo warning, the
     // human-subjects gate, the delivery toggle) is real code reading these fakes like any other list.
@@ -241,7 +237,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     if (fakedDatasets !== null && host.testInjection) {
       currentUser = { username: "test-user", name: "Live Smoketest" };
       account.oauthUsername.textContent = currentUser.name;
-      applyDatasetList(fakeIncomingDatasets(fakedDatasets, host.testInjection.embargoed, host.testInjection.humanSubjects));
+      applyDatasetList(fakeOwnedDatasets(fakedDatasets, host.testInjection.embargoed, host.testInjection.humanSubjects));
       updateViewDatasetLink();
       host.applyDeliveryMode();
       refreshDatasetChecks();
@@ -255,14 +251,9 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     void refreshIdentity(account, () => fetchArchiveUser(cfg)).then((user) => {
       currentUser = user;
     });
-    setDandisetPlaceholder("Loading your incoming datasets…");
+    setDandisetPlaceholder("Loading your datasets…");
     try {
-      // Task force members need not have accounts on the sandbox, so it offers every "Incoming: "
-      // dataset the account owns there instead (see lib/sandbox.ts).
-      const { datasets, unverified } = host.sandbox
-        ? await listSandboxIncomingDandisets(currentConfig())
-        : await listIncomingDandisets(currentConfig());
-      applyDatasetList(datasets, unverified);
+      applyDatasetList(await listOwnedDandisets(currentConfig()));
     } catch (e) {
       host.log(`Could not load your datasets: ${errorMessage(e)}`, "err");
       currentDatasets = [];

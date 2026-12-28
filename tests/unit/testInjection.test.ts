@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fakeArchiveBrowse,
-  fakeIncomingDatasets,
+  fakeOwnedDatasets,
   fromEmberArchiveSource,
   fromEmberSourceUrl,
   readTestInjection,
@@ -118,19 +118,19 @@ describe("fakeArchiveBrowse", () => {
   });
 });
 
-describe("fakeIncomingDatasets", () => {
+describe("fakeOwnedDatasets", () => {
   it("hands out sequential six-digit ids from the range no real EMBER dandiset occupies", () => {
-    const datasets = fakeIncomingDatasets(2, true, false);
+    const datasets = fakeOwnedDatasets(2, true, false);
     expect(datasets.map((d) => d.identifier)).toEqual(["214000", "214001"]);
     expect(datasets.map((d) => d.title)).toEqual(["Incoming: Test Lab 1", "Incoming: Test Lab 2"]);
     expect(datasets.every((d) => d.embargoed)).toBe(true);
   });
 
   it("previews the not-embargoed error state when asked", () => {
-    expect(fakeIncomingDatasets(1, false, false)[0].embargoed).toBe(false);
+    expect(fakeOwnedDatasets(1, false, false)[0].embargoed).toBe(false);
   });
 
   it("labels the human-subjects preview in each title", () => {
-    expect(fakeIncomingDatasets(1, true, true)[0].title).toBe("Incoming: Test Lab 1 (human subjects)");
+    expect(fakeOwnedDatasets(1, true, true)[0].title).toBe("Incoming: Test Lab 1 (human subjects)");
   });
 });
