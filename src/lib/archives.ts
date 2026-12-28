@@ -195,7 +195,9 @@ export async function fetchDandisetName(dandiset: ArchiveDandiset, signal?: Abor
  * manifest. Built by {@link archiveSourceOf} from a listing entry, and recorded in a delivery's
  * derivatives `SourceDatasets` (see lib/provenance.ts's `buildSourceDatasetEntry`). */
 export interface ArchiveSource {
-  dandisetId: string;
+  /** Null for a video opened from a link that does not say (see lib/embargoed.ts's
+   * `describeLinkedAsset`): the archive names an asset without naming a dandiset that holds it. */
+  dandisetId: string | null;
   /** The asset's own path within that dandiset, e.g. `sub-1/mice.mp4`. */
   path: string;
   /** The id of the blob its bytes are stored as, read off the bucket URL those bytes stream from

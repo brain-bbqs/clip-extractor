@@ -1,5 +1,5 @@
-import { apiFetch, listedTitle, nextPagePath, type ArchiveConfig, type DandisetListResponse } from "@brain-bbqs/ember-client";
-import type { ArchiveDandiset, ArchiveVideo } from "./archives";
+import { ApiError, apiFetch, listedTitle, nextPagePath, type ArchiveConfig, type DandisetListResponse } from "@brain-bbqs/ember-client";
+import type { ArchiveDandiset, ArchiveSource, ArchiveVideo } from "./archives";
 import { isVideoAsset } from "./archives";
 
 // The half of the browse pane that the public S3 bucket cannot answer.
@@ -187,6 +187,34 @@ export async function listApiVideos(
  */
 export function isAssetDownloadUrl(cfg: ArchiveConfig, url: string): boolean {
   return url.startsWith(`${cfg.api}/assets/`) && /\/assets\/[^/]+\/download\/?$/.test(url);
+}
+
+/**
+ * Where in the archive a linked asset sits, asked of the archive because its download URL names only
+ * the asset. `dandisetId` is what the link says holds it, and is only believed if that dandiset lists
+ * the asset: it may have been removed since, or the link been edited. The asset is then described
+ * without one.
+ */
+export async function describeLinkedAsset(cfg: ArchiveConfig, assetUrl: string, dandisetId: string | null): Promise<ArchiveSource> {
+  const assetId = /\/assets\/([^/]+)\/download\/?$/.exec(assetUrl)?.[1];
+  if (!assetId) throw new Error("This address does not name a file in the archive.");
+  const info = await apiFetch<{ path?: string; blob?: string | null }>(cfg, `/assets/${assetId}/info/`);
+  if (!info?.path) throw new Error("The archive did not say where this file sits.");
+  const held = dandisetId !== null && (await listsAsset(cfg, dandisetId, assetId, info.path));
+  return { dandisetId: held ? dandisetId : null, path: info.path, blobId: info.blob ?? null };
+}
+
+/** Whether a dandiset's draft holds an asset, read off its own listing: the archive's per-dandiset
+ * address for one asset answers for any asset at all, whichever dandiset is asked. */
+async function listsAsset(cfg: ArchiveConfig, dandisetId: string, assetId: string, path: string): Promise<boolean> {
+  try {
+    const query = new URLSearchParams({ metadata: "false", path });
+    const listing = await apiFetch<{ results?: { asset_id?: string }[] }>(cfg, `/dandisets/${dandisetId}/versions/draft/assets/?${query}`);
+    return (listing?.results ?? []).some((asset) => asset.asset_id === assetId);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return false;
+    throw e;
+  }
 }
 
 /**

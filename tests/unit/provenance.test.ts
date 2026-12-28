@@ -97,7 +97,8 @@ describe("buildSourceDatasetEntry", () => {
     });
   });
 
-  it("names nothing for a source that belongs to no dataset (a locally dropped file)", () => {
+  it("names nothing for a source that belongs to no dataset (a locally dropped file), or to one nobody named", () => {
+    expect(buildSourceDatasetEntry(API, { ...source, dandisetId: null })).toBeNull();
     expect(buildSourceDatasetEntry(API, null)).toBeNull();
   });
 });

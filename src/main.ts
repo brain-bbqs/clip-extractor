@@ -45,7 +45,7 @@ import { paintBlurRegions, type BlurRegion } from "./lib/blur";
 import { EMBER_INSTANCE, fetchArchiveUser, resolveConfig, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { oauth as productionOAuth, sandboxOAuth } from "./lib/oauth";
 import { isEmberUrl, type ArchiveSource } from "./lib/archives";
-import { isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
+import { describeLinkedAsset, isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
 import { sandboxSettingsStore, settingsStore as productionSettingsStore, THEME_KEY } from "./lib/settings";
 import { EMBER_SANDBOX_INSTANCE, readSandbox, takeSandboxLogin, withSandboxParam } from "./lib/sandbox";
 import { defaultDeliveryMode, fileBrowserUrl, selectionKind, DELIVERY_MODES, type DeliveryMode, type SelectionKind } from "./lib/delivery";
@@ -176,7 +176,7 @@ interface AppState {
   sourceName: string;
   sourceUrl: string | null;
   sourceFile: File | null;
-  /** Where in the archive this video came from, when it was opened out of the browse pane: the
+  /** Where in the archive this video came from, when it was opened out of the browse pane or a link to it: the
    * dandiset, its path within it, and the blob its bytes are stored as. Null for a locally dropped
    * file or an arbitrary streamed URL, neither of which the archive has any of this for. The path is
    * where a delivery's `sub-`/`ses-` entities come from (see lib/bidsPath.ts's behEntities; one that
@@ -270,6 +270,19 @@ let poseGeneration = 0;
 // would write, so anything already extracted has to be re-made rather than re-used.
 let blurGeneration = 0;
 
+/** The dandiset a link named for a video the archive then would not describe. Kept so the address goes
+ * on naming it and a reload can ask again, and so the page can say what is missing. */
+let undescribed: { url: string; dandiset: string | null } | null = null;
+
+/** Whether the open video is that one, and has not since been picked out of the browse pane instead. */
+function sourceUndescribed(): boolean {
+  return state.sourceArchive === null && undescribed !== null && undescribed.url === state.sourceUrl;
+}
+
+/** The link this page was opened on, until a video opens: what the address goes on saying while the
+ * video is looked up and after it is refused, so a reload or a sign-in is another go at it. */
+let unopenedLink: UrlState | null = null;
+
 // ============================================================
 // The address bar (see lib/urlState.ts)
 // ============================================================
@@ -279,8 +292,10 @@ let blurGeneration = 0;
 
 /** What the bar should be showing, as of now. */
 function urlState(): UrlState {
+  if (unopenedLink && !state.backend) return unopenedLink;
   return {
     url: state.sourceUrl,
+    dandiset: sourceUndescribed() ? undescribed!.dandiset : (state.sourceArchive?.dandisetId ?? null),
     pose: state.poseUrl,
     mode: state.mode,
     inF: state.inF,
@@ -292,14 +307,13 @@ function urlState(): UrlState {
 }
 
 /** Puts a session in the bar, without adding a history entry: this is one session being adjusted,
- * not a trail of pages to press Back through. Defaults to the one on screen; the restore below
- * passes the link it was opening when that link did not open. */
-function writeUrl(next: UrlState = urlState()): void {
+ * not a trail of pages to press Back through. */
+function writeUrl(): void {
   // A test-injection link belongs to its own harness, flags and all: several of them (`frame`,
   // `mode`) collide with this module's params, and re-serializing would strip those and turn every
   // bare `&flag` into `&flag=`. A mock session is not one anybody links back into anyway.
   if (testInjection) return;
-  const search = writeUrlState(location.search, next);
+  const search = writeUrlState(location.search, urlState());
   if (search === location.search) return;
   history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`);
 }
@@ -350,15 +364,19 @@ const INDEX_PROGRESS_MS = 2000;
 // repainting the overlay on every chunk it receives.
 const STAGE_PROGRESS_MS = 250;
 
+/** Says on the stage what a video being opened is waiting for. Each load has its own, which falls silent
+ * once another video has been asked for: the stage is the other one's by then. */
+type ReportWait = (label: string, detail?: string) => void;
+
 /** A throttled reporter for how much of `name` has been read while it is being opened. */
-function indexProgress(name: string): (bytesRead: number) => void {
+function indexProgress(name: string, waitingFor: ReportWait): (bytesRead: number) => void {
   let lastLog = 0;
   let lastPaint = 0;
   return (bytesRead) => {
     const now = Date.now();
     if (now - lastPaint >= STAGE_PROGRESS_MS) {
       lastPaint = now;
-      stageStatus.show(`Loading ${name}…`, `${bytes(bytesRead)} read`);
+      waitingFor(`Loading ${name}…`, `${bytes(bytesRead)} read`);
     }
     if (now - lastLog < INDEX_PROGRESS_MS) return;
     lastLog = now;
@@ -373,7 +391,7 @@ function indexProgress(name: string): (bytesRead: number) => void {
  * Refused for a file past {@link WHOLE_FILE_LIMIT_BYTES}, both on the length the server declares and
  * on the bytes that actually arrive: a server that declares no length, or a wrong one, would
  * otherwise fill the tab's memory on the strength of a header nobody checked. */
-async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
+async function fetchWholeVideo(url: string, name: string, waitingFor: ReportWait): Promise<Blob> {
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching video`);
   const type = resp.headers.get("content-type") || "video/mp4";
@@ -405,7 +423,7 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
     const now = Date.now();
     if (now - lastPaint < STAGE_PROGRESS_MS) continue;
     lastPaint = now;
-    stageStatus.show(`Downloading ${name}…`, total ? `${bytes(read)} of ${bytes(total)}` : `${bytes(read)} so far`);
+    waitingFor(`Downloading ${name}…`, total ? `${bytes(read)} of ${bytes(total)}` : `${bytes(read)} so far`);
   }
   return new Blob(chunks, { type });
 }
@@ -423,12 +441,12 @@ function refuseUndecodable(e: unknown): void {
 /** Opens bytes already in hand, falling back through sleap-io.js's backends: its MediaBunny one
  * reads the whole file to index it (see lib/streaming.ts), which is slow but not wrong, and its
  * mp4box one covers files MediaBunny will not open at all. */
-async function openLocalBackend(file: File, name: string): Promise<SleapVideoBackend> {
+async function openLocalBackend(file: File, name: string, waitingFor: ReportWait): Promise<SleapVideoBackend> {
   try {
     return await openStreamingBlob(file, {
       cacheSize: FRAME_CACHE_SIZE,
       cacheBytes: FRAME_CACHE_BYTES,
-      onIndexProgress: indexProgress(name),
+      onIndexProgress: indexProgress(name, waitingFor),
     });
   } catch (e) {
     refuseUndecodable(e);
@@ -454,23 +472,23 @@ async function openLocalBackend(file: File, name: string): Promise<SleapVideoBac
  * question by trying it, and falls through to the whole-file guard in {@link fetchWholeVideo} when
  * the answer is no.
  */
-async function refuseUnstreamable(url: string, name: string): Promise<void> {
+async function refuseUnstreamable(url: string, name: string, waitingFor: ReportWait): Promise<void> {
   if (streamsEfficiently(name)) return;
-  stageStatus.show(`Checking ${name}…`);
+  waitingFor(`Checking ${name}…`);
   const size = await remoteFileSize(url);
   const refusal = unstreamableRefusal(name, size);
   if (refusal) throw new Error(refusal);
   log(`${name} cannot be streamed, so all ${bytes(size)} of it will be downloaded first`, "warn");
 }
 
-async function openVideoBackend(source: File | string, name: string): Promise<OpenedSource> {
+async function openVideoBackend(source: File | string, name: string, waitingFor: ReportWait): Promise<OpenedSource> {
   if (typeof source === "string") {
-    await refuseUnstreamable(source, name);
+    await refuseUnstreamable(source, name, waitingFor);
     try {
       const backend = await openStreamingUrl(source, {
         cacheSize: FRAME_CACHE_SIZE,
         cacheBytes: FRAME_CACHE_BYTES,
-        onIndexProgress: indexProgress(name),
+        onIndexProgress: indexProgress(name, waitingFor),
         // A URL's frames are found by reading the container, and a file whose container does not
         // say where they are leaves reading the file itself as the only way, which over a network
         // is the recording pulled through it whole, silently, for as long as that takes.
@@ -483,13 +501,13 @@ async function openVideoBackend(source: File | string, name: string): Promise<Op
       // sentence about container internals, and the refusal is about a file being too large to
       // fetch and where to have it re-encoded.
       log(`Range/stream open failed (${errorMessage(e)}); downloading full file…`, "warn");
-      stageStatus.show(`Downloading ${name}…`);
-      const blob = await fetchWholeVideo(source, name);
+      waitingFor(`Downloading ${name}…`);
+      const blob = await fetchWholeVideo(source, name, waitingFor);
       const file = new File([blob], name, { type: blob.type || "video/mp4" });
-      return { backend: await openLocalBackend(file, name), file };
+      return { backend: await openLocalBackend(file, name, waitingFor), file };
     }
   }
-  return { backend: await openLocalBackend(source, name), file: source };
+  return { backend: await openLocalBackend(source, name, waitingFor), file: source };
 }
 
 /**
@@ -532,6 +550,11 @@ function clearLoadMessages(): void {
   if (!state.backend) els.emptyStage.textContent = EMPTY_STAGE_DEFAULT;
 }
 
+/** Counts the videos asked for, so one still on its way when another is asked for gives way to it. */
+let loadRequest = 0;
+
+/** Opens a video. Resolves to false if another was asked for before it was open, which this one then
+ * leaves alone, failure included; true otherwise, whether it opened or was refused. */
 async function loadVideo(
   source: File | string,
   name: string,
@@ -539,7 +562,8 @@ async function loadVideo(
   report: LoadFailureReport = stageFailure,
   /** Where in the archive it was opened from, when it was; see AppState.sourceArchive. */
   archive: ArchiveSource | null = null,
-): Promise<void> {
+): Promise<boolean> {
+  const request = ++loadRequest;
   stopPlay();
   clearLoadMessages();
   log(`Loading video: ${name}…`);
@@ -548,13 +572,21 @@ async function loadVideo(
   els.stage.hidden = false;
   // Raised before the first await, and lowered once there is a frame on the stage, or an error in
   // the console, so the wait is never unaccounted for.
-  stageStatus.show(`Loading ${name}…`);
+  const waitingFor: ReportWait = (label, detail) => {
+    if (request === loadRequest) stageStatus.show(label, detail);
+  };
+  waitingFor(`Loading ${name}…`);
   try {
     // A file that reaches here already looks like it should play (its container streams, or it
     // arrived as bytes the picker accepted) so nothing beyond this point is expected to run long.
     // A hang inside it (a stalled request, a decoder waiting on a frame that never comes) would
     // otherwise look exactly like an ordinary wait for as long as nobody cuts it off.
-    const { backend, file } = await withTimeout(openVideoBackend(source, name), LOAD_TIMEOUT_MS, loadTimeoutRefusal(name));
+    const { backend, file } = await withTimeout(openVideoBackend(source, name, waitingFor), LOAD_TIMEOUT_MS, loadTimeoutRefusal(name));
+    const frameOrder = await buildFrameOrder(backend);
+    if (request !== loadRequest) {
+      backend.close?.();
+      return false;
+    }
     // Dropping the reference to the outgoing backend frees neither its decoded frames (ImageBitmaps
     // hold memory the collector does not account for) nor, for a streamed URL, the requests its
     // source still has in flight. Closed only once the replacement is open, so a load that fails
@@ -562,7 +594,8 @@ async function loadVideo(
     state.backend?.close?.();
     state.curBitmap = null;
     state.backend = backend;
-    state.frameOrder = await buildFrameOrder(backend);
+    unopenedLink = null;
+    state.frameOrder = frameOrder;
     const shape = backend.shape ?? [];
     state.height = shape[1] || backend.height || 0;
     state.width = shape[2] || backend.width || 0;
@@ -610,6 +643,7 @@ async function loadVideo(
     await seek(state.cur, true, false);
     updateSelUI();
   } catch (e) {
+    if (request !== loadRequest) return false;
     log(`Video error: ${errorMessage(e)}`, "err");
     console.error(e);
     // Nothing opened, so the card goes back to being the picker; the refusal below is reported
@@ -621,8 +655,10 @@ async function loadVideo(
     // nobody can click is only half an answer.
     report(name, friendlyError(e));
   } finally {
-    stageStatus.hide();
+    // Otherwise the wait on screen is the other video's.
+    if (request === loadRequest) stageStatus.hide();
   }
+  return request === loadRequest;
 }
 
 /** Which half of the merged card is on screen. Until a recording is open the card is the file
@@ -1175,7 +1211,8 @@ function loadFromEmberUrl(): void {
   const url = els.emberUrl.value.trim();
   if (!url) return;
   state.sourceFile = null;
-  void loadVideo(url, nameFromUrl(url, "video.mp4"), url);
+  // The link that would not open is still in the box, so this is another go at the whole of it.
+  void (unopenedLink?.url === url ? openLink(unopenedLink) : openVideoAt(url));
 }
 els.emberLoadBtn.addEventListener("click", loadFromEmberUrl);
 els.emberUrl.addEventListener("keydown", (e) => {
@@ -1347,7 +1384,7 @@ const destination = createDestination(els, account, {
   fakedDatasetCount,
   log,
   saveSettings,
-  writeUrl: () => writeUrl(),
+  writeUrl,
   deliveryMode: () => deliveryMode,
   applyDeliveryMode,
   updateDeliveryGate,
@@ -1466,6 +1503,7 @@ els.selectionDescription.addEventListener("input", () => {
 // files are called and what it records, so a changed one describes a delivery that has not been made.
 const subjectFields = createSubjectFields(els, {
   sourcePath: () => state.sourceArchive?.path ?? null,
+  sourceUnread: sourceUndescribed,
   busy: () => deliveryBusy,
   // A live smoketest stands in for the archive, so it has none to ask.
   archiveSpecies: async () => {
@@ -1928,18 +1966,12 @@ void initEmberAuth();
  * The archive's own asset URL is what a link carries (see lib/embargoed.ts), but its bytes sit
  * behind a redirect, and for an embargoed file, behind a signature the archive only issues to a
  * signed-in token. So a signed-in visitor makes the same exchange the browse pane makes when a row
- * is picked, and streams from the bucket the archive points at. Anything else, and any exchange
- * that fails, is opened at the address given: that is what a URL param has always done, and a
- * failure then reports itself on the stage rather than here.
+ * is picked, and streams from the bucket the archive points at. Any exchange that fails is opened at
+ * the address given, and a failure then reports itself on the stage rather than here.
  */
 async function streamUrlFor(url: string): Promise<string> {
-  if (!isAssetDownloadUrl(currentConfig(), url)) return url;
-  // Waited on rather than read straight off: this load may be the one a sign-in is landing on, and
-  // a link shared out of the browse pane is very often one only a signed-in visitor can open.
-  await signInReady;
   if (!destination.tokens()) return url;
   try {
-    await ensureFreshOAuth();
     return await resolveAssetStreamUrl(currentConfig(), url);
   } catch (e) {
     // The address is logged as an argument rather than interpolated into the message: it comes off
@@ -1947,6 +1979,44 @@ async function streamUrlFor(url: string): Promise<string> {
     console.warn("Could not ask EMBER where this asset is streamed from; opening the address as given:", url, e);
     return url;
   }
+}
+
+/** Where in the archive a linked video sits, as the browse pane would have said on opening it, or null
+ * when the archive does not answer: the video is still worth opening without. */
+async function archiveSourceFor(url: string, dandisetId: string | null): Promise<ArchiveSource | null> {
+  try {
+    return await withTimeout(describeLinkedAsset(currentConfig(), url, dandisetId), DESCRIBE_TIMEOUT_MS, "EMBER took too long to answer.");
+  } catch (e) {
+    console.warn("Could not ask EMBER about this asset:", url, e);
+    return null;
+  }
+}
+const DESCRIBE_TIMEOUT_MS = 15_000;
+
+/**
+ * Opens a video from its address, pasted or linked to. One that names an archive asset opens as the
+ * same video picked out of the browse pane does, path and all: that is what names its subject and is
+ * recorded as its source. Resolves as `loadVideo` does.
+ */
+async function openVideoAt(url: string, dandisetId: string | null = null): Promise<boolean> {
+  if (!isAssetDownloadUrl(currentConfig(), url)) {
+    return loadVideo(url, nameFromUrl(url, "video.mp4"), url);
+  }
+  const request = ++loadRequest;
+  els.stage.hidden = false;
+  stageStatus.show("Asking EMBER about this video…");
+  // Waited on rather than read straight off: this load may be the one a sign-in is landing on, and
+  // a link shared out of the browse pane is very often one only a signed-in visitor can open.
+  await signInReady;
+  try {
+    await ensureFreshOAuth();
+  } catch (e) {
+    console.warn("Could not refresh the EMBER sign-in before opening a link:", e);
+  }
+  const [streamUrl, archive] = await Promise.all([streamUrlFor(url), archiveSourceFor(url, dandisetId)]);
+  if (request !== loadRequest) return false;
+  undescribed = archive ? null : { url, dandiset: dandisetId };
+  return loadVideo(streamUrl, archive?.path.split("/").pop() || "video.mp4", url, stageFailure, archive);
 }
 
 /** A file name for a URL: its last path segment, or `fallback` where that names nothing. The
@@ -2002,31 +2072,44 @@ async function initFromUrl(): Promise<void> {
   // An address with no video in it and a session held from a sign-in means this is the load that
   // came back from the archive's authorize page, which can only return to the bare page address:
   // the session that was left behind is picked back up here.
-  const link = inBar.url ? inBar : held ? readUrlState(held) : inBar;
-  if (link.description) {
-    els.selectionDescription.value = link.description;
-    updateDeliveryGate();
-  }
-  // Set before the video, so the first frame is drawn the way the link asks for. On its own this
-  // changes nothing on screen: with no pose loaded there is no overlay and no switch to see. It is
-  // what the switch reads once one arrives, including a local pose file dropped in beside a link
-  // to a streamed recording, which is the pairing a link cannot carry by itself.
-  els.showPose.checked = link.overlay;
+  await openLink(inBar.url ? inBar : held ? readUrlState(held) : inBar);
+}
+
+/** Opens everything a link names, as far as it names anything. */
+async function openLink(link: UrlState): Promise<void> {
   if (link.url) {
+    unopenedLink = link;
     // A remote URL is the EMBER-stream path: reflect it in the source toggle.
     selectSeg(els.srcSeg, "ember");
     setSrcPane("ember");
     els.emberUrl.value = link.url;
-    await loadVideo(await streamUrlFor(link.url), nameFromUrl(link.url, "video.mp4"), link.url);
+    // Back in the bar at once, for a link held across a sign-in: a reload during the wait would lose it.
+    // Not before the sign-in is read, which is in the bar as well.
+    void signInReady.then(writeUrl);
     // Before the pose file, which is the slower half of a link and has nothing to do with where the
-    // marks go.
+    // marks go. A video opened over this one in the meantime has nothing to do with any of it.
+    if (!(await openVideoAt(link.url, link.dandiset))) {
+      writeUrl();
+      return;
+    }
     await applyUrlMarks(link);
+  }
+  // Not for a link that was refused: whatever is opened next is not what its description is about.
+  if (state.backend || !link.url) {
+    if (link.description) {
+      els.selectionDescription.value = link.description;
+      updateDeliveryGate();
+    }
+    // With no pose loaded there is no overlay and no switch to see. This is what the switch reads once
+    // one arrives, including a local pose file dropped in beside a link to a streamed recording, which
+    // is the pairing a link cannot carry by itself.
+    els.showPose.checked = link.overlay;
   }
   if (link.pose) await loadPoseFile(link.pose, nameFromUrl(link.pose, "labels.slp"));
   // Whatever was restored is now the session, so the bar says so: it may have come out of the
   // sign-in stash rather than out of the bar itself. A video that did not open leaves the link
   // there all the same: a reload is then another go at it rather than the end of it.
-  writeUrl(state.sourceUrl ? urlState() : link);
+  writeUrl();
 }
 
 // ============================================================

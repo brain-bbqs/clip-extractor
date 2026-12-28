@@ -1,5 +1,6 @@
+import type { Route } from "@playwright/test";
 import { test, expect, type Page } from "./fixtures";
-import { recordClipBytes } from "./helpers";
+import { loadRecordedVideo, recordClipBytes } from "./helpers";
 
 // The browse pane has two halves. The public one reads EMBER's public S3 bucket (see
 // lib/archives.ts), so these specs stub the bucket: a ListObjectsV2 listing, a `dandiset.jsonld`
@@ -240,6 +241,165 @@ test("choosing a dataset lists only its videos, and choosing one streams it onto
   await expect(page.locator("#view")).toBeVisible();
   await expect(page.locator("#emptyStage")).toBeHidden();
   await expect(page.locator("#btnPlay")).toBeEnabled();
+});
+
+/** Streams the listed video of 000265 and waits for the address to say so. */
+async function openListedVideo(page: Page): Promise<void> {
+  await stubBucket(page);
+  await page.goto("/");
+  const clip = await recordClipBytes(page);
+  await page.route(CLIP_URL, (route) => route.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+  await page.route(`${API}/assets/asset-000265-0/download/`, (route) =>
+    route.fulfill({ status: 200, contentType: "video/webm", body: clip }),
+  );
+  await page.locator('#srcSeg button[data-src="browse"]').click();
+  await page.locator("#browseDandisets .browse-item").filter({ hasText: "000265" }).click();
+  await page.locator("#browseVideos .browse-item").click();
+  await expect(page.locator("#subjectId")).toHaveValue("1");
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+}
+
+const LINKED_INFO = `${API}/assets/asset-000265-0/info/`;
+/** 000265's own file list, asked whether it holds the linked video. */
+const LINKED_LISTING = `${API}/dandisets/000265/versions/draft/assets/?*`;
+const LISTED = { results: [{ asset_id: "asset-000265-0", path: "sub-1/mice.mp4" }], next: null };
+const LINKED_ADDRESS = `/?${new URLSearchParams({ url: `${API}/assets/asset-000265-0/download/`, dandiset: "000265", in: "4", out: "12" })}`;
+
+test("a video from EMBER is still that file after a reload, subject and dataset included", async ({ page }) => {
+  await openListedVideo(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ json: { path: "sub-1/mice.mp4", blob: "f16d2f83" } }));
+  await page.route(LINKED_LISTING, (route) => route.fulfill({ json: LISTED }));
+
+  await page.reload();
+  await expect(page.locator("#loadedSourceName")).toHaveText("mice.mp4");
+  await expect(page.locator("#subjectId")).toHaveValue("1");
+  await expect(page.locator("#subjectId")).toHaveAttribute("readonly", "");
+  await expect(page.locator("#downloadPreviewName")).toContainText("000265");
+  // And the address it leaves behind is as good as the one it came from.
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+});
+
+test("a linked video EMBER will not describe still opens, says so, and keeps its dataset for the next try", async ({ page }) => {
+  await openListedVideo(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ status: 503, body: "" }));
+
+  await page.reload();
+  await expect(page.locator("#view")).toBeVisible();
+  await expect(page.locator("#subjectId")).toHaveValue("");
+  await expect(page.locator("#subjectId")).toHaveAttribute("readonly", "");
+  await expect(page.locator("#subjectIdLocked")).toHaveAttribute("title", /Reload the page to ask again/);
+  await page.locator("#selectionDescription").fill("rears");
+  await expect.poll(() => new URL(page.url()).searchParams.get("description")).toBe("rears");
+  expect(new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+});
+
+for (const [when, held, status] of [
+  ["still being looked up", LINKED_LISTING, 200],
+  ["about to open", `${API}/assets/asset-000265-0/download/`, 200],
+  ["about to be refused", `${API}/assets/asset-000265-0/download/`, 403],
+] as const) {
+  test(`a local file opened while a link is ${when} is left alone, and so is the address`, async ({ page }) => {
+    await stubBucket(page);
+    await page.goto("/");
+    const clip = await recordClipBytes(page);
+    let answer = (): void => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    const answers: [string, Parameters<Route["fulfill"]>[0]][] = [
+      [LINKED_INFO, { json: { path: "sub-1/mice.mp4", blob: null } }],
+      [LINKED_LISTING, { json: LISTED }],
+      [`${API}/assets/asset-000265-0/download/`, status === 200 ? { contentType: "video/webm", body: clip } : { status, body: "" }],
+    ];
+    let asked = false;
+    for (const [address, response] of answers) {
+      await page.route(address, async (route) => {
+        if (address === held) {
+          asked = true;
+          await waiting;
+        }
+        await route.fulfill(response);
+      });
+    }
+    let posesAsked = 0;
+    await page.route("https://poses.test/**", (route) => {
+      posesAsked++;
+      return route.fulfill({ status: 404, body: "" });
+    });
+    await page.goto(`${LINKED_ADDRESS}&description=rears&overlay=0&pose=${encodeURIComponent("https://poses.test/labels.slp")}`);
+    await expect.poll(() => asked).toBe(true);
+    await expect(page.locator("#stageBusyLabel")).toHaveText(held === LINKED_LISTING ? /^Asking EMBER/ : "Loading mice.mp4…");
+
+    await loadRecordedVideo(page, "local.webm");
+    await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
+    await expect(page.locator("#inVal")).not.toHaveValue("");
+    const marks = await page.locator("#inVal").inputValue();
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+    const answered = page.waitForResponse(held);
+    answer();
+    await answered;
+    // Long enough for the link's video to have opened, had it been going to, and for the coalesced
+    // write of the address, which is the last thing that could bring the link back.
+    await page.waitForTimeout(1500);
+    await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
+    await expect(page.locator("#stageBusy")).toBeHidden();
+    await expect(page.locator("#inVal")).toHaveValue(marks);
+    expect(marks).not.toBe("4");
+    await expect(page.locator("#selectionDescription")).toHaveValue("");
+    expect(new URL(page.url()).search).toBe("");
+    expect(posesAsked).toBe(0);
+  });
+}
+
+test("streaming a refused link's address again opens the whole of the link", async ({ page }) => {
+  await stubBucket(page);
+  await page.goto("/");
+  const clip = await recordClipBytes(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ json: { path: "sub-1/mice.mp4", blob: null } }));
+  await page.route(LINKED_LISTING, (route) => route.fulfill({ json: LISTED }));
+  let refused = true;
+  await page.route(`${API}/assets/asset-000265-0/download/`, (route) =>
+    route.fulfill(refused ? { status: 503, body: "" } : { contentType: "video/webm", body: clip }),
+  );
+  await page.goto(`${LINKED_ADDRESS}&description=rears`);
+  await expect(page.locator("#emptyStage")).toContainText("mice.mp4 cannot be opened");
+
+  refused = false;
+  await page.locator("#emberLoadBtn").click();
+  await expect(page.locator("#loadedSourceName")).toHaveText("mice.mp4");
+  await expect(page.locator("#inVal")).toHaveValue("4");
+  await expect(page.locator("#selectionDescription")).toHaveValue("rears");
+  await expect(page.locator("#downloadPreviewName")).toContainText("000265");
+});
+
+test("a link held across a sign-in is back in the address before its video has opened", async ({ page }) => {
+  await stubBucket(page);
+  await page.route(LINKED_INFO, () => {}); // Never answered.
+  await page.addInitScript((search) => sessionStorage.setItem("clip-extractor.url-state.v1", search), LINKED_ADDRESS.slice(1));
+  await page.goto("/");
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+  await expect(page.locator("#stageBusyLabel")).toHaveText(/^Asking EMBER/);
+});
+
+test("a link refused to a signed-out visitor is still there once they have signed in", async ({ page }) => {
+  await stubBucket(page);
+  await page.route(`${API}/assets/**`, (route) => route.fulfill({ status: 401, body: "" }));
+  // The archive's sign-in page, which is as far as this goes.
+  await page.route("https://api-dandi.emberarchive.org/oauth/**", (route) => route.fulfill({ contentType: "text/html", body: "sign in" }));
+  await page.goto(LINKED_ADDRESS);
+  await expect(page.locator("#emptyStage")).toContainText("video.mp4");
+  const held = page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key: string, value: string) {
+          set.call(this, key, value);
+          if (key.startsWith("clip-extractor.url-state")) resolve(value);
+        };
+      }),
+  );
+  await page.locator("#oauthSigninBtn").click();
+  const params = new URLSearchParams((await held) ?? "");
+  expect([params.get("dandiset"), params.get("in"), params.get("out")]).toEqual(["000265", "4", "12"]);
+  expect(params.get("url")).toContain("asset-000265-0");
 });
 
 test("the video picked out of the list is marked in it, the way its dataset is", async ({ page }) => {

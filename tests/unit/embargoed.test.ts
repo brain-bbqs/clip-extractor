@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  describeLinkedAsset,
   isAssetDownloadUrl,
   listApiVideos,
   listOwnedDandisets,
@@ -256,6 +257,49 @@ describe("isAssetDownloadUrl", () => {
     expect(isAssetDownloadUrl(cfg, "https://api.other.org/api/assets/2f0f/download/")).toBe(false);
     expect(isAssetDownloadUrl(cfg, "https://bucket.example.org/blobs/2f/0f/2f0f")).toBe(false);
     expect(isAssetDownloadUrl(cfg, `${cfg.api}/dandisets/000123/`)).toBe(false);
+  });
+});
+
+describe("describeLinkedAsset", () => {
+  const url = `${cfg.api}/assets/held-1/download/`;
+  const INFO = { asset_id: "held-1", path: "sub-A/ses-1/held.mp4", blob: "blob-1" };
+
+  /** Answers each path under the API with a body, or with a status to fail with (404 for the rest). */
+  function stub(answers: Record<string, unknown>): ReturnType<typeof vi.fn> {
+    const fetchMock = vi.fn((input: string) => {
+      const answer = answers[String(input).slice(cfg.api.length)] ?? 404;
+      return Promise.resolve(typeof answer === "number" ? jsonResponse({}, false, answer) : jsonResponse(answer));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  const listing = (dandiset: string): string =>
+    `/dandisets/${dandiset}/versions/draft/assets/?metadata=false&path=sub-A%2Fses-1%2Fheld.mp4`;
+
+  it("says where the asset sits in the dandiset the link names, once that dandiset is seen to list it", async () => {
+    stub({ "/assets/held-1/info/": INFO, [listing("000900")]: { results: [{ asset_id: "other" }, { asset_id: "held-1" }] } });
+    expect(await describeLinkedAsset(cfg, url, "000900")).toEqual({ dandisetId: "000900", path: INFO.path, blobId: "blob-1" });
+  });
+
+  it.each([
+    ["no dandiset", null],
+    ["one that does not list it", "000901"],
+    ["one that does not exist", "000999"],
+  ])("names no dandiset when the link names %s", async (_what, dandisetId) => {
+    stub({ "/assets/held-1/info/": { ...INFO, blob: null }, [listing("000901")]: { results: [{ asset_id: "other" }] } });
+    expect(await describeLinkedAsset(cfg, url, dandisetId)).toEqual({ dandisetId: null, path: INFO.path, blobId: null });
+  });
+
+  it("fails rather than dropping the dandiset when the archive could not be asked about it", async () => {
+    stub({ "/assets/held-1/info/": INFO, [listing("000900")]: 503 });
+    await expect(describeLinkedAsset(cfg, url, "000900")).rejects.toThrow();
+  });
+
+  it("fails for an answer with no path in it, and for an address that names no asset", async () => {
+    stub({ "/assets/held-1/info/": {} });
+    await expect(describeLinkedAsset(cfg, url, null)).rejects.toThrow("where this file sits");
+    await expect(describeLinkedAsset(cfg, "https://videos.test/clip.mp4", null)).rejects.toThrow("does not name a file");
   });
 });
 

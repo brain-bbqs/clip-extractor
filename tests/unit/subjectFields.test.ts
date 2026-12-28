@@ -8,19 +8,25 @@ import { createSubjectFields, type SubjectFields } from "../../src/ui/subjectFie
 
 let els: ClipExtractorElements;
 let fields: SubjectFields;
-let page: { sourcePath: string | null; busy: boolean };
+let page: { sourcePath: string | null; unread: boolean; busy: boolean };
 const changed = vi.fn<() => void>();
 const archiveSpecies = vi.fn<() => Promise<Species[]>>();
 
 beforeEach(() => {
   document.body.innerHTML = new DOMParser().parseFromString(readIndexHtml(), "text/html").body.innerHTML;
   els = getElements();
-  page = { sourcePath: null, busy: false };
+  page = { sourcePath: null, unread: false, busy: false };
   changed.mockReset();
   changed.mockImplementation(() => fields.render());
   archiveSpecies.mockReset();
   archiveSpecies.mockResolvedValue([]);
-  fields = createSubjectFields(els, { sourcePath: () => page.sourcePath, busy: () => page.busy, archiveSpecies, changed });
+  fields = createSubjectFields(els, {
+    sourcePath: () => page.sourcePath,
+    sourceUnread: () => page.unread,
+    busy: () => page.busy,
+    archiveSpecies,
+    changed,
+  });
   fields.render();
 });
 
@@ -71,6 +77,20 @@ describe("the subject fields", () => {
     page.sourcePath = null;
     fields.render();
     expect(signs()).toEqual([null, "Needs a subject ID first.", "Needs a subject ID first."]);
+  });
+
+  it("take no ID for a video whose own the archive would not give", () => {
+    page.unread = true;
+    fields.render();
+    expect(els.subjectId.readOnly).toBe(true);
+    expect(els.subjectIdLocked.hidden).toBe(false);
+    for (const sign of [els.subjectIdLocked, els.subjectSexLocked, els.subjectSpeciesLocked]) {
+      expect(sign.title).toContain("Reload the page to ask again");
+    }
+    page.unread = false;
+    fields.render();
+    expect(els.subjectId.readOnly).toBe(false);
+    expect(els.subjectIdLocked.hidden).toBe(true);
   });
 
   it("hold still while a delivery runs", () => {

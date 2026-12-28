@@ -118,6 +118,8 @@ fails it too. It confirms that:
 - the API lists the public datasets, and the bucket holds some of them;
 - a public dataset's file list names the bucket, and one of its videos answers a cross-origin range
   request;
+- the API gives a video's path and blob from its address, and its dataset's file list holds it while
+  another's does not, which is how a link keeps its subject and dataset;
 - the API lists the species its datasets use, which the subject's species field suggests.
 
 ## Expected console noise

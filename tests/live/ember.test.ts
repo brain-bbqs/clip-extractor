@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { resolveConfig } from "@brain-bbqs/ember-client";
 import {
   EMBER_ARCHIVE,
+  archiveSourceOf,
   fetchDandisetVideos,
   indexDandisets,
   listManifestObjects,
   type ArchiveDandiset,
   type ArchiveVideo,
 } from "../../src/lib/archives";
-import { listPublicDandisetIds } from "../../src/lib/embargoed";
+import { describeLinkedAsset, listPublicDandisetIds } from "../../src/lib/embargoed";
 import { listArchiveSpecies } from "../../src/lib/species";
 
 // Whether EMBER still answers the way the browse pane reads it: the same bucket, the same API and
@@ -90,6 +91,10 @@ describe("EMBER, as the browse pane reads it", () => {
     await resp.body?.cancel();
     expect(resp.status).toBe(206);
     expect(resp.headers.get("access-control-allow-origin")).toBeOneOf(["*", SITE_ORIGIN]);
+    // What the address bar keeps of that video is enough to say where it came from again.
+    expect(await describeLinkedAsset(cfg, video!.assetUrl, video!.dandisetId)).toEqual(archiveSourceOf(video!));
+    const another = (await publicDatasets()).find((dandiset) => dandiset.id !== video!.dandisetId);
+    expect((await describeLinkedAsset(cfg, video!.assetUrl, another!.id)).dandisetId).toBeNull();
   });
 
   // Not part of the archive's documented API, so the likeliest of these to go away; the page falls back
