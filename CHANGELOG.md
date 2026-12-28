@@ -10,6 +10,12 @@
 
 - Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
 
+## 1.7.22
+
+#### 🚀 Enhancement
+
+- Checked your incoming datasets against a public list of data ingest task force members instead of asking a separate service, and named the task force as the people to ask for access. ([#127](https://github.com/brain-bbqs/clip-extractor/pull/127))
+
 ## 1.7.21
 
 #### 🏠 Internal

@@ -2,6 +2,7 @@
 // Boots the real app as a returning visitor whose stored EMBER sign-in is about to expire, against a
 // stubbed archive: the access token is traded in for a new one before anything else is asked of the
 // archive, and the new sign-in is what is kept for the next visit.
+import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { OAUTH_CLIENT_ID } from "../../src/lib/oauth";
@@ -33,7 +34,8 @@ const archive = routeFetch([
       });
     },
   },
-  { match: "/admin-owned/000123", respond: () => jsonResponse({ adminOwned: true }) },
+  { match: `${API}/dandisets/000123/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
+  { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
   {
     match: `${API}/dandisets/000123/versions/draft/`,
     respond: () => jsonResponse({ name: "Incoming: Test Lab", description: "A test dataset." }),
@@ -69,6 +71,7 @@ describe("main.ts boot with a stored sign-in about to expire", () => {
   it("sends the new token, and never the old one, with everything it then asks of the archive", () => {
     const archiveCalls = archive.callsTo(API);
     expect(archiveCalls.map((c) => c.url.slice(API.length)).sort()).toEqual([
+      "/dandisets/000123/users/",
       "/dandisets/000123/versions/draft/",
       "/dandisets/?user=me&embargoed=true&page_size=1000",
       "/users/me/",
