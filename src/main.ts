@@ -45,7 +45,7 @@ import { paintBlurRegions, type BlurRegion } from "./lib/blur";
 import { EMBER_INSTANCE, fetchArchiveUser, resolveConfig, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { oauth as productionOAuth, sandboxOAuth } from "./lib/oauth";
 import { isEmberUrl, type ArchiveSource } from "./lib/archives";
-import { isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
+import { describeLinkedAsset, isAssetDownloadUrl, resolveAssetStreamUrl } from "./lib/embargoed";
 import { sandboxSettingsStore, settingsStore as productionSettingsStore, THEME_KEY } from "./lib/settings";
 import { EMBER_SANDBOX_INSTANCE, readSandbox, takeSandboxLogin, withSandboxParam } from "./lib/sandbox";
 import { defaultDeliveryMode, fileBrowserUrl, selectionKind, DELIVERY_MODES, type DeliveryMode, type SelectionKind } from "./lib/delivery";
@@ -176,7 +176,7 @@ interface AppState {
   sourceName: string;
   sourceUrl: string | null;
   sourceFile: File | null;
-  /** Where in the archive this video came from, when it was opened out of the browse pane: the
+  /** Where in the archive this video came from, when it was opened out of the browse pane or a link to it: the
    * dandiset, its path within it, and the blob its bytes are stored as. Null for a locally dropped
    * file or an arbitrary streamed URL, neither of which the archive has any of this for. The path is
    * where a delivery's `sub-`/`ses-` entities come from (see lib/bidsPath.ts's behEntities; one that
@@ -270,6 +270,15 @@ let poseGeneration = 0;
 // would write, so anything already extracted has to be re-made rather than re-used.
 let blurGeneration = 0;
 
+/** The dandiset a link named for a video the archive then would not describe. Kept so the address goes
+ * on naming it and a reload can ask again, and so the page can say what is missing. */
+let undescribed: { url: string; dandiset: string | null } | null = null;
+
+/** Whether the open video is that one, and has not since been picked out of the browse pane instead. */
+function sourceUndescribed(): boolean {
+  return state.sourceArchive === null && undescribed !== null && undescribed.url === state.sourceUrl;
+}
+
 // ============================================================
 // The address bar (see lib/urlState.ts)
 // ============================================================
@@ -281,6 +290,7 @@ let blurGeneration = 0;
 function urlState(): UrlState {
   return {
     url: state.sourceUrl,
+    dandiset: sourceUndescribed() ? undescribed!.dandiset : (state.sourceArchive?.dandisetId ?? null),
     pose: state.poseUrl,
     mode: state.mode,
     inF: state.inF,
@@ -532,6 +542,9 @@ function clearLoadMessages(): void {
   if (!state.backend) els.emptyStage.textContent = EMPTY_STAGE_DEFAULT;
 }
 
+/** Counts the videos asked for, so one still being looked up when another is asked for gives way. */
+let loadRequest = 0;
+
 async function loadVideo(
   source: File | string,
   name: string,
@@ -540,6 +553,7 @@ async function loadVideo(
   /** Where in the archive it was opened from, when it was; see AppState.sourceArchive. */
   archive: ArchiveSource | null = null,
 ): Promise<void> {
+  loadRequest++;
   stopPlay();
   clearLoadMessages();
   log(`Loading video: ${name}…`);
@@ -1175,7 +1189,7 @@ function loadFromEmberUrl(): void {
   const url = els.emberUrl.value.trim();
   if (!url) return;
   state.sourceFile = null;
-  void loadVideo(url, nameFromUrl(url, "video.mp4"), url);
+  void openVideoAt(url);
 }
 els.emberLoadBtn.addEventListener("click", loadFromEmberUrl);
 els.emberUrl.addEventListener("keydown", (e) => {
@@ -1466,6 +1480,7 @@ els.selectionDescription.addEventListener("input", () => {
 // files are called and what it records, so a changed one describes a delivery that has not been made.
 const subjectFields = createSubjectFields(els, {
   sourcePath: () => state.sourceArchive?.path ?? null,
+  sourceUnread: sourceUndescribed,
   busy: () => deliveryBusy,
   // A live smoketest stands in for the archive, so it has none to ask.
   archiveSpecies: async () => {
@@ -1928,18 +1943,12 @@ void initEmberAuth();
  * The archive's own asset URL is what a link carries (see lib/embargoed.ts), but its bytes sit
  * behind a redirect, and for an embargoed file, behind a signature the archive only issues to a
  * signed-in token. So a signed-in visitor makes the same exchange the browse pane makes when a row
- * is picked, and streams from the bucket the archive points at. Anything else, and any exchange
- * that fails, is opened at the address given: that is what a URL param has always done, and a
- * failure then reports itself on the stage rather than here.
+ * is picked, and streams from the bucket the archive points at. Any exchange that fails is opened at
+ * the address given, and a failure then reports itself on the stage rather than here.
  */
 async function streamUrlFor(url: string): Promise<string> {
-  if (!isAssetDownloadUrl(currentConfig(), url)) return url;
-  // Waited on rather than read straight off: this load may be the one a sign-in is landing on, and
-  // a link shared out of the browse pane is very often one only a signed-in visitor can open.
-  await signInReady;
   if (!destination.tokens()) return url;
   try {
-    await ensureFreshOAuth();
     return await resolveAssetStreamUrl(currentConfig(), url);
   } catch (e) {
     // The address is logged as an argument rather than interpolated into the message: it comes off
@@ -1947,6 +1956,47 @@ async function streamUrlFor(url: string): Promise<string> {
     console.warn("Could not ask EMBER where this asset is streamed from; opening the address as given:", url, e);
     return url;
   }
+}
+
+/** Where in the archive a linked video sits, as the browse pane would have said on opening it, or null
+ * when the archive does not answer: the video is still worth opening without. */
+async function archiveSourceFor(url: string, dandisetId: string | null): Promise<ArchiveSource | null> {
+  try {
+    return await withTimeout(describeLinkedAsset(currentConfig(), url, dandisetId), DESCRIBE_TIMEOUT_MS, "EMBER took too long to answer.");
+  } catch (e) {
+    console.warn("Could not ask EMBER about this asset:", url, e);
+    return null;
+  }
+}
+const DESCRIBE_TIMEOUT_MS = 15_000;
+
+/**
+ * Opens a video from its address, pasted or linked to. One that names an archive asset opens as the
+ * same video picked out of the browse pane does, path and all: that is what names its subject and is
+ * recorded as its source. Resolves to false if another video was asked for in the meantime, which is
+ * then left alone.
+ */
+async function openVideoAt(url: string, dandisetId: string | null = null): Promise<boolean> {
+  if (!isAssetDownloadUrl(currentConfig(), url)) {
+    await loadVideo(url, nameFromUrl(url, "video.mp4"), url);
+    return true;
+  }
+  const request = ++loadRequest;
+  els.stage.hidden = false;
+  stageStatus.show("Asking EMBER about this video…");
+  // Waited on rather than read straight off: this load may be the one a sign-in is landing on, and
+  // a link shared out of the browse pane is very often one only a signed-in visitor can open.
+  await signInReady;
+  try {
+    await ensureFreshOAuth();
+  } catch (e) {
+    console.warn("Could not refresh the EMBER sign-in before opening a link:", e);
+  }
+  const [streamUrl, archive] = await Promise.all([streamUrlFor(url), archiveSourceFor(url, dandisetId)]);
+  if (request !== loadRequest) return false;
+  undescribed = archive ? null : { url, dandiset: dandisetId };
+  await loadVideo(streamUrl, archive ? nameFromUrl(archive.path, "video.mp4") : "video.mp4", url, stageFailure, archive);
+  return true;
 }
 
 /** A file name for a URL: its last path segment, or `fallback` where that names nothing. The
@@ -2017,10 +2067,9 @@ async function initFromUrl(): Promise<void> {
     selectSeg(els.srcSeg, "ember");
     setSrcPane("ember");
     els.emberUrl.value = link.url;
-    await loadVideo(await streamUrlFor(link.url), nameFromUrl(link.url, "video.mp4"), link.url);
     // Before the pose file, which is the slower half of a link and has nothing to do with where the
     // marks go.
-    await applyUrlMarks(link);
+    if (await openVideoAt(link.url, link.dandiset)) await applyUrlMarks(link);
   }
   if (link.pose) await loadPoseFile(link.pose, nameFromUrl(link.pose, "labels.slp"));
   // Whatever was restored is now the session, so the bar says so: it may have come out of the

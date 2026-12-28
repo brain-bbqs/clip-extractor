@@ -11,7 +11,17 @@ function session(overrides: Partial<UrlState> = {}): UrlState {
 describe("readUrlState", () => {
   it("reads the whole session out of the query string", () => {
     const state = readUrlState("?url=https%3A%2F%2Fvideos.test%2Fclip.mp4&mode=frame&in=10&out=40&frame=25&description=a%20bout");
-    expect(state).toEqual({ url: VIDEO, pose: null, mode: "frame", inF: 10, outF: 40, frame: 25, overlay: true, description: "a bout" });
+    expect(state).toEqual({
+      url: VIDEO,
+      dandiset: null,
+      pose: null,
+      mode: "frame",
+      inF: 10,
+      outF: 40,
+      frame: 25,
+      overlay: true,
+      description: "a bout",
+    });
   });
 
   it("reads nothing out of an empty address", () => {
@@ -27,6 +37,12 @@ describe("readUrlState", () => {
     expect(readUrlState("?url=x").mode).toBe("video");
     expect(readUrlState("?url=x&mode=nonsense").mode).toBe("video");
     expect(readUrlState("?url=x&mode=frame").mode).toBe("frame");
+  });
+
+  it("takes a dandiset only when it is shaped like one, since it goes into a request", () => {
+    expect(readUrlState("?url=x&dandiset=000475").dandiset).toBe("000475");
+    for (const bad of ["475", "../users", "000475/", ""])
+      expect(readUrlState(`?url=x&dandiset=${encodeURIComponent(bad)}`).dandiset).toBeNull();
   });
 
   it("ignores a frame index that is not a frame index", () => {
@@ -48,7 +64,7 @@ describe("readUrlState", () => {
 
 describe("writeUrlState", () => {
   it("writes the whole session, and reads back what it wrote", () => {
-    const before = session({ pose: "https://poses.test/labels.slp", mode: "frame" });
+    const before = session({ dandiset: "000475", pose: "https://poses.test/labels.slp", mode: "frame" });
     expect(readUrlState(writeUrlState("", before))).toEqual(before);
   });
 

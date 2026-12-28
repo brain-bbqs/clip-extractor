@@ -1,5 +1,5 @@
-import { apiFetch, listedTitle, nextPagePath, type ArchiveConfig, type DandisetListResponse } from "@brain-bbqs/ember-client";
-import type { ArchiveDandiset, ArchiveVideo } from "./archives";
+import { ApiError, apiFetch, listedTitle, nextPagePath, type ArchiveConfig, type DandisetListResponse } from "@brain-bbqs/ember-client";
+import type { ArchiveDandiset, ArchiveSource, ArchiveVideo } from "./archives";
 import { isVideoAsset } from "./archives";
 
 // The half of the browse pane that the public S3 bucket cannot answer.
@@ -187,6 +187,30 @@ export async function listApiVideos(
  */
 export function isAssetDownloadUrl(cfg: ArchiveConfig, url: string): boolean {
   return url.startsWith(`${cfg.api}/assets/`) && /\/assets\/[^/]+\/download\/?$/.test(url);
+}
+
+/**
+ * Where in the archive a linked asset sits, asked of the archive because its download URL names only
+ * the asset. `dandisetId` is what the link says holds it, and is only believed if the archive agrees:
+ * the asset may have left that dandiset since, or the link been edited. The asset is then described
+ * without one.
+ */
+export async function describeLinkedAsset(cfg: ArchiveConfig, assetUrl: string, dandisetId: string | null): Promise<ArchiveSource> {
+  const assetId = /\/assets\/([^/]+)\/download\/?$/.exec(assetUrl)?.[1];
+  if (!assetId) throw new Error("This address does not name a file in the archive.");
+  const describe = async (root: string, holder: string | null): Promise<ArchiveSource> => {
+    const info = await apiFetch<{ path?: string; blob?: string | null }>(cfg, `${root}/assets/${assetId}/info/`);
+    if (!info?.path) throw new Error("The archive did not say where this file sits.");
+    return { dandisetId: holder, path: info.path, blobId: info.blob ?? null };
+  };
+  if (dandisetId) {
+    try {
+      return await describe(`/dandisets/${dandisetId}/versions/draft`, dandisetId);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+    }
+  }
+  return describe("", null);
 }
 
 /**

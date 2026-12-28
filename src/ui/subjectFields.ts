@@ -12,6 +12,8 @@ import { SEX_LEVELS, type ParticipantDetails, type Sex } from "../lib/participan
 export interface SubjectFieldsHost {
   /** Where in the archive the open video sits, or null for one that came from elsewhere. */
   sourcePath: () => string | null;
+  /** True for a video on EMBER whose path the archive would not give when asked. */
+  sourceUnread: () => boolean;
   /** True while a delivery is running, which holds the fields still: it names its files after them. */
   busy: () => boolean;
   /** Reads the species the archive's datasets use, to suggest beside the ones in the markup. */
@@ -33,6 +35,7 @@ export interface SubjectFields {
 }
 
 const FROM_ARCHIVE = "Set by the video's path on EMBER, so it cannot be changed here.";
+const UNREAD = "EMBER did not say which subject this video shows. Reload the page to ask again.";
 const NO_SUBJECT = "Needs a subject ID first.";
 
 /** Puts the warning sign beside a field's name while the field cannot be set, with the reason on hover,
@@ -91,18 +94,20 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
 
   function render(): void {
     const fromPath = pathSubject();
+    // Not left open to be typed in: the archive may well name another.
+    const unread = host.sourceUnread();
     // Read-only is also what says that the ID on screen is a path's own, and so goes when that video
     // does, where one typed by hand stays until the fields are cleared.
     if (fromPath !== null) els.subjectId.value = fromPath;
     else if (els.subjectId.readOnly) els.subjectId.value = "";
-    els.subjectId.readOnly = fromPath !== null;
+    els.subjectId.readOnly = fromPath !== null || unread;
     const label = fromPath ?? typedSubjectLabel(els.subjectId.value);
     els.subjectId.disabled = host.busy();
     // Nothing is recorded about a subject nobody named: every such animal is `sub-unknown`, and one
     // row cannot describe them all.
     for (const field of [els.subjectSex, els.subjectSpecies]) field.disabled = host.busy() || label === null;
     // Not for a running delivery: that holds every control on the card, and is over soon.
-    markLocked(els.subjectIdLocked, fromPath === null ? null : FROM_ARCHIVE);
+    markLocked(els.subjectIdLocked, unread ? UNREAD : fromPath === null ? null : FROM_ARCHIVE);
     for (const sign of [els.subjectSexLocked, els.subjectSpeciesLocked]) markLocked(sign, label === null ? NO_SUBJECT : null);
     renderNote(fromPath, label);
   }

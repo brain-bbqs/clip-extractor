@@ -26,11 +26,11 @@ export interface ProvenanceInput {
  * video sat at inside it and the `BlobID` its bytes are stored as, when that is known. `SourceDatasets` means datasets in BIDS, so the entry leads with the
  * dataset and names the one asset within it as a detail, rather than the other way round.
  *
- * Null when the source names no dataset at all (a locally dropped file, or a streamed URL from
- * somewhere that is not an archive) which leaves `SourceDatasets` out rather than inventing an
+ * Null when the source names no dataset at all (a locally dropped file, a streamed URL from
+ * somewhere that is not an archive, or a link to an archive asset that does not say which dandiset) which leaves `SourceDatasets` out rather than inventing an
  * entry for a dataset that does not exist. */
 export function buildSourceDatasetEntry(api: string, source: ArchiveSource | null): SourceDatasetEntry | null {
-  if (!source) return null;
+  if (!source?.dandisetId) return null;
   const entry: SourceDatasetEntry = { URL: `${api}/dandisets/${source.dandisetId}` };
   if (source.path) entry.Path = source.path;
   if (source.blobId) entry.BlobID = source.blobId;

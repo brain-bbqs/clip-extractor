@@ -242,6 +242,51 @@ test("choosing a dataset lists only its videos, and choosing one streams it onto
   await expect(page.locator("#btnPlay")).toBeEnabled();
 });
 
+/** Streams the listed video of 000265 and waits for the address to say so. */
+async function openListedVideo(page: Page): Promise<void> {
+  await stubBucket(page);
+  await page.goto("/");
+  const clip = await recordClipBytes(page);
+  await page.route(CLIP_URL, (route) => route.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+  await page.route(`${API}/assets/asset-000265-0/download/`, (route) =>
+    route.fulfill({ status: 200, contentType: "video/webm", body: clip }),
+  );
+  await page.locator('#srcSeg button[data-src="browse"]').click();
+  await page.locator("#browseDandisets .browse-item").filter({ hasText: "000265" }).click();
+  await page.locator("#browseVideos .browse-item").click();
+  await expect(page.locator("#subjectId")).toHaveValue("1");
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+}
+
+const LINKED_INFO = `${API}/dandisets/000265/versions/draft/assets/asset-000265-0/info/`;
+
+test("a video from EMBER is still that file after a reload, subject and dataset included", async ({ page }) => {
+  await openListedVideo(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ json: { path: "sub-1/mice.mp4", blob: "f16d2f83" } }));
+
+  await page.reload();
+  await expect(page.locator("#loadedSourceName")).toHaveText("mice.mp4");
+  await expect(page.locator("#subjectId")).toHaveValue("1");
+  await expect(page.locator("#subjectId")).toHaveAttribute("readonly", "");
+  await expect(page.locator("#downloadPreviewName")).toContainText("000265");
+  // And the address it leaves behind is as good as the one it came from.
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+});
+
+test("a linked video EMBER will not describe still opens, says so, and keeps its dataset for the next try", async ({ page }) => {
+  await openListedVideo(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ status: 503, body: "" }));
+
+  await page.reload();
+  await expect(page.locator("#view")).toBeVisible();
+  await expect(page.locator("#subjectId")).toHaveValue("");
+  await expect(page.locator("#subjectId")).toHaveAttribute("readonly", "");
+  await expect(page.locator("#subjectIdLocked")).toHaveAttribute("title", /Reload the page to ask again/);
+  await page.locator("#selectionDescription").fill("rears");
+  await expect.poll(() => new URL(page.url()).searchParams.get("description")).toBe("rears");
+  expect(new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+});
+
 test("the video picked out of the list is marked in it, the way its dataset is", async ({ page }) => {
   const dataset: StubDataset = { id: "000410", name: "Two takes", paths: ["sub-1/first.mp4", "sub-1/second.mp4"] };
   await page.route(`${BUCKET}/**`, (route) => {

@@ -18,6 +18,9 @@ import type { SelectorMode } from "./types";
 export interface UrlState {
   /** The remote video being streamed, or null for a local file (or nothing loaded). */
   url: string | null;
+  /** The dandiset that video was opened out of, when it was: an archive asset's own address does not
+   * say, and the rest (its path, and so its subject) is asked of the archive with this. */
+  dandiset: string | null;
   /** The remote pose file loaded over it, or null for a local one (or none). */
   pose: string | null;
   mode: SelectorMode;
@@ -34,6 +37,7 @@ export interface UrlState {
 /** Nothing loaded and nothing marked: what an address with none of these params describes. */
 export const EMPTY_URL_STATE: UrlState = {
   url: null,
+  dandiset: null,
   pose: null,
   mode: "video",
   inF: null,
@@ -45,7 +49,7 @@ export const EMPTY_URL_STATE: UrlState = {
 
 /** The params this module owns. Anything else in the query string belongs to somebody else, the
  * OAuth callback's `code`/`state` most of all, and is carried through untouched. */
-const OWNED_PARAMS = ["url", "pose", "slp", "mode", "in", "out", "frame", "overlay", "description"] as const;
+const OWNED_PARAMS = ["url", "dandiset", "pose", "slp", "mode", "in", "out", "frame", "overlay", "description"] as const;
 
 /** Where the query string is kept across the sign-in round trip (see stashUrlState). */
 const STASH_KEY = "clip-extractor.url-state.v1";
@@ -63,11 +67,19 @@ function frameParam(params: URLSearchParams, key: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+/** A dandiset's identifier as a param, or null for anything not shaped like one: it goes into the path
+ * of a request to the archive. */
+function dandisetParam(params: URLSearchParams): string | null {
+  const raw = text(params, "dandiset");
+  return raw !== null && /^\d{6}$/.test(raw) ? raw : null;
+}
+
 /** Reads a session out of a query string (`location.search`, with or without its leading `?`). */
 export function readUrlState(search: string): UrlState {
   const params = new URLSearchParams(search);
   return {
     url: text(params, "url"),
+    dandiset: dandisetParam(params),
     pose: text(params, "pose") ?? text(params, "slp"),
     // Snippet is the mode the player opens in, so only frame mode is worth a param.
     mode: text(params, "mode") === "frame" ? "frame" : "video",
@@ -96,6 +108,7 @@ export function writeUrlState(search: string, state: UrlState): string {
   for (const key of OWNED_PARAMS) params.delete(key);
   if (state.url) {
     params.set("url", state.url);
+    if (state.dandiset) params.set("dandiset", state.dandiset);
     if (state.pose) params.set("pose", state.pose);
     if (state.mode === "frame") params.set("mode", "frame");
     if (state.inF !== null) params.set("in", String(state.inF));
