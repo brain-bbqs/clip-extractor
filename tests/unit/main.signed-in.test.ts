@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Boots the real app as a returning visitor with a stored EMBER sign-in, against a stubbed archive:
-// the header names the account and the upload destination lists the one incoming dataset.
-import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
+// the header names the account and the upload destination names the one dataset it owns.
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEY } from "../../src/lib/settings";
@@ -18,15 +17,13 @@ const archive = routeFetch([
         count: 1,
         next: null,
         previous: null,
-        results: [{ identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" }],
+        results: [{ identifier: "000123", draft_version: { name: "Test Lab" }, embargo_status: "EMBARGOED" }],
       }),
   },
-  { match: `${API}/dandisets/000123/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
-  { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
   { match: `${API}/dandisets/000123/versions/draft/assets/`, respond: () => jsonResponse({ results: [], next: null }) },
   {
     match: `${API}/dandisets/000123/versions/draft/`,
-    respond: () => jsonResponse({ name: "Incoming: Test Lab", description: "A test dataset." }),
+    respond: () => jsonResponse({ name: "Test Lab", description: "A test dataset." }),
   },
 ]);
 
@@ -45,19 +42,18 @@ describe("main.ts boot, signed in", () => {
     expect(el("oauthAvatar").textContent).toBe("AL");
   });
 
-  it("names the one incoming dataset as the upload destination, with a link to it", () => {
-    expect(el("dandisetSingleText").textContent).toBe('Uploading directly to EMBER Dandiset 000123, "Incoming: Test Lab"');
+  it("names the one dataset as the upload destination, with a link to it", () => {
+    expect(el("dandisetSingleText").textContent).toBe('Uploading directly to EMBER Dandiset 000123, "Test Lab"');
     expect(el("dandisetMessage").hidden).toBe(true);
     expect(el("viewDatasetLink").hidden).toBe(false);
     expect(el("viewDatasetLink").getAttribute("href")).toBe("https://dandi.emberarchive.org/dandiset/000123/draft");
     expect(el("deliverToggleRow").hidden).toBe(false);
   });
 
-  it("sends the stored token to the archive and nothing to where the task force list is", async () => {
+  it("sends the stored token to the archive and nowhere else", async () => {
     await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(3));
     const archiveCalls = archive.callsTo(API);
     expect(archiveCalls.map((c) => c.url.slice(API.length)).sort()).toEqual([
-      "/dandisets/000123/users/",
       "/dandisets/000123/versions/draft/",
       // Whether the dataset is a BIDS one: its description, and then whether it holds anything at all.
       "/dandisets/000123/versions/draft/assets/?metadata=false&page_size=1",
@@ -66,7 +62,7 @@ describe("main.ts boot, signed in", () => {
       "/users/me/",
     ]);
     for (const call of archiveCalls) expect(new Headers(call.init?.headers).get("Authorization")).toBe("Bearer stored-token");
-    expect(archive.calls.filter((c) => !c.url.startsWith(API)).map((c) => [c.url, c.init])).toEqual([[TASK_FORCE_URL, undefined]]);
+    expect(archive.calls).toHaveLength(archiveCalls.length);
   });
 
   it("keeps the stored sign-in", () => {
