@@ -188,7 +188,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     currentDatasets = datasets;
     if (!datasets.length) {
       setDandisetPlaceholder(
-        "You do not own any dataset on EMBER yet. Create one there, or ask an owner of an existing one to add you to its owners.",
+        "You do not own any dataset on EMBER yet. Create an embargoed one there, or ask an owner of an embargoed one to add you to its owners.",
       );
       return;
     }
@@ -202,7 +202,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
       return opt;
     };
     const options = ordered.map((d) => option(d.identifier, `(${d.identifier}) ${d.title}`));
-    // Only one, or one picked before, is taken as the destination unasked. Among several, any guess
+    // Only one, or the one picked last, is taken as the destination unasked. Among several, any guess
     // could send a clip into the wrong dataset, so the visitor picks.
     const selected = ordered.length === 1 ? ordered[0] : ordered.find((d) => d.identifier === storedDandisetId);
     if (!selected) options.unshift(option("", "Choose a dataset"));
@@ -308,6 +308,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     // The completion line names a dataset, so it does not survive a change of destination.
     host.clearDeliveryOutcomes();
     updateViewDatasetLink();
+    storedDandisetId = els.dandisetId.value;
     host.saveSettings();
     // Whether the warning applies is a property of the dataset, so it is re-read for the new one.
     // The re-read starts by redrawing the banner, which redraws the delivery card for the new
@@ -435,10 +436,8 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   }
 
   function settingsToSave(): StoredArchiveSettings {
-    // The picker is empty whenever it has no options yet (signed out, or still loading), which is not
-    // the same as "no dataset chosen". Keep the last known id instead of blanking it.
-    const selected = els.dandisetId.value.trim();
-    if (selected) storedDandisetId = selected;
+    // What the visitor picked, not what the picker holds: that is empty while signed out or loading, and
+    // an only dataset was not picked over another, so it is no choice once there are several.
     return { dandisetId: storedDandisetId, oauth: oauthTokens ?? undefined };
   }
 

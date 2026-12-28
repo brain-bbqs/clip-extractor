@@ -64,6 +64,7 @@ describe("main.ts boot under ?sandbox, signed in to the sandbox", () => {
       oauth?: { accessToken?: string };
     };
     expect(saved.oauth?.accessToken).toBe("sandbox-token");
-    expect(saved.dandisetId).toBe("000123");
+    // The only dataset there is, so it was never picked over another.
+    expect(saved.dandisetId ?? "").toBe("");
   });
 });

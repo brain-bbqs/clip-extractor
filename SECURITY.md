@@ -139,6 +139,10 @@ grants nothing: DANDI's own ownership permissions decide whether an upload is
 accepted. What the app adds is that it only uploads to a dandiset that is
 embargoed, and that is a BIDS dataset or still empty.
 
+The human-subjects warning, and the blur tool that comes with it, appear only for
+a dandiset whose description carries the phrase the BBQS admins flag one with.
+A lab's own dandiset may hold recordings of people without it.
+
 This is where the app differs from bbqs-uploader, which takes raw files and so
 offers only "Incoming: " dandisets co-owned by the BBQS data ingest task force.
 Its `SECURITY.md` describes that check; this app makes no such request.

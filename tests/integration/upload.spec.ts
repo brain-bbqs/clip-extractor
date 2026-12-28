@@ -159,9 +159,12 @@ test("an upload stays with the dataset it was started for", async ({ page }) => 
   });
   await page.goto("/");
   await loadRecordedVideo(page, "mice.webm");
-  await page.locator("#dandisetId").selectOption("000123");
   await page.locator('#modeSeg button[data-mode="frame"]').click();
   await page.locator("#selectionDescription").fill("Meant for the first dataset.");
+  // Everything is there but the dataset, which nothing guesses.
+  await expect(page.locator("#uploadStatus")).toHaveText("Pick an upload destination above.");
+  await expect(page.locator("#btnUpload")).toBeDisabled();
+  await page.locator("#dandisetId").selectOption("000123");
   await page.locator("#btnUpload").click();
   await expect(page.locator("#dandisetId")).toBeDisabled();
   // As a sign-in elsewhere or a re-read list could, which no disabled picker stops.
@@ -170,6 +173,12 @@ test("an upload stays with the dataset it was started for", async ({ page }) => 
   expect(asked).toEqual(Array(9).fill("000123"));
   await expect(page.locator("#uploadStatus a")).toHaveAttribute("href", /\/dandiset\/000123\//);
   await expect(page.locator("#dandisetId")).toBeEnabled();
+
+  // The pick, unlike a guess, is there again on the next visit.
+  await page.locator("#dandisetId").selectOption("000456");
+  await page.reload();
+  await expect(page.locator("#dandisetId")).toHaveValue("000456");
+  await expect(page.locator("#dandisetId option")).toHaveCount(2);
 });
 
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {
