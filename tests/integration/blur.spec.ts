@@ -61,7 +61,7 @@ test("a flagged dataset warns, holds the upload until it is confirmed, and offer
   await expect(page.locator("#blurTools")).toBeHidden();
 });
 
-test("a video that is on EMBER already can be uploaded from, but not blurred", async ({ page }) => {
+test("a video from EMBER, de-identified already, can be uploaded from and is offered no blur tool", async ({ page }) => {
   await page.goto("/?test&mock_video&num_datasets=1&human_subjects&from_ember&frame&mock_ready");
   await expect(page.locator("#dandisetSingleText")).toContainText("214000");
   await expect(page.locator("#view")).toBeVisible();

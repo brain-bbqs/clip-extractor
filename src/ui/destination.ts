@@ -358,7 +358,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   // A dataset holding recordings of people is flagged by admins in its draft description (see
   // `containsHumanSubjects`). Picking one as the upload destination raises the same warning the uploader
   // raises, holds the Upload button until it is confirmed, and brings out the blur tool
-  // (main.ts withholds it for a video that is on EMBER already), which is what makes the "properly
+  // (main.ts withholds it for a video from EMBER, de-identified already), which is what makes the "properly
   // de-identified" the warning asks for something that can be done here.
 
   // Whether the selected dataset's draft description carries the marker phrase. The gate keeps the
