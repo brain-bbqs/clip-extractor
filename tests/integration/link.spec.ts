@@ -122,3 +122,29 @@ test("a link whose video will not open stays in the bar, so a reload is another 
   await expect.poll(() => page.url()).toContain(`url=${encodeURIComponent(CLIP_URL)}`);
   await expect(page.url()).toContain("in=4&out=12");
 });
+
+test("a video that takes too long to open says so, and what is left of the attempt does not cover it", async ({ page }) => {
+  let answer = (): void => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  let asked = 0;
+  await page.route(CLIP_URL, async (route) => {
+    asked++;
+    await waiting;
+    await route.fulfill({ status: 404, contentType: "text/plain", body: "gone" });
+  });
+  await page.clock.install();
+  await page.goto(`/?url=${encodeURIComponent(CLIP_URL)}`);
+  await expect(page.locator("#stageBusyLabel")).toHaveText("Loading linked-clip.webm…");
+  await expect.poll(() => asked).toBe(1);
+
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#emptyStage")).toContainText("linked-clip.webm cannot be opened");
+  await expect(page.locator("#emptyStage")).toBeVisible();
+
+  // The attempt was given up on, not called off: refused now, it goes on to download the file whole.
+  answer();
+  await expect.poll(() => asked).toBeGreaterThan(1);
+  await page.clock.runFor(1000);
+  await expect(page.locator("#stageBusy")).toBeHidden();
+  await expect(page.locator("#emptyStage")).toBeVisible();
+});
