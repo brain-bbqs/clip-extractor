@@ -24,6 +24,10 @@ const DATASETS: { identifier: string; name: string; embargo_status: string; desc
   },
 ];
 
+/** Datasets whose file listing waits for a promise, and ones whose listing the archive refuses. */
+const held = new Map<string, Promise<void>>();
+const unreadable = new Set<string>();
+
 const archive = routeFetch([
   { match: `${API}/users/me/`, respond: () => jsonResponse({ username: "ada", name: "Ada Lovelace" }) },
   {
@@ -40,7 +44,11 @@ const archive = routeFetch([
     { match: `/admin-owned/${d.identifier}`, respond: () => jsonResponse({ adminOwned: true }) },
     {
       match: `${API}/dandisets/${d.identifier}/versions/draft/assets/`,
-      respond: () => jsonResponse({ results: (d.files ?? []).map((path) => ({ asset_id: "a1", path })), next: null }),
+      respond: async () => {
+        await held.get(d.identifier);
+        if (unreadable.has(d.identifier)) return new Response("no", { status: 403 });
+        return jsonResponse({ results: (d.files ?? []).map((path) => ({ asset_id: "a1", path })), next: null });
+      },
     },
     {
       match: `${API}/dandisets/${d.identifier}/versions/draft/`,
@@ -114,11 +122,34 @@ describe("main.ts, picking a different upload destination", () => {
     expect(el("dandisetEmbargoError").hidden).toBe(true);
   });
 
+  it("drops an answer about the layout that comes in after another dataset is picked", async () => {
+    let answer = (): void => {};
+    held.set("000990", new Promise((resolve) => (answer = () => resolve())));
+    pick("000990");
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+    expect(el("uploadStatus").textContent).not.toContain("not laid out");
+    pick("000123");
+    answer();
+    held.clear();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+  });
+
+  it("does not call a dataset something other than BIDS because it could not be read", async () => {
+    unreadable.add("000990");
+    const asked = archive.callsTo("/000990/versions/draft/assets/").length;
+    pick("000990");
+    await vi.waitFor(() => expect(archive.callsTo("/000990/versions/draft/assets/").length).toBeGreaterThan(asked));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+    unreadable.clear();
+  });
+
   it("clears the warnings on the way back to the ordinary dataset", async () => {
     pick("000123");
     expect(el("dandisetEmbargoError").hidden).toBe(true);
     expect(el("dandisetLayoutError").hidden).toBe(true);
-    await vi.waitFor(() => expect(draftReads("000123")).toBe(2));
+    await vi.waitFor(() => expect(draftReads("000123")).toBe(3));
     expect(el("humanSubjectsBanner").hidden).toBe(true);
     expect(storedDandisetId()).toBe("000123");
   });

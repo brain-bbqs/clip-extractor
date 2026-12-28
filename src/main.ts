@@ -1577,6 +1577,8 @@ function updateDeliveryGate(): void {
   updateStopButtons();
   // A delivery reads the video and the pose as it runs, so neither can be closed out from under it.
   els.btnChangeVideo.disabled = deliveryBusy;
+  // Nor is another destination picked while one is being uploaded to.
+  els.dandisetId.disabled = deliveryBusy;
   els.btnChangePose.disabled = deliveryBusy;
   updateDeliveryCopy(kind);
   updateOriginalContentRow();
@@ -1764,6 +1766,10 @@ async function runUpload(): Promise<void> {
   // What a stop would leave behind. Registered assets are not withdrawn (the bytes are in the
   // dataset the moment the archive validates them) so the count is what the outcome line reports.
   let registered = 0;
+  // Everything goes to the dataset that was picked as Upload was pressed. Only the token is read afresh,
+  // since a long upload can outlive one.
+  const { dandisetId, embargoed } = currentConfig();
+  const target = (): ArchiveConfig => ({ ...currentConfig(), dandisetId, embargoed });
   try {
     const { directories } = await assembleSelection({
       backend,
@@ -1772,7 +1778,7 @@ async function runUpload(): Promise<void> {
         // Refresh the token before the first request rather than mid-transfer, where an expiry would
         // strand a half-finished multipart upload.
         await ensureFreshOAuth();
-        const cfg = currentConfig();
+        const cfg = target();
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
         // Asked again even though the picker did: the answer there can be old by now, or missing.
         if ((await readDatasetLayout(cfg)) === "other") throw new Error(NOT_BIDS);
@@ -1780,8 +1786,8 @@ async function runUpload(): Promise<void> {
         // account here if the header's own lookup has not landed (or was never made) yet.
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
       },
-      existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
-      existingBidsIgnore: (path) => readExistingText(currentConfig(), path),
+      existingDescriptions: () => readExistingDatasetDescriptions(target()),
+      existingBidsIgnore: (path) => readExistingText(target(), path),
       // Silent once Stop has been pressed, for the same reason the save route's is.
       onProgress: (message, fraction) => {
         if (signal.aborted) return;
@@ -1789,12 +1795,12 @@ async function runUpload(): Promise<void> {
         setUploadProgress(fraction ?? 0);
       },
       deliver: async (file) => {
-        await uploadOne(currentConfig(), file, signal);
+        await uploadOne(target(), file, signal);
         registered++;
       },
     });
 
-    const cfg = currentConfig();
+    const cfg = target();
     endDelivery();
     setUploadProgress(1, true);
     // Deliberately terse: uploadOne() has already logged every asset path to the console, and the

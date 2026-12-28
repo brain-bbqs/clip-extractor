@@ -159,3 +159,9 @@ export function behAssetPath(directory: string, filename: string): string {
     .concat(filename)
     .join("/");
 }
+
+/** The BIDS URI of a file in `derivatives/clip-extractor/`, for a sidecar beside it to name it by. That is
+ * a dataset of its own, so a path from the study root would not resolve inside it. */
+export function derivativesUri(path: string): string {
+  return `bids::${path.slice(`derivatives/${DERIVATIVES_PIPELINE}/`.length)}`;
+}

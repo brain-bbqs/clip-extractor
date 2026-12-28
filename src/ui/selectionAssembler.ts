@@ -1,7 +1,7 @@
 import type { ClipExtractorElements } from "./elements";
 import { throwIfInterrupted, verbatimFilename } from "@brain-bbqs/utils";
 import { audioFormatInfo } from "../lib/audioFormat";
-import { behAssetPath, sourcedataOriginalFilename, type BehEntities } from "../lib/bidsPath";
+import { behAssetPath, derivativesUri, sourcedataOriginalFilename, type BehEntities } from "../lib/bidsPath";
 import type { ArchiveSource } from "../lib/archives";
 import { BIDSIGNORE_PATHS, mergedBidsIgnore } from "../lib/bidsIgnore";
 import type { BlurRegion } from "../lib/blur";
@@ -257,7 +257,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     const sidecar = buildCompanionSidecar({
       description: "The selection with the pose overlay drawn into the pixels.",
       technical,
-      sources: [mediaPath],
+      sources: [derivativesUri(mediaPath)],
       checksum: toFileDigest(digest),
     });
     const sidecarPath = behAssetPath(directory, sidecarFileName(entities.beh, entities.mode, "overlay"));
@@ -478,7 +478,7 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
 
     // The sidecar the extracted clip/frame itself carries: the description typed for this delivery,
     // the file's checksums and BEP047's own technical keys (see lib/provenance.ts). Its `GeneratedBy`
-    // entry goes into the `dataset_description.json` files below instead.
+    // entry goes into the `dataset_description.json` files instead (see `deliverDatasetFiles`).
     const technical = pictureTechnicalFields(kind, hi - lo + 1, media.technical);
     const sidecar = buildBehSidecar(provenanceInput, technical, toFileDigest(mediaDigest));
     const sidecarPath = behAssetPath(directories.derivatives, sidecarFileName(beh, kind));

@@ -1,5 +1,5 @@
 import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // Drives a real upload against a stubbed archive, to pin down the asset paths every file actually
@@ -11,6 +11,26 @@ import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 // `sub-unknown`; see lib/bidsPath.ts's behEntities. The recording entity is stamped from the
 // upload's own instant, so only its shape (17 digits) is pinned down here.
 const RECORDING = "\\d{17}";
+
+/** Gives the stubbed account a second incoming dataset to pick, 000456. */
+async function stubTwoDatasets(page: Page): Promise<void> {
+  // Registered after the stub, so this listing takes precedence over its one-dataset one.
+  await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
+    route.fulfill({
+      json: {
+        count: 2,
+        next: null,
+        previous: null,
+        results: [
+          { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
+        ],
+      },
+    }),
+  );
+  await stubAdminCheck(page, "000456");
+  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+}
 
 test("an upload registers the extract, the original and a matching sidecar", async ({ page }) => {
   const { registered, uploaded } = await stubArchive(page);
@@ -112,6 +132,47 @@ test("an upload asks about the layout again, and sends nothing if the dataset ha
   expect(archive.registered).toEqual([]);
 });
 
+test("an upload to a BIDS dataset keeps what its own files say", async ({ page }) => {
+  const { registered, uploaded } = await stubArchive(page, {
+    contents: {
+      "dataset_description.json": JSON.stringify({ Name: "Mice at play", BIDSVersion: "1.10.0", License: "CC0" }),
+      "sourcedata/rawbids/.bidsignore": "notes/\n",
+    },
+  });
+  await page.goto("/");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("One for the lab.");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
+  const sent = (path: string): string => uploaded[registered.indexOf(path)].toString();
+  expect(JSON.parse(sent("dataset_description.json"))).toMatchObject({ Name: "Mice at play", License: "CC0" });
+  expect(sent("sourcedata/rawbids/.bidsignore")).toMatch(/^notes\/\n\*_video\.\*\n/);
+});
+
+test("an upload stays with the dataset it was started for", async ({ page }) => {
+  await stubArchive(page);
+  await stubTwoDatasets(page);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const dandiset = /\/dandisets\/(\d{6})\/versions\/draft\/assets\/$/.exec(request.url());
+    if (dandiset && request.method() !== "GET") asked.push(dandiset[1]);
+  });
+  await page.goto("/");
+  await expect(page.locator("#dandisetId")).toHaveValue("000123");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("Meant for the first dataset.");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#dandisetId")).toBeDisabled();
+  // As a sign-in elsewhere or a re-read list could, which no disabled picker stops.
+  await page.locator("#dandisetId").evaluate((select: HTMLSelectElement) => (select.value = "000456"));
+  await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
+  expect(asked).toEqual(Array(9).fill("000123"));
+  await expect(page.locator("#uploadStatus a")).toHaveAttribute("href", /\/dandiset\/000123\//);
+  await expect(page.locator("#dandisetId")).toBeEnabled();
+});
+
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {
   await stubArchive(page);
   await page.goto("/");
@@ -144,23 +205,7 @@ test("the completion link survives a look at the other pane, and retires with th
 
 test("the completion link retires when a different destination is picked", async ({ page }) => {
   await stubArchive(page);
-  // A second incoming dataset, so there is another destination to pick. Registered after the stub,
-  // so this listing takes precedence over its one-dataset one.
-  await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
-    route.fulfill({
-      json: {
-        count: 2,
-        next: null,
-        previous: null,
-        results: [
-          { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
-          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
-        ],
-      },
-    }),
-  );
-  await stubAdminCheck(page, "000456");
-  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+  await stubTwoDatasets(page);
 
   await page.goto("/");
   const destination = page.locator("#dandisetId");

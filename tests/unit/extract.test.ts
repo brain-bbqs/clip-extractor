@@ -55,7 +55,7 @@ describe("sidecarFileName", () => {
     expect(sidecarFileName(beh, "frame")).toBe("sub-mice_recording-20260810012356482_image.json");
   });
 
-  it("takes a desc entity when given one", () => {
+  it("takes an acq entity when given one", () => {
     expect(sidecarFileName(beh, "snippet", "overlay")).toBe("sub-mice_acq-overlay_recording-20260810012356482_video.json");
   });
 });

@@ -6,6 +6,7 @@ import {
   behFilename,
   behSidecarName,
   derivativesDirectory,
+  derivativesUri,
   parseSourceSubjectSession,
   recordingLabel,
   sourcedataDirectory,
@@ -53,7 +54,7 @@ describe("parseSourceSubjectSession", () => {
   });
 });
 
-describe("recordingLabel / dateLabel / timeLabel", () => {
+describe("recordingLabel", () => {
   it("is digits only, from the instant given", () => {
     expect(recordingLabel(new Date("2026-08-10T01:23:56.482Z"))).toBe("20260810012356482");
   });
@@ -150,6 +151,14 @@ describe("behFilename", () => {
 describe("behSidecarName", () => {
   it("mirrors behFilename with .json in place of the media extension", () => {
     expect(behSidecarName(knownBeh, { suffix: "video" })).toBe("sub-1_recording-20260810012356482_video.json");
+  });
+});
+
+describe("derivativesUri", () => {
+  it("names a file from the root of the derivative dataset it is in", () => {
+    expect(derivativesUri("derivatives/clip-extractor/sub-1/beh/sub-1_recording-1_video.mp4")).toBe(
+      "bids::sub-1/beh/sub-1_recording-1_video.mp4",
+    );
   });
 });
 
