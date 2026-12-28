@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "./fixtures";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
-import { listTar, serveFfmpegCore } from "./helpers";
+import { APP_VERSION, listTar, serveFfmpegCore } from "./helpers";
 
 // Golden-tree tests for what Save actually writes, in the `expected_output/` fixture style of
 // brain-bbqs/data-ingest-task-force's labs/kemere/tests: each live-test link is driven to a real
@@ -37,9 +37,6 @@ import { listTar, serveFfmpegCore } from "./helpers";
 
 const EXPECTED_ROOT = join(dirname(fileURLToPath(import.meta.url)), "expected_output");
 const UPDATE = !!process.env.UPDATE_EXPECTED;
-
-const APP_VERSION = (JSON.parse(readFileSync(join(EXPECTED_ROOT, "..", "..", "..", "package.json"), "utf8")) as { version: string })
-  .version;
 
 // Keys whose values MediaRecorder decides while synthesizing the mock source, not this app: it
 // honors a `mock_video=<n>` capture only approximately (30 frames of capture decode as 29), and picks

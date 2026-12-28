@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+#### 🐛 Bug Fix
+
+- Uploading into a dataset that already describes itself no longer changes anything its description says, and leaves the description files alone when there is nothing to add. ([#120](https://github.com/brain-bbqs/clip-extractor/pull/120))
+
 ## 1.9.1
 
 #### 🐛 Bug Fix
