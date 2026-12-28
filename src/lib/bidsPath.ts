@@ -17,9 +17,10 @@
 // folder per delivery, or entities of this app's own, would not be valid. The files sit directly in
 // `beh/`, where the shared label is what lists one delivery's files together.
 //
-// The `sourcedata` copy carries no such label. A known subject (the source video's own path named one)
-// makes it the one true copy of that recording, which re-delivering is expected to overwrite, not
-// duplicate; and `sub-unknown` says nothing that would tell two locally dropped files apart either.
+// The `sourcedata` copy carries no such label. A known subject (named by the source video's own
+// path or, failing that, by the visitor) makes it the one true copy of that recording, which
+// re-delivering is expected to overwrite, not duplicate; and `sub-unknown` says nothing that would tell
+// two locally dropped files apart either.
 //
 // A saved bundle's own filename carries none of this: no subject, no stamp, nothing BIDS defines.
 // It is a download rather than a file inside the tree it holds, and stops existing the moment it is
@@ -73,13 +74,27 @@ export function recordingLabel(now: Date): string {
   return now.toISOString().replace(/[^0-9]/g, "");
 }
 
+/** The label of the subject nobody named. */
+const UNKNOWN_SUBJECT = "unknown";
+
+/** The `sub-` label a subject ID typed by hand comes down to, or null when it names nobody: nothing
+ * legal is left of it, or it says `unknown`, which is how the files of an unnamed subject are already
+ * called. The prefix is optional in what is typed, since the names it ends up in carry it. */
+export function typedSubjectLabel(typed: string): string | null {
+  const label = bidsLabel(typed.trim().replace(/^sub-/i, ""), UNKNOWN_SUBJECT);
+  return label.toLowerCase() === UNKNOWN_SUBJECT ? null : label;
+}
+
 /** The subject/session/delivery entities every file of one delivery shares, derived from wherever
- * the source video's own path names a subject, falling back to `sub-unknown` so the tree this app
- * writes is always well-formed even for a video dropped straight from disk. */
-export function behEntities(now: Date, sourcePath: string | null): BehEntities {
+ * the source video's own path names a subject, then from the subject ID the visitor typed, falling
+ * back to `sub-unknown` so the tree this app writes is always well-formed even for a video dropped
+ * straight from disk. The path always wins: it says which subject the archive itself holds the
+ * recording under. */
+export function behEntities(now: Date, sourcePath: string | null, typedSubject = ""): BehEntities {
   const parsed = parseSourceSubjectSession(sourcePath);
+  const sub = parsed.sub ?? typedSubjectLabel(typedSubject);
   return {
-    sub: parsed.sub ? bidsLabel(parsed.sub, "unknown") : "unknown",
+    sub: sub ?? UNKNOWN_SUBJECT,
     ses: parsed.ses ? bidsLabel(parsed.ses, "") || null : null,
     recording: recordingLabel(now),
   };

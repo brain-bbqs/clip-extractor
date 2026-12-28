@@ -10,6 +10,7 @@ import {
   type ArchiveVideo,
 } from "../../src/lib/archives";
 import { listPublicDandisetIds } from "../../src/lib/embargoed";
+import { listArchiveSpecies } from "../../src/lib/species";
 
 // Whether EMBER still answers the way the browse pane reads it: the same bucket, the same API and
 // the same code the deployed site runs, against the live services. The unit and integration tests
@@ -89,5 +90,15 @@ describe("EMBER, as the browse pane reads it", () => {
     await resp.body?.cancel();
     expect(resp.status).toBe(206);
     expect(resp.headers.get("access-control-allow-origin")).toBeOneOf(["*", SITE_ORIGIN]);
+  });
+
+  // Not part of the archive's documented API, so the likeliest of these to go away; the page falls back
+  // on its own list when it does.
+  it("lets the site read the species its datasets use", async () => {
+    const resp = await fetch(`${cfg.api}/search/species/`, { headers: { Origin: SITE_ORIGIN } });
+    await resp.body?.cancel();
+    expect(resp.status).toBe(200);
+    expect(resp.headers.get("access-control-allow-origin")).toBeOneOf(["*", SITE_ORIGIN]);
+    expect((await listArchiveSpecies(cfg)).map((species) => species.latin)).toContain("Mus musculus");
   });
 });

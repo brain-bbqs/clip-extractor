@@ -11,6 +11,7 @@ import {
   recordingLabel,
   sourcedataDirectory,
   sourcedataOriginalFilename,
+  typedSubjectLabel,
   type BehEntities,
 } from "../../src/lib/bidsPath";
 
@@ -64,6 +65,24 @@ describe("recordingLabel", () => {
   });
 });
 
+describe("typedSubjectLabel", () => {
+  it.each([
+    ["M01", "M01"],
+    ["sub-M01", "M01"],
+    ["Sub-M01", "M01"],
+    ["  mouse 1 ", "mouse1"],
+    ["mo-use_1", "mouse1"],
+    ["Zoë", "Zoe"],
+  ])("reduces %j to %j", (typed, label) => {
+    expect(typedSubjectLabel(typed)).toBe(label);
+  });
+
+  // `unknown` is what the files of a subject nobody named are called, so typing it names nobody.
+  it.each(["", "   ", "sub-", "---", "sub-_", "unknown", "sub-Unknown"])("takes %j for no subject at all", (typed) => {
+    expect(typedSubjectLabel(typed)).toBeNull();
+  });
+});
+
 describe("behEntities", () => {
   it("takes sub/ses from the source path when it names one", () => {
     const e = behEntities(new Date("2026-08-10T01:23:56.482Z"), "sub-01/ses-02/beh/whatever.mp4");
@@ -80,6 +99,22 @@ describe("behEntities", () => {
       ses: null,
       recording: "20260810012356482",
     });
+  });
+
+  it("takes a typed subject for a path that names none, and files everything under it", () => {
+    const e = behEntities(new Date("2026-08-10T01:23:56.482Z"), null, "sub-mouse 1");
+    expect(e).toMatchObject({ sub: "mouse1", ses: null });
+    expect(derivativesDirectory(e)).toBe("derivatives/clip-extractor/sub-mouse1/beh");
+    expect(sourcedataDirectory(e)).toBe("sourcedata/rawbids/sub-mouse1/beh");
+    expect(behEntities(new Date(), "videos/mice.mp4", "M02")).toMatchObject({ sub: "M02" });
+  });
+
+  it("keeps the path's own subject over a typed one", () => {
+    expect(behEntities(new Date(), "sub-01/ses-02/beh/whatever.mp4", "M02")).toMatchObject({ sub: "01", ses: "02" });
+  });
+
+  it("falls back to sub-unknown for a typed value that names nobody", () => {
+    expect(behEntities(new Date(), null, "---")).toMatchObject({ sub: "unknown" });
   });
 });
 

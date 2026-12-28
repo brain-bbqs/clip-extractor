@@ -36,7 +36,7 @@ export const SOURCEDATA_DESCRIPTION_PATH = `sourcedata/${SOURCEDATA_RAWBIDS}/dat
 // (no `../../` needed: both sit right under the root), and the derivatives file's own `raw`, naming
 // its way back to sourcedata/rawbids/ relative from two levels down (`derivatives/clip-extractor/`),
 // the same way any other BIDS-relative path in this app is written.
-const DERIVATIVES_DIRECTORY = `derivatives/${DERIVATIVES_PIPELINE}`;
+export const DERIVATIVES_DIRECTORY = `derivatives/${DERIVATIVES_PIPELINE}`;
 const SOURCEDATA_DIRECTORY = `sourcedata/${SOURCEDATA_RAWBIDS}`;
 const SOURCEDATA_DIRECTORY_FROM_DERIVATIVES = `../../${SOURCEDATA_DIRECTORY}`;
 

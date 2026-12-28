@@ -117,7 +117,8 @@ fails it too. It confirms that:
 - the bucket lists dataset manifests;
 - the API lists the public datasets, and the bucket holds some of them;
 - a public dataset's file list names the bucket, and one of its videos answers a cross-origin range
-  request.
+  request;
+- the API lists the species its datasets use, which the subject's species field suggests.
 
 ## Expected console noise
 

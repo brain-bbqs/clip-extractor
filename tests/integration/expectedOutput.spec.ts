@@ -21,7 +21,8 @@ import { APP_VERSION, listTar, serveFfmpegCore } from "./helpers";
 // the fixtures stay stable run to run:
 //   recording-TIMESTAMP: the delivery's own stamp, taken from the clock
 //   MD5-CHECKSUM / SHA256-CHECKSUM / DANDI-ETAG-CHECKSUM: digests of MediaRecorder-made bytes
-//   APP-VERSION: the package.json version, bumped every release
+//   APP-VERSION: the package.json version, bumped every release, where a `Version` key holds it (and not
+//     where it happens to read the same as another version, as 1.10.0 did as BIDS's)
 //   MEDIARECORDER-DEPENDENT: duration/frame-rate/frame-count of the synthesized source, which
 //     MediaRecorder decides (30 frames of capture can decode as 29; see save.spec.ts)
 // Everything else (every path, every key, every other value) is compared verbatim.
@@ -57,7 +58,6 @@ function normalizeText(text: string): string {
       .replace(/\b[0-9a-f]{32}-\d+\b/g, "DANDI-ETAG-CHECKSUM")
       .replace(/\b[0-9a-f]{64}\b/g, "SHA256-CHECKSUM")
       .replace(/\b[0-9a-f]{32}\b/g, "MD5-CHECKSUM")
-      .replaceAll(APP_VERSION, "APP-VERSION")
   );
 }
 
@@ -67,6 +67,7 @@ function normalizeJson(value: unknown, describesSource: boolean, key?: string): 
   if (key !== undefined && typeof value === "number") {
     if (RATE_DEPENDENT_KEYS.has(key) || (describesSource && SOURCE_ONLY_DEPENDENT_KEYS.has(key))) return "MEDIARECORDER-DEPENDENT";
   }
+  if (key === "Version" && value === APP_VERSION) return "APP-VERSION";
   if (typeof value === "string") return normalizeText(value);
   if (Array.isArray(value)) return value.map((item) => normalizeJson(item, describesSource));
   if (value !== null && typeof value === "object") {
