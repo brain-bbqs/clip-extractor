@@ -41,6 +41,23 @@ async function stubExisting(page: Page, files: Record<string, string>, subjects:
   });
 }
 
+// Asked for as soon as a subject field is used, signed in or not, so no test here reaches the archive.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/search/species/", (route) =>
+    route.fulfill({ json: { results: ["Mus musculus - House mouse", "Mustela putorius furo - Domestic ferret", "Unidentified"] } }),
+  );
+});
+
+test("the species suggested are the page's own and then the archive's others", async ({ page }) => {
+  await page.goto("/");
+  await describeFrame(page);
+  await expect(page.locator("#speciesNames option")).toHaveCount(6);
+  await page.locator("#subjectId").fill("M01");
+  await expect(page.locator("#speciesNames option")).toHaveCount(7);
+  await expect(page.locator("#speciesNames option").last()).toHaveAttribute("value", "Mustela putorius furo");
+  await expect(page.locator("#speciesNames option").last()).toHaveText("Domestic ferret");
+});
+
 test("an export with the subject filled in names its files after it and lists it in the participants table", async ({ page }) => {
   await page.goto("/");
   await describeFrame(page);

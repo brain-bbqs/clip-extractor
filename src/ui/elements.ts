@@ -108,6 +108,7 @@ export function getElements() {
     subjectSpeciesLocked: required<HTMLSpanElement>("subjectSpeciesLocked"),
     subjectSex: required<HTMLSelectElement>("subjectSex"),
     subjectSpecies: required<HTMLInputElement>("subjectSpecies"),
+    speciesNames: required<HTMLDataListElement>("speciesNames"),
     uploadOriginalRow: required<HTMLLabelElement>("uploadOriginalRow"),
     uploadOriginal: required<HTMLInputElement>("uploadOriginal"),
     blurOriginalNote: required<HTMLParagraphElement>("blurOriginalNote"),

@@ -1,5 +1,6 @@
 import type { ClipExtractorElements } from "./elements";
 import { parseSourceSubjectSession, typedSubjectLabel } from "../lib/bidsPath";
+import type { Species } from "../lib/species";
 import { SEX_LEVELS, type ParticipantDetails, type Sex } from "../lib/participants";
 
 // Who the selection shows: the delivery card's three optional fields for the subject's ID, sex and
@@ -13,6 +14,8 @@ export interface SubjectFieldsHost {
   sourcePath: () => string | null;
   /** True while a delivery is running, which holds the fields still: it names its files after them. */
   busy: () => boolean;
+  /** Reads the species the archive's datasets use, to suggest beside the ones in the markup. */
+  archiveSpecies: () => Promise<Species[]>;
   /** Called whenever one of the fields is edited. */
   changed: () => void;
 }
@@ -29,7 +32,7 @@ export interface SubjectFields {
   clear: () => void;
 }
 
-const FROM_ARCHIVE = "Read from the video's path on EMBER, so it cannot be changed here.";
+const FROM_ARCHIVE = "Set by the video's path on EMBER, so it cannot be changed here.";
 const NO_SUBJECT = "Needs a subject ID first.";
 
 /** Puts the warning sign beside a field's name while the field cannot be set, with the reason on hover,
@@ -70,6 +73,22 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
     els.subjectNote.hidden = els.subjectNote.textContent === "";
   }
 
+  /** Adds the archive's species to the suggestions, under the ones already there. Asked for the first
+   * time one of the fields is used, and again on the next use if that failed: the list in the markup is
+   * what there is until then. */
+  let speciesAsked = false;
+  async function suggestArchiveSpecies(): Promise<void> {
+    if (speciesAsked) return;
+    speciesAsked = true;
+    try {
+      const listed = new Set(Array.from(els.speciesNames.options, (option) => option.value.toLowerCase()));
+      const added = (await host.archiveSpecies()).filter(({ latin }) => !listed.has(latin.toLowerCase()));
+      els.speciesNames.append(...added.map(({ latin, common }) => new Option(common, latin)));
+    } catch {
+      speciesAsked = false;
+    }
+  }
+
   function render(): void {
     const fromPath = pathSubject();
     // Read-only is also what says that the ID on screen is a path's own, and so goes when that video
@@ -93,6 +112,7 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
   }
 
   for (const field of [els.subjectId, els.subjectSex, els.subjectSpecies]) field.addEventListener("input", host.changed);
+  for (const field of [els.subjectId, els.subjectSpecies]) field.addEventListener("focus", () => void suggestArchiveSpecies());
 
   return { typedId: () => els.subjectId.value, details, render, clear };
 }

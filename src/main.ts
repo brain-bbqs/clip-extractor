@@ -56,6 +56,7 @@ import { tarGzip, type BundleEntry } from "./lib/bundle";
 import { PHASE_LABEL, uploadAsset } from "./lib/upload";
 import { readDatasetLayout, readExistingDatasetDescriptions, readExistingText } from "./lib/datasetDescription";
 import { readExistingParticipants } from "./lib/participants";
+import { listArchiveSpecies } from "./lib/species";
 import { friendlyError } from "./lib/errors";
 import { createSelectionAssembler, type DeliverableFile } from "./ui/selectionAssembler";
 import { createTimelineControls } from "./ui/timelineControls";
@@ -1466,6 +1467,12 @@ els.selectionDescription.addEventListener("input", () => {
 const subjectFields = createSubjectFields(els, {
   sourcePath: () => state.sourceArchive?.path ?? null,
   busy: () => deliveryBusy,
+  // A live smoketest stands in for the archive, so it has none to ask.
+  archiveSpecies: async () => {
+    if (testInjection) return [];
+    await ensureFreshOAuth();
+    return listArchiveSpecies(currentConfig());
+  },
   changed: () => {
     clearDeliveryOutcomes();
     updateDeliveryGate();

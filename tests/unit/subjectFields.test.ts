@@ -3,12 +3,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readIndexHtml } from "@brain-bbqs/test-utils/vitest";
 import { getElements, type ClipExtractorElements } from "../../src/ui/elements";
+import type { Species } from "../../src/lib/species";
 import { createSubjectFields, type SubjectFields } from "../../src/ui/subjectFields";
 
 let els: ClipExtractorElements;
 let fields: SubjectFields;
 let page: { sourcePath: string | null; busy: boolean };
 const changed = vi.fn<() => void>();
+const archiveSpecies = vi.fn<() => Promise<Species[]>>();
 
 beforeEach(() => {
   document.body.innerHTML = new DOMParser().parseFromString(readIndexHtml(), "text/html").body.innerHTML;
@@ -16,7 +18,9 @@ beforeEach(() => {
   page = { sourcePath: null, busy: false };
   changed.mockReset();
   changed.mockImplementation(() => fields.render());
-  fields = createSubjectFields(els, { sourcePath: () => page.sourcePath, busy: () => page.busy, changed });
+  archiveSpecies.mockReset();
+  archiveSpecies.mockResolvedValue([]);
+  fields = createSubjectFields(els, { sourcePath: () => page.sourcePath, busy: () => page.busy, archiveSpecies, changed });
   fields.render();
 });
 
@@ -62,7 +66,7 @@ describe("the subject fields", () => {
     expect(signs()).toEqual([null, null, null]);
     page.sourcePath = "sub-01/ses-02/mice.mp4";
     fields.render();
-    expect(signs()).toEqual(["Read from the video's path on EMBER, so it cannot be changed here.", null, null]);
+    expect(signs()).toEqual(["Set by the video's path on EMBER, so it cannot be changed here.", null, null]);
     expect(els.subjectIdLocked.getAttribute("aria-label")).toBe(els.subjectIdLocked.title);
     page.sourcePath = null;
     fields.render();
@@ -96,6 +100,37 @@ describe("the subject fields", () => {
     type(els.subjectSpecies, "Mus musculus");
     fields.clear();
     expect([els.subjectId.value, els.subjectSex.value, els.subjectSpecies.value]).toEqual(["", "", ""]);
+  });
+});
+
+describe("the species suggested", () => {
+  const FALLBACK = ["Mus musculus", "Rattus norvegicus", "Homo sapiens", "Macaca mulatta", "Danio rerio", "Drosophila melanogaster"];
+  const suggested = (): string[] => Array.from(els.speciesNames.options, (option) => option.value);
+  const use = (field: HTMLElement): boolean => field.dispatchEvent(new Event("focus"));
+
+  it("gain the archive's own the first time a field is used, without repeating any", async () => {
+    archiveSpecies.mockResolvedValue([
+      { latin: "mus musculus", common: "House mouse" },
+      { latin: "Mustela putorius furo", common: "Domestic ferret" },
+    ]);
+    expect(suggested()).toEqual(FALLBACK);
+    expect(archiveSpecies).not.toHaveBeenCalled();
+    use(els.subjectId);
+    await vi.waitFor(() => expect(suggested()).toEqual([...FALLBACK, "Mustela putorius furo"]));
+    expect(els.speciesNames.options[FALLBACK.length].label).toBe("Domestic ferret");
+    use(els.subjectSpecies);
+    expect(archiveSpecies).toHaveBeenCalledTimes(1);
+  });
+
+  it("stay the page's own while the archive does not answer, which is asked again on the next use", async () => {
+    archiveSpecies.mockRejectedValueOnce(new Error("down"));
+    use(els.subjectId);
+    await vi.waitFor(() => expect(archiveSpecies).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(suggested()).toEqual(FALLBACK);
+    archiveSpecies.mockResolvedValue([{ latin: "Callithrix jacchus", common: "" }]);
+    use(els.subjectSpecies);
+    await vi.waitFor(() => expect(suggested()).toEqual([...FALLBACK, "Callithrix jacchus"]));
   });
 });
 
