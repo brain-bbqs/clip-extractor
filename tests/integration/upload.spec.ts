@@ -131,6 +131,26 @@ test("an upload asks about the layout again, and sends nothing if the dataset ha
   expect(archive.registered).toEqual([]);
 });
 
+for (const [when, answer] of [
+  ["turns out to be flagged", { json: { name: "Test Lab", description: "Gait recordings. CONTAINS HUMAN SUBJECTS." } }],
+  ["cannot be read", { status: 500, body: "" }],
+] as const) {
+  test(`an upload asks about human subjects again, and sends nothing if the description ${when}`, async ({ page }) => {
+    const { registered, uploaded } = await stubArchive(page);
+    await page.goto("/");
+    await loadRecordedVideo(page, "mice.webm");
+    await page.locator('#modeSeg button[data-mode="frame"]').click();
+    await page.locator("#selectionDescription").fill("The picker had nothing to warn about.");
+    await expect(page.locator("#btnUpload")).toBeEnabled();
+    await page.route("**/dandisets/000123/versions/draft/", (route) => route.fulfill(answer));
+    await page.locator("#btnUpload").click();
+    await expect(page.locator("#uploadStatus")).toContainText("Upload failed");
+    await expect(page.locator("#humanSubjectsUnconfirmed")).toBeVisible({ visible: "json" in answer });
+    expect(registered).toEqual([]);
+    expect(uploaded).toEqual([]);
+  });
+}
+
 test("an upload to a BIDS dataset keeps what its own files say", async ({ page }) => {
   const { registered, uploaded } = await stubArchive(page, {
     contents: {

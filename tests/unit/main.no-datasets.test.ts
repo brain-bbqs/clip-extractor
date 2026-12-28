@@ -17,4 +17,5 @@ it("tells an account that owns nothing how to get somewhere to upload to", async
   await vi.waitFor(() => expect(el("dandisetMessage").textContent).toContain("You do not own any dataset on EMBER yet. Create one there"));
   expect(el("dandisetId").hidden).toBe(true);
   expect(el("dandisetSingle").hidden).toBe(true);
+  expect(el("dandisetPublicNote").hidden).toBe(true);
 });

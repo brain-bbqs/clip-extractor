@@ -1781,6 +1781,7 @@ async function runUpload(): Promise<void> {
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
         // Asked again even though the picker did: the answer there can be old by now, or missing.
         if ((await readDatasetLayout(cfg)) === "other") throw new Error(NOT_BIDS);
+        await destination.requireHumanSubjectsConfirmed(cfg);
         // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
         // account here if the header's own lookup has not landed (or was never made) yet.
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));

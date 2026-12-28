@@ -87,6 +87,7 @@ describe("main.ts, picking a different upload destination", () => {
     expect(select.value).toBe("");
     expect(el("uploadPane").hidden).toBe(false);
     expect(el("viewDatasetLink").hidden).toBe(true);
+    expect(el("dandisetPublicNote").hidden).toBe(true);
     expect(DATASETS.map((d) => draftReads(d.identifier))).toEqual([0, 0, 0, 0]);
   });
 

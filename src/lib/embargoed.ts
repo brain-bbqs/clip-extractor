@@ -87,7 +87,8 @@ export async function listOwnedDandisets(cfg: ArchiveConfig): Promise<OwnedDandi
   return (resp?.results ?? []).map((d) => ({
     identifier: d.identifier,
     title: listedTitle(d),
-    embargoed: d.embargo_status === "EMBARGOED",
+    // One that is being released (UNEMBARGOING) is not public yet either.
+    embargoed: d.embargo_status !== "OPEN",
   }));
 }
 

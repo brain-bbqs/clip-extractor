@@ -90,6 +90,8 @@ export interface Destination {
   humanSubjectsFlagged: () => boolean;
   /** True while that dataset's warning has not been confirmed for this session. */
   humanSubjectsUnconfirmed: () => boolean;
+  /** Rejects when an upload to that dataset has to wait for the human-subjects notice to be confirmed. */
+  requireHumanSubjectsConfirmed: (cfg: ArchiveConfig) => Promise<void>;
   /** Whether the picked dataset's layout lets a clip be added to it. */
   destinationLayout: () => DestinationLayout;
   renderHumanSubjectsBanner: () => void;
@@ -399,10 +401,8 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
 
   /**
    * Re-resolves whether the selected dataset needs the gate, by reading the marker phrase out of its
-   * draft description. While the fetch is in flight the banner is hidden and the gate open; if the
-   * fetch fails the gate deliberately stays open too (the marker is a best-effort convention, and
-   * holding every upload on a transient metadata hiccup would be worse) with a warning left in the
-   * console.
+   * draft description. The gate is open while the fetch is in flight, and stays open if it fails, with a
+   * warning left in the console: `requireHumanSubjectsConfirmed` asks again before anything is sent.
    */
   async function refreshHumanSubjectsGate(): Promise<void> {
     const seq = ++humanSubjectsRefreshSeq;
@@ -427,6 +427,19 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
       host.log(`Could not check the selected dataset for human-subjects data: ${errorMessage(e)}`, "warn");
     }
     renderHumanSubjectsBanner();
+  }
+
+  /** Asks the archive once more, as an upload to `cfg`'s dataset starts, and stops it if the dataset is
+   * flagged and not confirmed, or if that cannot be told. By then the picker's own answer can be old, or
+   * may never have come, and what lands in a public dataset cannot be taken back. */
+  async function requireHumanSubjectsConfirmed(cfg: ArchiveConfig): Promise<void> {
+    if (!containsHumanSubjects(await fetchDraftMetadata(cfg))) return;
+    // The gate only holds a dataset it has been told is flagged. The picker is still while an upload
+    // runs, so this is the dataset on screen.
+    humanSubjectsRequired = true;
+    humanSubjectsGate.render(cfg.dandisetId, true);
+    if (!humanSubjectsGate.isBlocking(cfg.dandisetId)) return;
+    throw new Error("this dataset is flagged as holding human subjects. Confirm the notice above first.");
   }
 
   // ---- What the rest of the page reads and stores ----
@@ -458,6 +471,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     settingsToSave,
     humanSubjectsFlagged,
     humanSubjectsUnconfirmed,
+    requireHumanSubjectsConfirmed,
     destinationLayout: () => layout,
     renderHumanSubjectsBanner,
   };

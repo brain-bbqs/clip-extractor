@@ -107,6 +107,7 @@ describe("listOwnedDandisets", () => {
               most_recent_published_version: { name: "Mice at play" },
               embargo_status: "OPEN",
             },
+            { identifier: "000003", draft_version: { name: "Being released" }, embargo_status: "UNEMBARGOING" },
           ],
         }),
       ),
@@ -115,6 +116,7 @@ describe("listOwnedDandisets", () => {
     expect(await listOwnedDandisets(cfg)).toEqual([
       { identifier: "000002", title: "Incoming: Zebra Lab", embargoed: true },
       { identifier: "000001", title: "Mice at play", embargoed: false },
+      { identifier: "000003", title: "Being released", embargoed: true },
     ]);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://api.example.org/api/dandisets/?user=me&embargoed=true&page_size=1000",
