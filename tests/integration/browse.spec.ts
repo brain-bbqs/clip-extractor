@@ -1,3 +1,4 @@
+import type { Route } from "@playwright/test";
 import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, recordClipBytes } from "./helpers";
 
@@ -292,33 +293,68 @@ test("a linked video EMBER will not describe still opens, says so, and keeps its
   expect(new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
 });
 
-test("a local file opened while a link is still being looked up is left alone, and so is the address", async ({ page }) => {
-  await stubBucket(page);
-  let answer = (): void => {};
-  const asked = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(LINKED_INFO, async (route) => {
-    await asked;
-    await route.fulfill({ json: { path: "sub-1/mice.mp4", blob: null } });
-  });
-  await page.route(LINKED_LISTING, (route) => route.fulfill({ json: LISTED }));
-  let posesAsked = 0;
-  await page.route("https://poses.test/**", (route) => {
-    posesAsked++;
-    return route.fulfill({ status: 404, body: "" });
-  });
-  await page.goto(`${LINKED_ADDRESS}&pose=${encodeURIComponent("https://poses.test/labels.slp")}`);
-  await expect(page.locator("#stageBusyLabel")).toHaveText("Asking EMBER about this video…");
+for (const [when, held, status] of [
+  ["still being looked up", LINKED_LISTING, 200],
+  ["about to open", `${API}/assets/asset-000265-0/download/`, 200],
+  ["about to be refused", `${API}/assets/asset-000265-0/download/`, 403],
+] as const) {
+  test(`a local file opened while a link is ${when} is left alone, and so is the address`, async ({ page }) => {
+    await stubBucket(page);
+    await page.goto("/");
+    const clip = await recordClipBytes(page);
+    let answer = (): void => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    const answers: [string, Parameters<Route["fulfill"]>[0]][] = [
+      [LINKED_INFO, { json: { path: "sub-1/mice.mp4", blob: null } }],
+      [LINKED_LISTING, { json: LISTED }],
+      [`${API}/assets/asset-000265-0/download/`, status === 200 ? { contentType: "video/webm", body: clip } : { status, body: "" }],
+    ];
+    let asked = false;
+    for (const [address, response] of answers) {
+      await page.route(address, async (route) => {
+        if (address === held) {
+          asked = true;
+          await waiting;
+        }
+        await route.fulfill(response);
+      });
+    }
+    let posesAsked = 0;
+    await page.route("https://poses.test/**", (route) => {
+      posesAsked++;
+      return route.fulfill({ status: 404, body: "" });
+    });
+    await page.goto(`${LINKED_ADDRESS}&description=rears&overlay=0&pose=${encodeURIComponent("https://poses.test/labels.slp")}`);
+    await expect.poll(() => asked).toBe(true);
+    await expect(page.locator("#stageBusyLabel")).toHaveText(held === LINKED_LISTING ? /^Asking EMBER/ : "Loading mice.mp4…");
 
-  await loadRecordedVideo(page, "local.webm");
-  await expect.poll(() => new URL(page.url()).search).toBe("");
-  const answered = page.waitForResponse(LINKED_LISTING);
-  answer();
-  await answered;
-  // Past the coalesced write of the address, which is the last thing that could bring the link back.
-  await page.waitForTimeout(700);
-  await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
-  expect(new URL(page.url()).search).toBe("");
-  expect(posesAsked).toBe(0);
+    await loadRecordedVideo(page, "local.webm");
+    await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
+    await expect(page.locator("#inVal")).not.toHaveValue("");
+    const marks = await page.locator("#inVal").inputValue();
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+    const answered = page.waitForResponse(held);
+    answer();
+    await answered;
+    // Long enough for the link's video to have opened, had it been going to, and for the coalesced
+    // write of the address, which is the last thing that could bring the link back.
+    await page.waitForTimeout(1500);
+    await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
+    await expect(page.locator("#inVal")).toHaveValue(marks);
+    expect(marks).not.toBe("4");
+    await expect(page.locator("#selectionDescription")).toHaveValue("");
+    expect(new URL(page.url()).search).toBe("");
+    expect(posesAsked).toBe(0);
+  });
+}
+
+test("a link held across a sign-in is back in the address before its video has opened", async ({ page }) => {
+  await stubBucket(page);
+  await page.route(LINKED_INFO, () => {}); // Never answered.
+  await page.addInitScript((search) => sessionStorage.setItem("clip-extractor.url-state.v1", search), LINKED_ADDRESS.slice(1));
+  await page.goto("/");
+  await expect.poll(() => new URL(page.url()).searchParams.get("dandiset")).toBe("000265");
+  await expect(page.locator("#stageBusyLabel")).toHaveText(/^Asking EMBER/);
 });
 
 test("a link refused to a signed-out visitor is still there once they have signed in", async ({ page }) => {
