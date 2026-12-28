@@ -19,7 +19,7 @@ describe("main.ts boot with ?sandbox over a production sign-in", () => {
     expect(el("oauthSigninBtn").hidden).toBe(false);
     expect(el("oauthSignedIn").hidden).toBe(true);
     expect(el("deliverToggleRow").hidden).toBe(true);
-    expect(el("dandisetMessage").textContent).toBe("Please sign in to see your incoming datasets.");
+    expect(el("dandisetMessage").textContent).toBe("Please sign in to see your datasets.");
   });
 
   it("sends the production token nowhere and leaves it stored", () => {

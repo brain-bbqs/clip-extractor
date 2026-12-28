@@ -45,7 +45,7 @@ describe("main.ts boot, signed out", () => {
 
   it("offers no upload destination and no delivery toggle", () => {
     expect(el("deliverToggleRow").hidden).toBe(true);
-    expect(el("dandisetMessage").textContent).toBe("Please sign in to see your incoming datasets.");
+    expect(el("dandisetMessage").textContent).toBe("Please sign in to see your datasets.");
     expect(el<HTMLButtonElement>("btnDownload").disabled).toBe(true);
   });
 

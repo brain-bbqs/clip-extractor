@@ -37,7 +37,8 @@ forEachViewport(test, "Main page - signed in, with an upload destination to pick
   await expect(page.locator("#stageBusy")).toBeHidden();
   await expect(page.locator("#oauthSignedIn")).toBeVisible();
   await expect(page.locator("#dandisetId")).toBeVisible();
-  await expect(page.locator("#dandisetId option")).toHaveCount(2);
+  await expect(page.locator("#dandisetId option")).toHaveCount(3);
+  await page.locator("#dandisetId").selectOption("214000");
   await expect(page.locator("#btnUpload")).toBeEnabled();
   await expectNoHorizontalOverflow(page);
   await argosScreenshot(page, `signed in [${viewport.name}]`);

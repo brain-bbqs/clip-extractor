@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.8.1
+## 1.9.1
 
 #### 🐛 Bug Fix
 
 - The blur tool is no longer offered for a video opened from EMBER, whose unblurred original is there already; it stays for files on your computer and links to other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
+
+## 1.9.0
+
+#### 🚀 Enhancement
+
+- Clips can now be uploaded to any dataset you own, embargoed or public, not only to the BBQS "Incoming" ones; with several to choose from, you pick the dataset yourself the first time. ([#128](https://github.com/brain-bbqs/clip-extractor/pull/128))
 
 ## 1.8.0
 

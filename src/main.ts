@@ -1314,7 +1314,7 @@ bindDropzone(els.slpDropzone, {
 // EMBER sign-in + upload destination (mirrors bbqs-uploader)
 // ============================================================
 // Sign-in, the destination picker and the human-subjects gate are wired up in ui/destination.ts,
-// which holds the tokens, the signed-in account and the list of incoming datasets. What it needs
+// which holds the tokens, the signed-in account and the list of its datasets. What it needs
 // from the rest of the page is below; what the rest of the page stores for it is in loadSettings and
 // saveSettings, which keep the whole page's settings under one key.
 
@@ -1418,7 +1418,7 @@ function setDeliveryMode(mode: DeliveryMode): void {
 
 /** Shows the side the visitor last picked, including across a refresh, which is why the choice is
  * persisted rather than kept in memory. With no choice on record, Upload leads whenever it is
- * actually usable (signed in, with at least one incoming dataset) and Download leads otherwise,
+ * actually usable (signed in, with at least one dataset) and Download leads otherwise,
  * since there would be nowhere to upload to.
  *
  * Signing out forces Download without touching the stored choice: the toggle is off screen then
@@ -1570,12 +1570,11 @@ function destinationBlock(dandisetId: string, layout: DestinationLayout, unconfi
 /** The refusal of an upload to a dataset laid out some other way, as the line under the picker words it. */
 const NOT_BIDS = "this dataset is not laid out as BIDS, and clips can only be added to a BIDS dataset or an empty one.";
 
-// Enablement, the embargo and layout warnings, and both panes' copy, all derived from the current video,
+// Enablement, the note about a public dataset, the layout warning, and both panes' copy, all derived from the current video,
 // selection, selector mode, and destination.
 function updateDeliveryGate(): void {
   const cfg = currentConfig();
   const hasVideo = state.backend !== null;
-  const notEmbargoed = cfg.embargoed === false;
   const kind = selectionKind(state.mode);
   const selected = hasSelection();
   // Required on both routes: a clip nobody described is one nobody can act on once it is in the
@@ -1583,10 +1582,10 @@ function updateDeliveryGate(): void {
   const described = els.selectionDescription.value.trim() !== "";
   const unconfirmed = humanSubjectsUnconfirmed();
   const layout = destinationLayout();
-  els.dandisetEmbargoError.hidden = !notEmbargoed;
+  els.dandisetPublicNote.hidden = cfg.embargoed !== false;
   els.dandisetLayoutError.hidden = layout !== "other";
   els.btnDownload.disabled = deliveryBusy || !hasVideo || !selected || !described;
-  const destinationReady = !!cfg.dandisetId && !notEmbargoed && layout === "ok" && !unconfirmed;
+  const destinationReady = !!cfg.dandisetId && layout === "ok" && !unconfirmed;
   els.btnUpload.disabled = deliveryBusy || !hasVideo || !selected || !described || !destinationReady;
   els.btnUpload.hidden = uploadSubmitted;
   updateStopButtons();
@@ -1783,8 +1782,8 @@ async function runUpload(): Promise<void> {
   let registered = 0;
   // Everything goes to the dataset that was picked as Upload was pressed. Only the token is read afresh,
   // since a long upload can outlive one.
-  const { dandisetId, embargoed } = currentConfig();
-  const target = (): ArchiveConfig => ({ ...currentConfig(), dandisetId, embargoed });
+  const { dandisetId } = currentConfig();
+  const target = (): ArchiveConfig => ({ ...currentConfig(), dandisetId });
   try {
     const { directories } = await assembleSelection({
       backend,
@@ -1797,6 +1796,7 @@ async function runUpload(): Promise<void> {
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
         // Asked again even though the picker did: the answer there can be old by now, or missing.
         if ((await readDatasetLayout(cfg)) === "other") throw new Error(NOT_BIDS);
+        await destination.requireHumanSubjectsConfirmed(cfg);
         // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
         // account here if the header's own lookup has not landed (or was never made) yet.
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
