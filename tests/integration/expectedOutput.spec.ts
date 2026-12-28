@@ -19,7 +19,7 @@ import { listTar, serveFfmpegCore } from "./helpers";
 // an encoded snippet, which is opened and held to its own sidecar's codec string and frame count. The pieces of the
 // output this app does not decide are normalized to spelled-out placeholders before comparing, so
 // the fixtures stay stable run to run:
-//   recording-TIMESTAMP / date-DATE / time-TIME: the delivery's own stamp, taken from the clock
+//   recording-TIMESTAMP: the delivery's own stamp, taken from the clock
 //   MD5-CHECKSUM / SHA256-CHECKSUM / DANDI-ETAG-CHECKSUM: digests of MediaRecorder-made bytes
 //   APP-VERSION: the package.json version, bumped every release
 //   MEDIARECORDER-DEPENDENT: duration/frame-rate/frame-count of the synthesized source, which
@@ -56,8 +56,6 @@ function normalizeText(text: string): string {
   return (
     text
       .replace(/recording-\d{17}/g, "recording-TIMESTAMP")
-      .replace(/date-\d{8}/g, "date-DATE")
-      .replace(/time-\d{6}/g, "time-TIME")
       // Longest first, so an etag is never half-eaten as an MD5 and a SHA-256 never as two MD5s.
       .replace(/\b[0-9a-f]{32}-\d+\b/g, "DANDI-ETAG-CHECKSUM")
       .replace(/\b[0-9a-f]{64}\b/g, "SHA256-CHECKSUM")

@@ -1,5 +1,5 @@
 import { stubTaskForceCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // Drives a real upload against a stubbed archive, to pin down the asset paths every file actually
@@ -9,10 +9,28 @@ import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
 // No archive path names this video (it was dropped locally), so its subject entity falls back to
 // `sub-unknown`; see lib/bidsPath.ts's behEntities. The recording entity is stamped from the
-// upload's own instant, so only its shape (17 digits) is pinned down here; it names both this
-// delivery's own directory under derivatives/ and every filename inside it (see lib/bidsPath.ts's
-// derivativesDirectory), which the backreference below holds to the same value.
+// upload's own instant, so only its shape (17 digits) is pinned down here.
 const RECORDING = "\\d{17}";
+
+/** Gives the stubbed account a second incoming dataset to pick, 000456. */
+async function stubTwoDatasets(page: Page): Promise<void> {
+  // Registered after the stub, so this listing takes precedence over its one-dataset one.
+  await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
+    route.fulfill({
+      json: {
+        count: 2,
+        next: null,
+        previous: null,
+        results: [
+          { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
+        ],
+      },
+    }),
+  );
+  await stubTaskForceCheck(page, "000456");
+  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+}
 
 test("an upload registers the extract, the original and a matching sidecar", async ({ page }) => {
   const { registered, uploaded } = await stubArchive(page);
@@ -31,41 +49,35 @@ test("an upload registers the extract, the original and a matching sidecar", asy
   const status = page.locator("#uploadStatus");
   await expect(status).toContainText("Upload complete", { timeout: 60_000 });
 
-  expect(registered).toHaveLength(7);
-  // The extract goes up first, then the original (with its own technical sidecar, since it's a real
-  // source file and not one this app produced) mirroring the same subject under
-  // `sourcedata/rawbids/`, then the extract's own sidecar, then all three `dataset_description.json`
-  // files this delivery's tool identity belongs in.
-  const [
-    imagePath,
-    originalPath,
-    originalSidecarPath,
-    sidecarPath,
-    rootDescriptionPath,
-    derivativesDescriptionPath,
-    sourcedataDescriptionPath,
-  ] = registered;
-  expect(imagePath).toMatch(
-    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-(${RECORDING})/sub-unknown_recording-\\1_image\\.png$`),
-  );
+  expect(registered).toHaveLength(9);
+  // What makes the destination a BIDS dataset goes up first, so an upload stopped partway leaves one: the
+  // three `dataset_description.json` files, and the `.bidsignore` of the two datasets that hold media.
+  // Then the extract, the original (with its own technical sidecar, since it's a real source file and
+  // not one this app produced) mirroring the same subject under `sourcedata/rawbids/`, and the
+  // extract's own sidecar.
+  expect(registered.slice(0, 5)).toEqual([
+    "dataset_description.json",
+    "derivatives/clip-extractor/dataset_description.json",
+    "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
+  ]);
+  const [imagePath, originalPath, originalSidecarPath, sidecarPath] = registered.slice(5);
+  expect(imagePath).toMatch(new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/sub-unknown_recording-${RECORDING}_image\\.png$`));
   expect(originalPath).toBe("sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.webm");
   expect(originalSidecarPath).toBe("sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.json");
   expect(sidecarPath).toBe(imagePath.replace(/\.png$/, ".json"));
-  expect(rootDescriptionPath).toBe("dataset_description.json");
-  expect(derivativesDescriptionPath).toBe("derivatives/clip-extractor/dataset_description.json");
-  expect(sourcedataDescriptionPath).toBe("sourcedata/rawbids/dataset_description.json");
 
-  // The uploaded bytes line up 1:1 with `registered`, so the extract's own sidecar is the second JSON
-  // blob sent up, not the first: the original's technical sidecar goes up ahead of it.
+  // The uploaded bytes line up 1:1 with `registered`: the three descriptions, then the two sidecars.
   const jsonBodies = uploaded.map((part) => part.toString()).filter((body) => body.startsWith("{"));
-  const originalSidecar = JSON.parse(jsonBodies[0]) as Record<string, unknown>;
+  const originalSidecar = JSON.parse(jsonBodies[3]) as Record<string, unknown>;
   expect(originalSidecar.Description).toBe("The source video this selection was clipped from.");
   expect(originalSidecar.GeneratedBy).toBeUndefined();
 
   // The sidecar that actually went up carries the description written for this selection and the
   // standard BEP047 technical keys; no nested, app-specific record, and no GeneratedBy either: that
   // already lives in the dataset_description.json files below.
-  const sidecar = JSON.parse(jsonBodies[1]) as Record<string, unknown>;
+  const sidecar = JSON.parse(jsonBodies[4]) as Record<string, unknown>;
   expect(sidecar.Description).toBe("Frame 5 is where the two tracks swap identities.");
   expect(sidecar).not.toHaveProperty("GeneratedBy");
   expect(sidecar).not.toHaveProperty("clip-extractor");
@@ -73,14 +85,14 @@ test("an upload registers the extract, the original and a matching sidecar", asy
   // All three `dataset_description.json` files credit the signed-in account too, not just the
   // sidecar's own `uploaded_by`: a minimal `Authors` entry, the archive username rather than a real
   // name nobody typed in.
-  const rootDescription = JSON.parse(jsonBodies[2]) as Record<string, unknown>;
-  const derivativesDescription = JSON.parse(jsonBodies[3]) as Record<string, unknown>;
-  const sourcedataDescription = JSON.parse(jsonBodies[4]) as Record<string, unknown>;
+  const rootDescription = JSON.parse(jsonBodies[0]) as Record<string, unknown>;
+  const derivativesDescription = JSON.parse(jsonBodies[1]) as Record<string, unknown>;
+  const sourcedataDescription = JSON.parse(jsonBodies[2]) as Record<string, unknown>;
   expect(rootDescription.Authors).toEqual(["ada-lovelace"]);
   expect(derivativesDescription.Authors).toEqual(["ada-lovelace"]);
   expect(sourcedataDescription.Authors).toEqual(["ada-lovelace"]);
 
-  // The completion link opens the archive's file browser at this upload's own derivatives directory.
+  // The completion link opens the archive's file browser where this upload's files went.
   const directory = imagePath.slice(0, imagePath.lastIndexOf("/"));
   await expect(status.locator("a")).toHaveText("click here to view and share");
   await expect(status.locator("a")).toHaveAttribute(
@@ -88,6 +100,77 @@ test("an upload registers the extract, the original and a matching sidecar", asy
     `https://dandi.emberarchive.org/dandiset/000123/draft/files?location=${encodeURIComponent(directory)}`,
   );
   await expect(status.locator("a")).toHaveAttribute("target", "_blank");
+});
+
+test("a dataset that holds files and is not a BIDS one takes no clip, and says why", async ({ page }) => {
+  const { registered } = await stubArchive(page, { files: ["mouse1/day1.mp4"] });
+  await page.goto("/");
+  await expect(page.locator("#dandisetSingleText")).toContainText("000123");
+  await expect(page.locator("#dandisetLayoutError")).toContainText("not laid out as BIDS");
+
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("Everything else is in place.");
+  await expect(page.locator("#btnUpload")).toBeDisabled();
+
+  // Saving to the computer adds nothing to that dataset.
+  await page.locator('#deliverSeg button[data-deliver="download"]').click();
+  await expect(page.locator("#btnDownload")).toBeEnabled();
+  expect(registered).toEqual([]);
+});
+
+test("an upload asks about the layout again, and sends nothing if the dataset has changed", async ({ page }) => {
+  const archive = await stubArchive(page);
+  await page.goto("/");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("Somebody else is uploading there too.");
+  await expect(page.locator("#btnUpload")).toBeEnabled();
+  archive.files.push("mouse1/day1.mp4");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#uploadStatus")).toContainText("Upload failed: this dataset is not laid out as BIDS");
+  expect(archive.registered).toEqual([]);
+});
+
+test("an upload to a BIDS dataset keeps what its own files say", async ({ page }) => {
+  const { registered, uploaded } = await stubArchive(page, {
+    contents: {
+      "dataset_description.json": JSON.stringify({ Name: "Mice at play", BIDSVersion: "1.10.0", License: "CC0" }),
+      "sourcedata/rawbids/.bidsignore": "notes/\n",
+    },
+  });
+  await page.goto("/");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("One for the lab.");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
+  const sent = (path: string): string => uploaded[registered.indexOf(path)].toString();
+  expect(JSON.parse(sent("dataset_description.json"))).toMatchObject({ Name: "Mice at play", License: "CC0" });
+  expect(sent("sourcedata/rawbids/.bidsignore")).toMatch(/^notes\/\n\*_video\.\*\n/);
+});
+
+test("an upload stays with the dataset it was started for", async ({ page }) => {
+  await stubArchive(page);
+  await stubTwoDatasets(page);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const dandiset = /\/dandisets\/(\d{6})\/versions\/draft\/assets\/$/.exec(request.url());
+    if (dandiset && request.method() !== "GET") asked.push(dandiset[1]);
+  });
+  await page.goto("/");
+  await expect(page.locator("#dandisetId")).toHaveValue("000123");
+  await loadRecordedVideo(page, "mice.webm");
+  await page.locator('#modeSeg button[data-mode="frame"]').click();
+  await page.locator("#selectionDescription").fill("Meant for the first dataset.");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#dandisetId")).toBeDisabled();
+  // As a sign-in elsewhere or a re-read list could, which no disabled picker stops.
+  await page.locator("#dandisetId").evaluate((select: HTMLSelectElement) => (select.value = "000456"));
+  await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
+  expect(asked).toEqual(Array(9).fill("000123"));
+  await expect(page.locator("#uploadStatus a")).toHaveAttribute("href", /\/dandiset\/000123\//);
+  await expect(page.locator("#dandisetId")).toBeEnabled();
 });
 
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {
@@ -122,23 +205,7 @@ test("the completion link survives a look at the other pane, and retires with th
 
 test("the completion link retires when a different destination is picked", async ({ page }) => {
   await stubArchive(page);
-  // A second incoming dataset, so there is another destination to pick. Registered after the stub,
-  // so this listing takes precedence over its one-dataset one.
-  await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
-    route.fulfill({
-      json: {
-        count: 2,
-        next: null,
-        previous: null,
-        results: [
-          { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
-          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
-        ],
-      },
-    }),
-  );
-  await stubTaskForceCheck(page, "000456");
-  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+  await stubTwoDatasets(page);
 
   await page.goto("/");
   const destination = page.locator("#dandisetId");

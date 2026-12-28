@@ -164,8 +164,8 @@ export function mergeDatasetLinks(doc: DatasetDescription, key: string, target: 
  * first delivery to find one missing creates it and every later one folds into what is already
  * there (see `mergeGeneratedBy`), so a name stamped with whichever moment happened to be first
  * would sit there permanently describing an instant that means nothing to everything added after
- * it. The delivery-level record of *when* lives where it belongs: the `date-`/`time-` directory
- * each delivery's own derivatives sit in (see lib/bidsPath.ts). */
+ * it. The delivery-level record of *when* lives where it belongs: the `recording-` label
+ * of each delivery's own files (see lib/bidsPath.ts). */
 function studyName(mode: SelectionKind): string {
   return `${SELECTION_KINDS[mode].label} extracted using the Clip Extractor`;
 }

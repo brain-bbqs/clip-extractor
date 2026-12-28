@@ -33,24 +33,24 @@ test("a loaded .slp adds the annotations file (no sidecar of its own) and a rend
 
   // The video is the only thing this app was handed untouched, so it alone sits under `sourcedata/`,
   // with its own technical sidecar; the .slp is itself a pose-estimation pipeline's output, so it
-  // sits under `derivatives/` alongside the extract, its overlay, and all of their sidecars, all in
-  // this delivery's own recording-<label>/ directory.
-  const derivativesDir = registered[0].slice(0, registered[0].lastIndexOf("/"));
-  expect(derivativesDir).toMatch(/^derivatives\/clip-extractor\/sub-unknown\/beh\/recording-\d{17}$/);
-  // The same stamp the directory carries is repeated in every filename inside it.
-  const recording = derivativesDir.match(/recording-(\d+)$/)![1];
+  // sits under `derivatives/` alongside the extract, its overlay, and all of their sidecars.
+  const derivativesDir = "derivatives/clip-extractor/sub-unknown/beh";
+  // Every file of the delivery shares its stamp.
+  const recording = registered[5].match(/recording-(\d{17})_/)![1];
   expect(registered).toEqual([
-    `${derivativesDir}/sub-unknown_recording-${recording}_image.png`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_desc-overlay_image.png`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_desc-overlay_image.json`,
-    "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.webm",
-    "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.json",
-    // The .slp itself, and no `mice_new.tracked.json` beside it: the format describes itself.
-    `${derivativesDir}/mice_new.tracked.slp`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_image.json`,
     "dataset_description.json",
     "derivatives/clip-extractor/dataset_description.json",
     "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
+    `${derivativesDir}/sub-unknown_recording-${recording}_image.png`,
+    `${derivativesDir}/sub-unknown_acq-overlay_recording-${recording}_image.png`,
+    `${derivativesDir}/sub-unknown_acq-overlay_recording-${recording}_image.json`,
+    "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.webm",
+    "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.json",
+    // The .slp itself, and no sidecar beside it: the format describes itself.
+    `${derivativesDir}/sub-unknown_recording-${recording}_pose.slp`,
+    `${derivativesDir}/sub-unknown_recording-${recording}_image.json`,
   ]);
 });
 
@@ -71,15 +71,17 @@ test("the overlay is uploaded even when the original content is excluded", async
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 120_000 });
 
   // No source video and no .slp, but the overlay and both sidecars are still there.
-  const derivativesDir = registered[0].slice(0, registered[0].lastIndexOf("/"));
-  const recording = derivativesDir.match(/recording-(\d+)$/)![1];
+  const derivativesDir = "derivatives/clip-extractor/sub-unknown/beh";
+  const recording = registered[5].match(/recording-(\d{17})_/)![1];
   expect(registered).toEqual([
-    `${derivativesDir}/sub-unknown_recording-${recording}_image.png`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_desc-overlay_image.png`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_desc-overlay_image.json`,
-    `${derivativesDir}/sub-unknown_recording-${recording}_image.json`,
     "dataset_description.json",
     "derivatives/clip-extractor/dataset_description.json",
     "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
+    `${derivativesDir}/sub-unknown_recording-${recording}_image.png`,
+    `${derivativesDir}/sub-unknown_acq-overlay_recording-${recording}_image.png`,
+    `${derivativesDir}/sub-unknown_acq-overlay_recording-${recording}_image.json`,
+    `${derivativesDir}/sub-unknown_recording-${recording}_image.json`,
   ]);
 });

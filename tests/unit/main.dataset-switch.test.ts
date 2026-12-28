@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Boots the real app signed in with three incoming datasets to choose between, against a stubbed
+// Boots the real app signed in with four incoming datasets to choose between, against a stubbed
 // archive, and picks a different one in the destination dropdown: the link, the stored choice, the
 // embargo warning and the human-subjects warning all follow the dataset that is now picked.
 import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
@@ -10,13 +10,24 @@ import { bootMain, el } from "./helpers/mainHarness";
 
 const API = "https://api-dandi.emberarchive.org/api";
 
-/** Three staging datasets that differ in the two things the upload card warns about: one ordinary,
- * one flagged as holding recordings of people, and one that is no longer embargoed. */
-const DATASETS = [
+/** Staging datasets that differ in what the upload card warns about: one ordinary, one flagged as holding
+ * recordings of people, one that is no longer embargoed, and one that is not laid out as BIDS. */
+const DATASETS: { identifier: string; name: string; embargo_status: string; description: string; files?: string[] }[] = [
   { identifier: "000123", name: "Incoming: Test Lab", embargo_status: "EMBARGOED", description: "A test dataset." },
   { identifier: "000456", name: "Incoming: Clinic", embargo_status: "EMBARGOED", description: "Gait recordings. CONTAINS HUMAN SUBJECTS." },
   { identifier: "000789", name: "Incoming: Released", embargo_status: "OPEN", description: "A dataset that has been released." },
+  {
+    identifier: "000990",
+    name: "Incoming: Own Layout",
+    embargo_status: "EMBARGOED",
+    description: "Folders of its own.",
+    files: ["mouse1/day1.mp4"],
+  },
 ];
+
+/** Datasets whose file listing waits for a promise, and ones whose listing the archive refuses. */
+const held = new Map<string, Promise<void>>();
+const unreadable = new Set<string>();
 
 const archive = routeFetch([
   { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
@@ -33,6 +44,14 @@ const archive = routeFetch([
   },
   ...DATASETS.flatMap((d) => [
     { match: `${API}/dandisets/${d.identifier}/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
+    {
+      match: `${API}/dandisets/${d.identifier}/versions/draft/assets/`,
+      respond: async () => {
+        await held.get(d.identifier);
+        if (unreadable.has(d.identifier)) return new Response("no", { status: 403 });
+        return jsonResponse({ results: (d.files ?? []).map((path) => ({ asset_id: "a1", path })), next: null });
+      },
+    },
     {
       match: `${API}/dandisets/${d.identifier}/versions/draft/`,
       respond: () => jsonResponse({ name: d.name, description: d.description }),
@@ -51,7 +70,7 @@ function pick(identifier: string): void {
 
 /** How many times the archive has been asked for `identifier`'s draft description. */
 function draftReads(identifier: string): number {
-  return archive.callsTo(`${API}/dandisets/${identifier}/versions/draft/`).length;
+  return archive.callsTo(`${API}/dandisets/${identifier}/versions/draft/`).filter((call) => call.url.endsWith("/draft/")).length;
 }
 
 function storedDandisetId(): unknown {
@@ -67,7 +86,7 @@ beforeAll(async () => {
 describe("main.ts, picking a different upload destination", () => {
   it("starts on the first dataset, with nothing to warn about", () => {
     const select = el<HTMLSelectElement>("dandisetId");
-    expect([...select.options].map((o) => o.value)).toEqual(["000123", "000456", "000789"]);
+    expect([...select.options].map((o) => o.value)).toEqual(["000123", "000456", "000789", "000990"]);
     expect(select.value).toBe("000123");
     expect(el("uploadPane").hidden).toBe(false);
     expect(el("viewDatasetLink").getAttribute("href")).toBe("https://dandi.emberarchive.org/dandiset/000123/draft");
@@ -99,10 +118,40 @@ describe("main.ts, picking a different upload destination", () => {
     expect(storedDandisetId()).toBe("000789");
   });
 
-  it("clears both warnings on the way back to the ordinary dataset", async () => {
+  it("says so when the new pick holds files and is not a BIDS dataset", async () => {
+    pick("000990");
+    await vi.waitFor(() => expect(el("dandisetLayoutError").hidden).toBe(false));
+    expect(el("dandisetEmbargoError").hidden).toBe(true);
+  });
+
+  it("drops an answer about the layout that comes in after another dataset is picked", async () => {
+    let answer = (): void => {};
+    held.set("000990", new Promise((resolve) => (answer = () => resolve())));
+    pick("000990");
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+    expect(el("uploadStatus").textContent).not.toContain("not laid out");
+    pick("000123");
+    answer();
+    held.clear();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+  });
+
+  it("does not call a dataset something other than BIDS because it could not be read", async () => {
+    unreadable.add("000990");
+    const asked = archive.callsTo("/000990/versions/draft/assets/").length;
+    pick("000990");
+    await vi.waitFor(() => expect(archive.callsTo("/000990/versions/draft/assets/").length).toBeGreaterThan(asked));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+    unreadable.clear();
+  });
+
+  it("clears the warnings on the way back to the ordinary dataset", async () => {
     pick("000123");
     expect(el("dandisetEmbargoError").hidden).toBe(true);
-    await vi.waitFor(() => expect(draftReads("000123")).toBe(2));
+    expect(el("dandisetLayoutError").hidden).toBe(true);
+    await vi.waitFor(() => expect(draftReads("000123")).toBe(3));
     expect(el("humanSubjectsBanner").hidden).toBe(true);
     expect(storedDandisetId()).toBe("000123");
   });
