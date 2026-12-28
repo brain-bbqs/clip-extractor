@@ -93,6 +93,8 @@ describe("EMBER, as the browse pane reads it", () => {
     expect(resp.headers.get("access-control-allow-origin")).toBeOneOf(["*", SITE_ORIGIN]);
     // What the address bar keeps of that video is enough to say where it came from again.
     expect(await describeLinkedAsset(cfg, video!.assetUrl, video!.dandisetId)).toEqual(archiveSourceOf(video!));
+    const another = (await publicDatasets()).find((dandiset) => dandiset.id !== video!.dandisetId);
+    expect((await describeLinkedAsset(cfg, video!.assetUrl, another!.id)).dandisetId).toBeNull();
   });
 
   // Not part of the archive's documented API, so the likeliest of these to go away; the page falls back

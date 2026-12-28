@@ -279,6 +279,10 @@ function sourceUndescribed(): boolean {
   return state.sourceArchive === null && undescribed !== null && undescribed.url === state.sourceUrl;
 }
 
+/** The link this page was opened on, until a video opens: what the address goes on saying while the
+ * video is looked up and after it is refused, so a reload or a sign-in is another go at it. */
+let unopenedLink: UrlState | null = null;
+
 // ============================================================
 // The address bar (see lib/urlState.ts)
 // ============================================================
@@ -288,6 +292,7 @@ function sourceUndescribed(): boolean {
 
 /** What the bar should be showing, as of now. */
 function urlState(): UrlState {
+  if (unopenedLink && !state.backend) return unopenedLink;
   return {
     url: state.sourceUrl,
     dandiset: sourceUndescribed() ? undescribed!.dandiset : (state.sourceArchive?.dandisetId ?? null),
@@ -302,14 +307,13 @@ function urlState(): UrlState {
 }
 
 /** Puts a session in the bar, without adding a history entry: this is one session being adjusted,
- * not a trail of pages to press Back through. Defaults to the one on screen; the restore below
- * passes the link it was opening when that link did not open. */
-function writeUrl(next: UrlState = urlState()): void {
+ * not a trail of pages to press Back through. */
+function writeUrl(): void {
   // A test-injection link belongs to its own harness, flags and all: several of them (`frame`,
   // `mode`) collide with this module's params, and re-serializing would strip those and turn every
   // bare `&flag` into `&flag=`. A mock session is not one anybody links back into anyway.
   if (testInjection) return;
-  const search = writeUrlState(location.search, next);
+  const search = writeUrlState(location.search, urlState());
   if (search === location.search) return;
   history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`);
 }
@@ -576,6 +580,7 @@ async function loadVideo(
     state.backend?.close?.();
     state.curBitmap = null;
     state.backend = backend;
+    unopenedLink = null;
     state.frameOrder = await buildFrameOrder(backend);
     const shape = backend.shape ?? [];
     state.height = shape[1] || backend.height || 0;
@@ -1361,7 +1366,7 @@ const destination = createDestination(els, account, {
   fakedDatasetCount,
   log,
   saveSettings,
-  writeUrl: () => writeUrl(),
+  writeUrl,
   deliveryMode: () => deliveryMode,
   applyDeliveryMode,
   updateDeliveryGate,
@@ -1995,7 +2000,7 @@ async function openVideoAt(url: string, dandisetId: string | null = null): Promi
   const [streamUrl, archive] = await Promise.all([streamUrlFor(url), archiveSourceFor(url, dandisetId)]);
   if (request !== loadRequest) return false;
   undescribed = archive ? null : { url, dandiset: dandisetId };
-  await loadVideo(streamUrl, archive ? nameFromUrl(archive.path, "video.mp4") : "video.mp4", url, stageFailure, archive);
+  await loadVideo(streamUrl, archive?.path.split("/").pop() || "video.mp4", url, stageFailure, archive);
   return true;
 }
 
@@ -2063,19 +2068,22 @@ async function initFromUrl(): Promise<void> {
   // to a streamed recording, which is the pairing a link cannot carry by itself.
   els.showPose.checked = link.overlay;
   if (link.url) {
+    unopenedLink = link;
     // A remote URL is the EMBER-stream path: reflect it in the source toggle.
     selectSeg(els.srcSeg, "ember");
     setSrcPane("ember");
     els.emberUrl.value = link.url;
     // Before the pose file, which is the slower half of a link and has nothing to do with where the
     // marks go.
-    if (await openVideoAt(link.url, link.dandiset)) await applyUrlMarks(link);
+    // A video opened over this one in the meantime has nothing to do with the rest of the link either.
+    if (!(await openVideoAt(link.url, link.dandiset))) return;
+    await applyUrlMarks(link);
   }
   if (link.pose) await loadPoseFile(link.pose, nameFromUrl(link.pose, "labels.slp"));
   // Whatever was restored is now the session, so the bar says so: it may have come out of the
   // sign-in stash rather than out of the bar itself. A video that did not open leaves the link
   // there all the same: a reload is then another go at it rather than the end of it.
-  writeUrl(state.sourceUrl ? urlState() : link);
+  writeUrl();
 }
 
 // ============================================================

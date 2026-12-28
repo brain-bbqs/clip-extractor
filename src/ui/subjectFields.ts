@@ -108,7 +108,8 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
     for (const field of [els.subjectSex, els.subjectSpecies]) field.disabled = host.busy() || label === null;
     // Not for a running delivery: that holds every control on the card, and is over soon.
     markLocked(els.subjectIdLocked, unread ? UNREAD : fromPath === null ? null : FROM_ARCHIVE);
-    for (const sign of [els.subjectSexLocked, els.subjectSpeciesLocked]) markLocked(sign, label === null ? NO_SUBJECT : null);
+    for (const sign of [els.subjectSexLocked, els.subjectSpeciesLocked])
+      markLocked(sign, label !== null ? null : unread ? UNREAD : NO_SUBJECT);
     renderNote(fromPath, label);
   }
 

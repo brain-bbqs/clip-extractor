@@ -84,7 +84,9 @@ describe("the subject fields", () => {
     fields.render();
     expect(els.subjectId.readOnly).toBe(true);
     expect(els.subjectIdLocked.hidden).toBe(false);
-    expect(els.subjectIdLocked.title).toContain("Reload the page to ask again");
+    for (const sign of [els.subjectIdLocked, els.subjectSexLocked, els.subjectSpeciesLocked]) {
+      expect(sign.title).toContain("Reload the page to ask again");
+    }
     page.unread = false;
     fields.render();
     expect(els.subjectId.readOnly).toBe(false);

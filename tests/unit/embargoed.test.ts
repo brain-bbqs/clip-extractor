@@ -274,19 +274,25 @@ describe("describeLinkedAsset", () => {
     return fetchMock;
   }
 
-  it("says where the asset sits in the dandiset the link names, once the archive agrees it is there", async () => {
-    const fetchMock = stub({ "/dandisets/000900/versions/draft/assets/held-1/info/": INFO });
+  const listing = (dandiset: string): string =>
+    `/dandisets/${dandiset}/versions/draft/assets/?metadata=false&path=sub-A%2Fses-1%2Fheld.mp4`;
+
+  it("says where the asset sits in the dandiset the link names, once that dandiset is seen to list it", async () => {
+    stub({ "/assets/held-1/info/": INFO, [listing("000900")]: { results: [{ asset_id: "other" }, { asset_id: "held-1" }] } });
     expect(await describeLinkedAsset(cfg, url, "000900")).toEqual({ dandisetId: "000900", path: INFO.path, blobId: "blob-1" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it.each([null, "000901"])("names no dandiset when the link's is %j and not one that holds it", async (dandisetId) => {
-    stub({ "/assets/held-1/info/": { ...INFO, blob: null } });
+  it.each([
+    ["no dandiset", null],
+    ["one that does not list it", "000901"],
+    ["one that does not exist", "000999"],
+  ])("names no dandiset when the link names %s", async (_what, dandisetId) => {
+    stub({ "/assets/held-1/info/": { ...INFO, blob: null }, [listing("000901")]: { results: [{ asset_id: "other" }] } });
     expect(await describeLinkedAsset(cfg, url, dandisetId)).toEqual({ dandisetId: null, path: INFO.path, blobId: null });
   });
 
   it("fails rather than dropping the dandiset when the archive could not be asked about it", async () => {
-    stub({ "/dandisets/000900/versions/draft/assets/held-1/info/": 503, "/assets/held-1/info/": INFO });
+    stub({ "/assets/held-1/info/": INFO, [listing("000900")]: 503 });
     await expect(describeLinkedAsset(cfg, url, "000900")).rejects.toThrow();
   });
 
