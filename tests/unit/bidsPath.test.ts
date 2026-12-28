@@ -5,13 +5,12 @@ import {
   behEntities,
   behFilename,
   behSidecarName,
-  dateLabel,
   derivativesDirectory,
+  derivativesUri,
   parseSourceSubjectSession,
   recordingLabel,
   sourcedataDirectory,
   sourcedataOriginalFilename,
-  timeLabel,
   type BehEntities,
 } from "../../src/lib/bidsPath";
 
@@ -55,7 +54,7 @@ describe("parseSourceSubjectSession", () => {
   });
 });
 
-describe("recordingLabel / dateLabel / timeLabel", () => {
+describe("recordingLabel", () => {
   it("is digits only, from the instant given", () => {
     expect(recordingLabel(new Date("2026-08-10T01:23:56.482Z"))).toBe("20260810012356482");
   });
@@ -63,34 +62,23 @@ describe("recordingLabel / dateLabel / timeLabel", () => {
   it("gives two different instants two different recording labels", () => {
     expect(recordingLabel(new Date("2026-08-10T01:23:56.000Z"))).not.toBe(recordingLabel(new Date("2026-08-10T01:23:57.000Z")));
   });
-
-  it("splits the same instant into a date and a time label", () => {
-    expect(dateLabel(new Date("2026-08-10T01:23:56.482Z"))).toBe("20260810");
-    expect(timeLabel(new Date("2026-08-10T01:23:56.482Z"))).toBe("012356");
-  });
 });
 
 describe("behEntities", () => {
-  it("takes sub/ses from the source path when it names one, and marks the subject known", () => {
+  it("takes sub/ses from the source path when it names one", () => {
     const e = behEntities(new Date("2026-08-10T01:23:56.482Z"), "sub-01/ses-02/beh/whatever.mp4");
     expect(e).toEqual({
       sub: "01",
       ses: "02",
-      known: true,
       recording: "20260810012356482",
-      date: "20260810",
-      time: "012356",
     });
   });
 
-  it("falls back to sub-unknown, with no session and known false, for a path that names neither", () => {
+  it("falls back to sub-unknown, with no session, for a path that names neither", () => {
     expect(behEntities(new Date("2026-08-10T01:23:56.482Z"), null)).toEqual({
       sub: "unknown",
       ses: null,
-      known: false,
       recording: "20260810012356482",
-      date: "20260810",
-      time: "012356",
     });
   });
 });
@@ -98,27 +86,20 @@ describe("behEntities", () => {
 const unknownBeh: BehEntities = {
   sub: "unknown",
   ses: null,
-  known: false,
   recording: "20260810012356482",
-  date: "20260810",
-  time: "012356",
 };
-const knownBeh: BehEntities = { sub: "1", ses: null, known: true, recording: "20260810012356482", date: "20260810", time: "012356" };
+const knownBeh: BehEntities = { sub: "1", ses: null, recording: "20260810012356482" };
 const knownBehWithSession: BehEntities = { ...knownBeh, ses: "2" };
 
 describe("sourcedataDirectory / derivativesDirectory", () => {
-  it("mirror sub/ses under their own root: sourcedata under its rawbids subtree, derivatives with its own per-delivery subdirectory", () => {
+  it("mirror sub/ses under their own root: sourcedata under its rawbids subtree", () => {
     expect(sourcedataDirectory(knownBeh)).toBe("sourcedata/rawbids/sub-1/beh");
-    expect(derivativesDirectory(knownBeh)).toBe("derivatives/clip-extractor/sub-1/beh/date-20260810_time-012356");
+    expect(derivativesDirectory(knownBeh)).toBe("derivatives/clip-extractor/sub-1/beh");
   });
 
   it("include the session entity when there is one", () => {
     expect(sourcedataDirectory(knownBehWithSession)).toBe("sourcedata/rawbids/sub-1/ses-2/beh");
-    expect(derivativesDirectory(knownBehWithSession)).toBe("derivatives/clip-extractor/sub-1/ses-2/beh/date-20260810_time-012356");
-  });
-
-  it("uses recording- instead, for an unknown (sub-unknown) subject", () => {
-    expect(derivativesDirectory(unknownBeh)).toBe("derivatives/clip-extractor/sub-unknown/beh/recording-20260810012356482");
+    expect(derivativesDirectory(knownBehWithSession)).toBe("derivatives/clip-extractor/sub-1/ses-2/beh");
   });
 });
 
@@ -151,37 +132,40 @@ describe("sourcedataOriginalFilename", () => {
 });
 
 describe("behFilename", () => {
-  // The same disambiguator the enclosing directory carries (see derivativesDirectory above) is
-  // repeated here, so a file stays self-describing once it is away from that directory.
-  it("uses recording- to disambiguate an unknown (sub-unknown) subject", () => {
+  it("tells one delivery from another by recording-, for a known subject and an unknown one alike", () => {
+    expect(behFilename(knownBeh, { suffix: "video", ext: "mp4" })).toBe("sub-1_recording-20260810012356482_video.mp4");
     expect(behFilename(unknownBeh, { suffix: "video", ext: "mp4" })).toBe("sub-unknown_recording-20260810012356482_video.mp4");
   });
 
-  it("uses date-/time- instead, for a known subject", () => {
-    expect(behFilename(knownBeh, { suffix: "video", ext: "mp4" })).toBe("sub-1_date-20260810_time-012356_video.mp4");
-  });
-
   it("includes ses- when there is a session", () => {
-    expect(behFilename(knownBehWithSession, { suffix: "video", ext: "mp4" })).toBe("sub-1_ses-2_date-20260810_time-012356_video.mp4");
+    expect(behFilename(knownBehWithSession, { suffix: "video", ext: "mp4" })).toBe("sub-1_ses-2_recording-20260810012356482_video.mp4");
   });
 
-  it("includes desc- between the disambiguator and the suffix, when given one", () => {
-    expect(behFilename(knownBeh, { desc: "overlay", suffix: "video", ext: "mp4" })).toBe(
-      "sub-1_date-20260810_time-012356_desc-overlay_video.mp4",
+  it("includes acq- ahead of recording-, where BIDS puts it, when given one", () => {
+    expect(behFilename(knownBehWithSession, { acq: "overlay", suffix: "video", ext: "mp4" })).toBe(
+      "sub-1_ses-2_acq-overlay_recording-20260810012356482_video.mp4",
     );
   });
 });
 
 describe("behSidecarName", () => {
   it("mirrors behFilename with .json in place of the media extension", () => {
-    expect(behSidecarName(knownBeh, { suffix: "video" })).toBe("sub-1_date-20260810_time-012356_video.json");
+    expect(behSidecarName(knownBeh, { suffix: "video" })).toBe("sub-1_recording-20260810012356482_video.json");
+  });
+});
+
+describe("derivativesUri", () => {
+  it("names a file from the root of the derivative dataset it is in", () => {
+    expect(derivativesUri("derivatives/clip-extractor/sub-1/beh/sub-1_recording-1_video.mp4")).toBe(
+      "bids::sub-1/beh/sub-1_recording-1_video.mp4",
+    );
   });
 });
 
 describe("behAssetPath", () => {
   it("joins a directory and an already-legal file name", () => {
-    expect(behAssetPath("sourcedata/sub-1/beh", "sub-1_date-20260810_time-012356_video.mp4")).toBe(
-      "sourcedata/sub-1/beh/sub-1_date-20260810_time-012356_video.mp4",
+    expect(behAssetPath("sourcedata/sub-1/beh", "sub-1_recording-20260810012356482_video.mp4")).toBe(
+      "sourcedata/sub-1/beh/sub-1_recording-20260810012356482_video.mp4",
     );
   });
 

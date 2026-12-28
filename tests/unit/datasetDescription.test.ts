@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DATASET_DESCRIPTION_PATH,
   DERIVATIVES_DESCRIPTION_PATH,
   SOURCEDATA_DESCRIPTION_PATH,
   mergedDatasetDescriptions,
+  readDatasetLayout,
   readExistingDatasetDescriptions,
 } from "../../src/lib/datasetDescription";
 import { buildGeneratedByEntry, type DatasetDescription, type SourceDatasetEntry } from "../../src/lib/generatedBy";
@@ -65,19 +66,58 @@ describe("readExistingDatasetDescriptions", () => {
 
   it.each([
     // As Windows-1252 writes it: a lone 0xFC, which UTF-8 has no character for.
-    ["not UTF-8", Uint8Array.from('{"Authors": ["M\u00fcller"]}', (character) => character.charCodeAt(0))],
-    ["not JSON", '{"Authors": ["M\u00fcller"'],
-  ])("throws on a file that is %s, naming it", async (_kind, content) => {
+    ["not valid UTF-8", Uint8Array.from('{"Authors": ["M\u00fcller"]}', (character) => character.charCodeAt(0))],
+    ["not valid JSON", '{"Authors": ["M\u00fcller"'],
+  ])("throws on a file that is %s, naming it", async (kind, content) => {
     vi.mocked(findExistingAsset).mockResolvedValue({ asset_id: "a1", path: DATASET_DESCRIPTION_PATH } as Asset);
     const originalFetch = global.fetch;
     global.fetch = vi.fn().mockImplementation(async () => new Response(content));
     try {
       await expect(readExistingDatasetDescriptions(cfg)).rejects.toThrow(
-        "Could not read the existing dataset_description.json (it is not valid UTF-8 JSON).",
+        `Could not read the existing dataset_description.json: it is ${kind}.`,
       );
     } finally {
       global.fetch = originalFetch;
     }
+  });
+});
+
+describe("readDatasetLayout", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A dandiset holding `files`, with `description` as its root dataset_description.json, if any. */
+  function dandiset(files: string[], description: string | null): void {
+    vi.mocked(findExistingAsset).mockImplementation(async (_cfg, path) =>
+      path === DATASET_DESCRIPTION_PATH && description !== null ? ({ asset_id: "a1", path } as Asset) : null,
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("/assets/a1/download/") ? new Response(description) : Response.json({ results: files.map((path) => ({ path })) }),
+      ),
+    );
+  }
+
+  it("takes a dandiset with a BIDS description at its root for a BIDS dataset", async () => {
+    dandiset(["dataset_description.json"], JSON.stringify({ Name: "Mice", BIDSVersion: "1.10.0" }));
+    await expect(readDatasetLayout(cfg)).resolves.toBe("bids");
+  });
+
+  it("tells an empty dandiset from one that holds files laid out some other way", async () => {
+    dandiset([], null);
+    await expect(readDatasetLayout(cfg)).resolves.toBe("empty");
+    dandiset(["mouse1/day1.mp4"], null);
+    await expect(readDatasetLayout(cfg)).resolves.toBe("other");
+  });
+
+  it("does not take a description that names no BIDS version for one", async () => {
+    dandiset(["dataset_description.json"], JSON.stringify({ Name: "Mice" }));
+    await expect(readDatasetLayout(cfg)).resolves.toBe("other");
+  });
+
+  it("fails on a description it cannot read, rather than guessing", async () => {
+    dandiset(["dataset_description.json"], "{ not json");
+    await expect(readDatasetLayout(cfg)).rejects.toThrow("Could not read the existing dataset_description.json: it is not valid JSON.");
   });
 });
 

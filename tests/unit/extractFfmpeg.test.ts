@@ -122,7 +122,7 @@ function fakeCanvas(): unknown {
   return canvas;
 }
 
-const beh: BehEntities = { sub: "mice", ses: null, known: false, recording: "20260810012356482", date: "20260810", time: "012356" };
+const beh: BehEntities = { sub: "mice", ses: null, recording: "20260810012356482" };
 
 beforeEach(() => {
   harness.ff = {
@@ -391,7 +391,7 @@ describe("extractOverlay", () => {
     // The skeleton's one edge and two node dots actually hit the canvas.
     expect(ctx.stroke).toHaveBeenCalled();
     expect(ctx.arc).toHaveBeenCalledTimes(2);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_desc-overlay_image.png");
+    expect(media.filename).toBe("sub-mice_acq-overlay_recording-20260810012356482_image.png");
     expect(media.mime).toBe("image/png");
     expect(media.encoding).toBe("canvas.toBlob(image/png), decoded frame with the pose overlay drawn in");
     expect(media.technical).toEqual({ pixelFormat: "rgba", bitDepth: 8 });
@@ -414,7 +414,7 @@ describe("extractOverlay", () => {
     const expected = ["-framerate", "30.0000", "-start_number", "0", "-i", "ov%06d.png", ...X264_MP4_ARGS, "overlay.mp4"];
     expect(harness.runs).toEqual([expected]);
     expect(media.encoding).toBe(`ffmpeg ${expected.join(" ")}`);
-    expect(media.filename).toBe("sub-mice_recording-20260810012356482_desc-overlay_video.mp4");
+    expect(media.filename).toBe("sub-mice_acq-overlay_recording-20260810012356482_video.mp4");
     expect(media.technical).toEqual(ENCODED_PIXEL_FORMAT);
     expect(progress).toContainEqual(["Drawing the overlay… frame 3/3", 1]);
     expect(progress).toContainEqual(["Encoding the overlay snippet… 100%", 1]);

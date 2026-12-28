@@ -8,8 +8,7 @@ import { listTar, loadRecordedVideo, seekTo } from "./helpers";
 
 // No archive path names a locally dropped video, so its subject entity falls back to `sub-unknown`
 // (see lib/bidsPath.ts's behEntities), and the recording entity is stamped from Save's own instant;
-// only its shape (17 digits) is pinned down here. It names both this delivery's own directory under
-// derivatives/ and every filename inside it (see lib/bidsPath.ts's derivativesDirectory), but not
+// only its shape (17 digits) is pinned down here. It is in every name under derivatives/, but not in
 // the bundle's own name, which carries none of BEP047's entities at all.
 const RECORDING = "\\d{17}";
 
@@ -38,27 +37,25 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   await expect(page.locator("#downloadStatus")).toContainText("Exported");
 
   const entries = listTar(readFileSync((await download.path())!));
-  // The same files, in the same order, a first upload would have written: the extract under
-  // `derivatives/clip-extractor/`'s own per-delivery `recording-<label>/` directory, the original
-  // (and its own technical sidecar) under `sourcedata/` (mirroring the same fallback subject, with no
-  // such directory of its own), the extract's own sidecar, then both `dataset_description.json`
-  // files.
-  const derivativesDir = entries[0].path.slice(0, entries[0].path.lastIndexOf("/"));
-  expect(derivativesDir).toMatch(new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-${RECORDING}$`));
-  // The same stamp the directory carries is repeated in every filename inside it.
-  const recording = derivativesDir.match(/recording-(\d+)$/)![1];
+  // The same files, in the same order, an upload would have written: what makes the tree a BIDS dataset,
+  // the extract under `derivatives/clip-extractor/`, the original (and its own technical sidecar) under
+  // `sourcedata/` (mirroring the same fallback subject), then the extract's own sidecar.
+  const derivativesDir = "derivatives/clip-extractor/sub-unknown/beh";
+  const recording = entries[5].path.match(new RegExp(`_recording-(${RECORDING})_`))![1];
   expect(entries.map((e) => e.path)).toEqual([
+    "dataset_description.json",
+    "derivatives/clip-extractor/dataset_description.json",
+    "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
     `${derivativesDir}/sub-unknown_recording-${recording}_image.png`,
     "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.webm",
     "sourcedata/rawbids/sub-unknown/beh/sub-unknown_video.json",
     `${derivativesDir}/sub-unknown_recording-${recording}_image.json`,
-    "dataset_description.json",
-    "derivatives/clip-extractor/dataset_description.json",
-    "sourcedata/rawbids/dataset_description.json",
   ]);
-  expect(entries[0].size).toBeGreaterThan(0);
+  expect(entries[5].size).toBeGreaterThan(0);
 
-  const sidecar = JSON.parse(entries[3].text) as Record<string, unknown>;
+  const sidecar = JSON.parse(entries[8].text) as Record<string, unknown>;
   expect(sidecar.Description).toBe("The mouse leaves frame here — the tracker keeps a stale track.");
   // No nested, app-specific record alongside the standard BEP047/BEP028 keys.
   expect(sidecar).not.toHaveProperty("clip-extractor");
@@ -68,13 +65,13 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   expect(sidecar.ImagePixelFormat).toMatch(/^(rgba|rgb24)$/);
 
   // The original's own sidecar carries its real technical properties, not a copy of the extract's.
-  const originalSidecar = JSON.parse(entries[2].text) as Record<string, unknown>;
+  const originalSidecar = JSON.parse(entries[7].text) as Record<string, unknown>;
   expect(originalSidecar.Description).toBe("The source video this selection was clipped from.");
   expect(originalSidecar.ImageWidth).toBe(320);
   expect(originalSidecar.ImageHeight).toBe(240);
   expect(originalSidecar.GeneratedBy).toBeUndefined();
 
-  const rootDescription = JSON.parse(entries[4].text) as Record<string, unknown>;
+  const rootDescription = JSON.parse(entries[0].text) as Record<string, unknown>;
   // "study": this root organizes sourcedata/rawbids/ (raw) and derivatives/ (derived) together.
   expect(rootDescription.DatasetType).toBe("study");
   // No timestamp: this file is dataset-level, so its name has to still fit whatever is added later.
@@ -86,7 +83,7 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   // Names its own derivatives directory and sourcedata/rawbids/ directly, so either can be followed
   // without spelling its path out.
   expect(rootDescription.DatasetLinks).toEqual({ clip: "derivatives/clip-extractor", source: "sourcedata/rawbids" });
-  const derivativesDescription = JSON.parse(entries[5].text) as Record<string, unknown>;
+  const derivativesDescription = JSON.parse(entries[1].text) as Record<string, unknown>;
   expect(derivativesDescription.DatasetType).toBe("derivative");
   // The same study name, with a suffix, so the three read as one related set.
   expect(derivativesDescription.Name).toBe(`${rootDescription.Name} (Extracted)`);
@@ -95,12 +92,12 @@ test("a save writes a bundle holding the extract, the original, their sidecar an
   // Names its own way back to sourcedata/rawbids/, the other half of the same pair.
   expect(derivativesDescription.DatasetLinks).toEqual({ raw: "../../sourcedata/rawbids" });
   // sourcedata/rawbids's own, DatasetType: "raw" too, so that subtree validates independently.
-  const sourcedataDescription = JSON.parse(entries[6].text) as Record<string, unknown>;
+  const sourcedataDescription = JSON.parse(entries[2].text) as Record<string, unknown>;
   expect(sourcedataDescription.DatasetType).toBe("raw");
   expect(sourcedataDescription.Name).toBe(`${rootDescription.Name} (Original)`);
 });
 
-test("leaving the original out saves the extract and its sidecar alone, plus all three dataset_description.json files", async ({
+test("leaving the original out saves the extract and its sidecar alone, plus the files that make the tree a BIDS dataset", async ({
   page,
 }) => {
   await page.goto("/");
@@ -113,33 +110,34 @@ test("leaving the original out saves the extract and its sidecar alone, plus all
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.locator("#btnDownload").click()]);
   const entries = listTar(readFileSync((await download.path())!));
   expect(entries.map((e) => e.path)).toEqual([
-    entries[0].path,
-    entries[1].path,
     "dataset_description.json",
     "derivatives/clip-extractor/dataset_description.json",
     "sourcedata/rawbids/dataset_description.json",
+    "derivatives/clip-extractor/.bidsignore",
+    "sourcedata/rawbids/.bidsignore",
+    entries[5].path,
+    entries[6].path,
   ]);
-  expect(entries[0].path).toMatch(
-    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-(${RECORDING})/sub-unknown_recording-\\1_image\\.png$`),
+  expect(entries[5].path).toMatch(
+    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/sub-unknown_recording-${RECORDING}_image\\.png$`),
   );
-  expect(entries[1].path).toMatch(
-    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-(${RECORDING})/sub-unknown_recording-\\1_image\\.json$`),
+  expect(entries[6].path).toMatch(
+    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/sub-unknown_recording-${RECORDING}_image\\.json$`),
   );
 
-  const sidecar = JSON.parse(entries[1].text) as Record<string, unknown>;
+  const sidecar = JSON.parse(entries[6].text) as Record<string, unknown>;
   expect(sidecar.Description).toBe("A clean frame, kept as a reference.");
 
   // Left out of the bundle, and no SourceDatasets entry either: a local file belongs to no dataset,
   // so nothing here ties the frame back to it once the original is excluded.
-  const derivativesDescription = JSON.parse(entries[3].text) as Record<string, unknown>;
+  const derivativesDescription = JSON.parse(entries[1].text) as Record<string, unknown>;
   expect(derivativesDescription.SourceDatasets).toBeUndefined();
 });
 
 // The four live-test links `?test&mock_video&mock_ready` crosses: where the video came from
 // (`&from_local`, dropped locally: sub-unknown, belonging to no dataset and so no SourceDatasets
 // entry at all, see lib/provenance.ts's buildSourceDatasetEntry; `&from_ember`, opened out of a fixed
-// dandiset and path: SourceDatasets' own URL and a known subject/session, so a date-/time-
-// recording-) against what is selected in it (`&frame`, a still frame; `&snippet`, a range). Each
+// dandiset and path: SourceDatasets' own URL and a known subject/session) against what is selected in it (`&frame`, a still frame; `&snippet`, a range). Each
 // lands on a saveable state with no manual selection or description, and each marks a real,
 // mid-clip selection rather than the whole recording or the frame it opened on: frame 12 and
 // frames 6–21 of `mock_video`'s own 30 (see lib/testInjection.ts's MOCK_READY_FRAME/_RANGE).
@@ -166,10 +164,10 @@ test("?test&mock_video&mock_ready&from_local&frame saves a still frame of a loca
   expect(download.suggestedFilename()).toBe("local-dataset.tar.gz");
 
   const entries = listTar(readFileSync((await download.path())!));
-  // Dropped locally: the sub-unknown fallback, a recording- directory, and no dataset for
+  // Dropped locally: the sub-unknown fallback, and no dataset for
   // SourceDatasets to name, unlike the from_ember cases below.
-  expect(entries[0].path).toMatch(
-    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/recording-(${RECORDING})/sub-unknown_recording-\\1_image\\.png$`),
+  expect(entries[5].path).toMatch(
+    new RegExp(`^derivatives/clip-extractor/sub-unknown/beh/sub-unknown_recording-${RECORDING}_image\\.png$`),
   );
   const derivativesDescription = JSON.parse(
     entries.find((e) => e.path.endsWith("derivatives/clip-extractor/dataset_description.json"))!.text,
@@ -193,8 +191,7 @@ test("?test&mock_video&mock_ready&from_local&snippet marks a real range of a loc
 
 test("?test&mock_video&mock_ready&from_ember&frame saves a still frame of an archive-sourced video", async ({ page }) => {
   // `from_ember` (see lib/testInjection.ts) makes the mock video look, to behEntities, as if it were
-  // opened from sub-01/ses-02/…: a known subject and session, so its derivatives directory gets a
-  // date-/time- disambiguator (not recording-), while the bundle name carries neither.
+  // opened from sub-01/ses-02/…: a known subject and session, which the bundle name does not carry.
   await page.goto("/?test&mock_video&mock_ready&from_ember&frame");
   await expect(page.locator("#btnDownload")).toBeEnabled();
   await expect(page.locator("#curVal")).toHaveValue(MOCK_FRAME);
@@ -203,9 +200,7 @@ test("?test&mock_video&mock_ready&from_ember&frame saves a still frame of an arc
   expect(download.suggestedFilename()).toBe("200123.tar.gz");
 
   const entries = listTar(readFileSync((await download.path())!));
-  expect(entries[0].path).toMatch(
-    /^derivatives\/clip-extractor\/sub-01\/ses-02\/beh\/date-(\d{8})_time-(\d{6})\/sub-01_ses-02_date-\1_time-\2_image\.png$/,
-  );
+  expect(entries[5].path).toMatch(/^derivatives\/clip-extractor\/sub-01\/ses-02\/beh\/sub-01_ses-02_recording-\d{17}_image\.png$/);
   const derivativesDescription = JSON.parse(
     entries.find((e) => e.path.endsWith("derivatives/clip-extractor/dataset_description.json"))!.text,
   );

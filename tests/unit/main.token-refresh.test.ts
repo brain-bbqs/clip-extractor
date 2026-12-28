@@ -36,6 +36,7 @@ const archive = routeFetch([
   },
   { match: `${API}/dandisets/000123/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
   { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
+  { match: `${API}/dandisets/000123/versions/draft/assets/`, respond: () => jsonResponse({ results: [], next: null }) },
   {
     match: `${API}/dandisets/000123/versions/draft/`,
     respond: () => jsonResponse({ name: "Incoming: Test Lab", description: "A test dataset." }),
@@ -54,7 +55,7 @@ beforeAll(async () => {
   bootedAt = Date.now();
   await bootMain({ fetch: archive, localStorage: { [STORAGE_KEY]: stored } });
   await vi.waitFor(() => expect(el("dandisetSingle").hidden).toBe(false));
-  await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(1));
+  await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(3));
 });
 
 describe("main.ts boot with a stored sign-in about to expire", () => {
@@ -73,6 +74,8 @@ describe("main.ts boot with a stored sign-in about to expire", () => {
     expect(archiveCalls.map((c) => c.url.slice(API.length)).sort()).toEqual([
       "/dandisets/000123/users/",
       "/dandisets/000123/versions/draft/",
+      "/dandisets/000123/versions/draft/assets/?metadata=false&page_size=1",
+      "/dandisets/000123/versions/draft/assets/?path=dataset_description.json&metadata=false&page_size=100",
       "/dandisets/?user=me&embargoed=true&page_size=1000",
       "/users/me/",
     ]);

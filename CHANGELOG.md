@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.7.23
+## 1.8.1
 
 #### 🐛 Bug Fix
 
 - Uploading into a dataset that already describes itself no longer changes anything its description says, and leaves the description files alone when there is nothing to add. ([#120](https://github.com/brain-bbqs/clip-extractor/pull/120))
+
+## 1.8.0
+
+#### 🚀 Enhancement
+
+- Clips are now saved under names that are valid BIDS, straight in the subject's `beh` folder, and can be uploaded only to a BIDS dataset or an empty one. ([#126](https://github.com/brain-bbqs/clip-extractor/pull/126))
 
 ## 1.7.22
 
