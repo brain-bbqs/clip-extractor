@@ -27,7 +27,7 @@
     "build-storybook": "storybook build --config-dir configs/storybook"
   },
   "dependencies": {
-    "@brain-bbqs/ember-client": "^0.2.0",
+    "@brain-bbqs/ember-client": "^0.3.0",
     "@brain-bbqs/ui": "^0.4.0",
     "@brain-bbqs/utils": "^0.2.0",
     "@ffmpeg/ffmpeg": "^0.12.15",
@@ -40,7 +40,7 @@
     "@argos-ci/playwright": "^8.3.2",
     "@argos-ci/storybook": "^7.2.2",
     "@brain-bbqs/config": "^0.2.3",
-    "@brain-bbqs/test-utils": "^0.3.0",
+    "@brain-bbqs/test-utils": "^0.4.0",
     "@chromatic-com/playwright": "^1.1.3",
     "@eslint/js": "^10.0.1",
     "@ffmpeg/core": "0.12.10",

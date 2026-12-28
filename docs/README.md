@@ -107,9 +107,9 @@ the sandbox.
 - **Nothing reads production.** Browse EMBER lists the sandbox's datasets, public and your own
   embargoed ones, and their videos through the sandbox's API rather than production's open-data
   bucket, and gets each video's stream link from the API's download redirect.
-- **No admin check.** The upload destination list offers every "Incoming: " dataset your sandbox
-  account owns, without asking the BBQS/EMBER admin-check service, which only knows production's
-  datasets.
+- **No task force check.** The upload destination list offers every "Incoming: " dataset your sandbox
+  account owns, whether or not a member of the data ingest task force co-owns it, since the members
+  need not have accounts there.
 
 ## Daily live checks
 

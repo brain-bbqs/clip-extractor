@@ -1,4 +1,4 @@
-import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
+import { stubTaskForceCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect, type Page } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
@@ -28,7 +28,7 @@ async function stubTwoDatasets(page: Page): Promise<void> {
       },
     }),
   );
-  await stubAdminCheck(page, "000456");
+  await stubTaskForceCheck(page, "000456");
   await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
 }
 

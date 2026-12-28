@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Boots the real app as a returning visitor with a stored EMBER sign-in, against a stubbed archive:
 // the header names the account and the upload destination lists the one incoming dataset.
+import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEY } from "../../src/lib/settings";
@@ -20,7 +21,8 @@ const archive = routeFetch([
         results: [{ identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" }],
       }),
   },
-  { match: "/admin-owned/000123", respond: () => jsonResponse({ adminOwned: true }) },
+  { match: `${API}/dandisets/000123/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
+  { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
   { match: `${API}/dandisets/000123/versions/draft/assets/`, respond: () => jsonResponse({ results: [], next: null }) },
   {
     match: `${API}/dandisets/000123/versions/draft/`,
@@ -51,10 +53,11 @@ describe("main.ts boot, signed in", () => {
     expect(el("deliverToggleRow").hidden).toBe(false);
   });
 
-  it("sends the stored token to the archive and nothing to the admin check", async () => {
+  it("sends the stored token to the archive and nothing to where the task force list is", async () => {
     await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(3));
     const archiveCalls = archive.callsTo(API);
     expect(archiveCalls.map((c) => c.url.slice(API.length)).sort()).toEqual([
+      "/dandisets/000123/users/",
       "/dandisets/000123/versions/draft/",
       // Whether the dataset is a BIDS one: its description, and then whether it holds anything at all.
       "/dandisets/000123/versions/draft/assets/?metadata=false&page_size=1",
@@ -63,8 +66,7 @@ describe("main.ts boot, signed in", () => {
       "/users/me/",
     ]);
     for (const call of archiveCalls) expect(new Headers(call.init?.headers).get("Authorization")).toBe("Bearer stored-token");
-    const [adminCheck] = archive.callsTo("/admin-owned/000123");
-    expect(new Headers(adminCheck.init?.headers).get("Authorization")).toBe(null);
+    expect(archive.calls.filter((c) => !c.url.startsWith(API)).map((c) => [c.url, c.init])).toEqual([[TASK_FORCE_URL, undefined]]);
   });
 
   it("keeps the stored sign-in", () => {

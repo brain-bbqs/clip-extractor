@@ -72,7 +72,7 @@ describe("rememberSandboxLogin / takeSandboxLogin", () => {
 });
 
 describe("listSandboxIncomingDandisets", () => {
-  it("offers every Incoming dataset the account owns there, in title order, asking no admin check", async () => {
+  it("offers every Incoming dataset the account owns there, in title order, whoever co-owns it", async () => {
     const archive = routeFetch([
       {
         match: `${EMBER_SANDBOX_INSTANCE.api}/dandisets/?user=me&embargoed=true&page_size=1000`,

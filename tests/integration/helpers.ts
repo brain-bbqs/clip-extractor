@@ -119,9 +119,9 @@ export interface StubArchiveOptions {
 }
 
 /**
- * Stubs the archive, its admin-ownership check and S3, and signs the page in with a stored token.
- * The sign-in half (the stored token, the dataset listing, the draft's description and the admin
- * check) is @brain-bbqs/test-utils' seedSignedIn, registered after the catch-all below so its
+ * Stubs the archive, the task force check and S3, and signs the page in with a stored token.
+ * The sign-in half (the stored token, the dataset listing, the draft's description and the task
+ * force check) is @brain-bbqs/test-utils' seedSignedIn, registered after the catch-all below so its
  * routes take precedence; the upload, asset and S3 routes are this app's own.
  */
 export async function stubArchive(
