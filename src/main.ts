@@ -364,15 +364,19 @@ const INDEX_PROGRESS_MS = 2000;
 // repainting the overlay on every chunk it receives.
 const STAGE_PROGRESS_MS = 250;
 
+/** Says on the stage what a video being opened is waiting for. Each load has its own, which falls silent
+ * once another video has been asked for: the stage is the other one's by then. */
+type ReportWait = (label: string, detail?: string) => void;
+
 /** A throttled reporter for how much of `name` has been read while it is being opened. */
-function indexProgress(name: string): (bytesRead: number) => void {
+function indexProgress(name: string, waitingFor: ReportWait): (bytesRead: number) => void {
   let lastLog = 0;
   let lastPaint = 0;
   return (bytesRead) => {
     const now = Date.now();
     if (now - lastPaint >= STAGE_PROGRESS_MS) {
       lastPaint = now;
-      stageStatus.show(`Loading ${name}…`, `${bytes(bytesRead)} read`);
+      waitingFor(`Loading ${name}…`, `${bytes(bytesRead)} read`);
     }
     if (now - lastLog < INDEX_PROGRESS_MS) return;
     lastLog = now;
@@ -387,7 +391,7 @@ function indexProgress(name: string): (bytesRead: number) => void {
  * Refused for a file past {@link WHOLE_FILE_LIMIT_BYTES}, both on the length the server declares and
  * on the bytes that actually arrive: a server that declares no length, or a wrong one, would
  * otherwise fill the tab's memory on the strength of a header nobody checked. */
-async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
+async function fetchWholeVideo(url: string, name: string, waitingFor: ReportWait): Promise<Blob> {
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching video`);
   const type = resp.headers.get("content-type") || "video/mp4";
@@ -419,7 +423,7 @@ async function fetchWholeVideo(url: string, name: string): Promise<Blob> {
     const now = Date.now();
     if (now - lastPaint < STAGE_PROGRESS_MS) continue;
     lastPaint = now;
-    stageStatus.show(`Downloading ${name}…`, total ? `${bytes(read)} of ${bytes(total)}` : `${bytes(read)} so far`);
+    waitingFor(`Downloading ${name}…`, total ? `${bytes(read)} of ${bytes(total)}` : `${bytes(read)} so far`);
   }
   return new Blob(chunks, { type });
 }
@@ -437,12 +441,12 @@ function refuseUndecodable(e: unknown): void {
 /** Opens bytes already in hand, falling back through sleap-io.js's backends: its MediaBunny one
  * reads the whole file to index it (see lib/streaming.ts), which is slow but not wrong, and its
  * mp4box one covers files MediaBunny will not open at all. */
-async function openLocalBackend(file: File, name: string): Promise<SleapVideoBackend> {
+async function openLocalBackend(file: File, name: string, waitingFor: ReportWait): Promise<SleapVideoBackend> {
   try {
     return await openStreamingBlob(file, {
       cacheSize: FRAME_CACHE_SIZE,
       cacheBytes: FRAME_CACHE_BYTES,
-      onIndexProgress: indexProgress(name),
+      onIndexProgress: indexProgress(name, waitingFor),
     });
   } catch (e) {
     refuseUndecodable(e);
@@ -468,23 +472,23 @@ async function openLocalBackend(file: File, name: string): Promise<SleapVideoBac
  * question by trying it, and falls through to the whole-file guard in {@link fetchWholeVideo} when
  * the answer is no.
  */
-async function refuseUnstreamable(url: string, name: string): Promise<void> {
+async function refuseUnstreamable(url: string, name: string, waitingFor: ReportWait): Promise<void> {
   if (streamsEfficiently(name)) return;
-  stageStatus.show(`Checking ${name}…`);
+  waitingFor(`Checking ${name}…`);
   const size = await remoteFileSize(url);
   const refusal = unstreamableRefusal(name, size);
   if (refusal) throw new Error(refusal);
   log(`${name} cannot be streamed, so all ${bytes(size)} of it will be downloaded first`, "warn");
 }
 
-async function openVideoBackend(source: File | string, name: string): Promise<OpenedSource> {
+async function openVideoBackend(source: File | string, name: string, waitingFor: ReportWait): Promise<OpenedSource> {
   if (typeof source === "string") {
-    await refuseUnstreamable(source, name);
+    await refuseUnstreamable(source, name, waitingFor);
     try {
       const backend = await openStreamingUrl(source, {
         cacheSize: FRAME_CACHE_SIZE,
         cacheBytes: FRAME_CACHE_BYTES,
-        onIndexProgress: indexProgress(name),
+        onIndexProgress: indexProgress(name, waitingFor),
         // A URL's frames are found by reading the container, and a file whose container does not
         // say where they are leaves reading the file itself as the only way, which over a network
         // is the recording pulled through it whole, silently, for as long as that takes.
@@ -497,13 +501,13 @@ async function openVideoBackend(source: File | string, name: string): Promise<Op
       // sentence about container internals, and the refusal is about a file being too large to
       // fetch and where to have it re-encoded.
       log(`Range/stream open failed (${errorMessage(e)}); downloading full file…`, "warn");
-      stageStatus.show(`Downloading ${name}…`);
-      const blob = await fetchWholeVideo(source, name);
+      waitingFor(`Downloading ${name}…`);
+      const blob = await fetchWholeVideo(source, name, waitingFor);
       const file = new File([blob], name, { type: blob.type || "video/mp4" });
-      return { backend: await openLocalBackend(file, name), file };
+      return { backend: await openLocalBackend(file, name, waitingFor), file };
     }
   }
-  return { backend: await openLocalBackend(source, name), file: source };
+  return { backend: await openLocalBackend(source, name, waitingFor), file: source };
 }
 
 /**
@@ -568,13 +572,16 @@ async function loadVideo(
   els.stage.hidden = false;
   // Raised before the first await, and lowered once there is a frame on the stage, or an error in
   // the console, so the wait is never unaccounted for.
-  stageStatus.show(`Loading ${name}…`);
+  const waitingFor: ReportWait = (label, detail) => {
+    if (request === loadRequest) stageStatus.show(label, detail);
+  };
+  waitingFor(`Loading ${name}…`);
   try {
     // A file that reaches here already looks like it should play (its container streams, or it
     // arrived as bytes the picker accepted) so nothing beyond this point is expected to run long.
     // A hang inside it (a stalled request, a decoder waiting on a frame that never comes) would
     // otherwise look exactly like an ordinary wait for as long as nobody cuts it off.
-    const { backend, file } = await withTimeout(openVideoBackend(source, name), LOAD_TIMEOUT_MS, loadTimeoutRefusal(name));
+    const { backend, file } = await withTimeout(openVideoBackend(source, name, waitingFor), LOAD_TIMEOUT_MS, loadTimeoutRefusal(name));
     const frameOrder = await buildFrameOrder(backend);
     if (request !== loadRequest) {
       backend.close?.();
@@ -1204,7 +1211,8 @@ function loadFromEmberUrl(): void {
   const url = els.emberUrl.value.trim();
   if (!url) return;
   state.sourceFile = null;
-  void openVideoAt(url);
+  // The link that would not open is still in the box, so this is another go at the whole of it.
+  void (unopenedLink?.url === url ? openLink(unopenedLink) : openVideoAt(url));
 }
 els.emberLoadBtn.addEventListener("click", loadFromEmberUrl);
 els.emberUrl.addEventListener("keydown", (e) => {
@@ -2064,7 +2072,11 @@ async function initFromUrl(): Promise<void> {
   // An address with no video in it and a session held from a sign-in means this is the load that
   // came back from the archive's authorize page, which can only return to the bare page address:
   // the session that was left behind is picked back up here.
-  const link = inBar.url ? inBar : held ? readUrlState(held) : inBar;
+  await openLink(inBar.url ? inBar : held ? readUrlState(held) : inBar);
+}
+
+/** Opens everything a link names, as far as it names anything. */
+async function openLink(link: UrlState): Promise<void> {
   if (link.url) {
     unopenedLink = link;
     // A remote URL is the EMBER-stream path: reflect it in the source toggle.

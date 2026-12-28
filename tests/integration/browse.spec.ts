@@ -340,6 +340,7 @@ for (const [when, held, status] of [
     // write of the address, which is the last thing that could bring the link back.
     await page.waitForTimeout(1500);
     await expect(page.locator("#loadedSourceName")).toHaveText("local.webm");
+    await expect(page.locator("#stageBusy")).toBeHidden();
     await expect(page.locator("#inVal")).toHaveValue(marks);
     expect(marks).not.toBe("4");
     await expect(page.locator("#selectionDescription")).toHaveValue("");
@@ -347,6 +348,27 @@ for (const [when, held, status] of [
     expect(posesAsked).toBe(0);
   });
 }
+
+test("streaming a refused link's address again opens the whole of the link", async ({ page }) => {
+  await stubBucket(page);
+  await page.goto("/");
+  const clip = await recordClipBytes(page);
+  await page.route(LINKED_INFO, (route) => route.fulfill({ json: { path: "sub-1/mice.mp4", blob: null } }));
+  await page.route(LINKED_LISTING, (route) => route.fulfill({ json: LISTED }));
+  let refused = true;
+  await page.route(`${API}/assets/asset-000265-0/download/`, (route) =>
+    route.fulfill(refused ? { status: 503, body: "" } : { contentType: "video/webm", body: clip }),
+  );
+  await page.goto(`${LINKED_ADDRESS}&description=rears`);
+  await expect(page.locator("#emptyStage")).toContainText("mice.mp4 cannot be opened");
+
+  refused = false;
+  await page.locator("#emberLoadBtn").click();
+  await expect(page.locator("#loadedSourceName")).toHaveText("mice.mp4");
+  await expect(page.locator("#inVal")).toHaveValue("4");
+  await expect(page.locator("#selectionDescription")).toHaveValue("rears");
+  await expect(page.locator("#downloadPreviewName")).toContainText("000265");
+});
 
 test("a link held across a sign-in is back in the address before its video has opened", async ({ page }) => {
   await stubBucket(page);
