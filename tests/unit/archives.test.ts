@@ -7,6 +7,7 @@ import {
   fetchDandisetName,
   fetchDandisetVideos,
   indexDandisets,
+  isEmberUrl,
   isVideoAsset,
   listManifestObjects,
   mergeDandisets,
@@ -395,5 +396,29 @@ describe("blobIdFromBucketUrl / archiveSourceOf", () => {
         embargoed: true,
       }).blobId,
     ).toBeNull();
+  });
+});
+
+describe("isEmberUrl", () => {
+  it.each([
+    "https://api-dandi.emberarchive.org/api/assets/2f0f/download/",
+    "https://api-dandi.sandbox.emberarchive.org/api/assets/2f0f/download/",
+    "https://ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83",
+    "https://ember-open-data.s3.us-east-2.amazonaws.com/blobs/f16/d2f/f16d2f83?X-Amz-Signature=abc",
+    "https://s3.amazonaws.com/ember-open-data/blobs/f16/d2f/f16d2f83",
+    "//ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83",
+  ])("takes %s for EMBER's own", (url) => {
+    expect(isEmberUrl(url)).toBe(true);
+  });
+
+  it.each([
+    "https://example.org/mice.mp4",
+    "https://emberarchive.org.example.org/mice.mp4",
+    "https://notemberarchive.org/mice.mp4",
+    "https://some-lab.s3.amazonaws.com/ember-open-data/mice.mp4",
+    "https://dandiarchive.s3.amazonaws.com/blobs/f16/d2f/f16d2f83",
+    "mice.mp4",
+  ])("takes %s for somebody else's", (url) => {
+    expect(isEmberUrl(url)).toBe(false);
   });
 });

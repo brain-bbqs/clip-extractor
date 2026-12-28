@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { seekTo, stubArchive } from "./helpers";
+import { recordClipBytes, seekTo, stubArchive } from "./helpers";
 
 // The human-subjects gate and the blur tool it brings out: the warning bbqs-uploader raises for a
 // dataset flagged as holding recordings of people, the Upload button held until it is confirmed, and
@@ -44,6 +44,8 @@ test("a flagged dataset warns, holds the upload until it is confirmed, and offer
   await expect(page.locator(banner)).toContainText("HUMAN SUBJECTS");
   await expect(page.locator("#humanSubjectsUnconfirmed")).toBeVisible();
   await expect(page.locator("#blurTools")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurOffer")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurRefusal")).toBeHidden();
   // Everything else about the selection is ready, so the warning is the only thing in the way.
   await expect(page.locator("#btnUpload")).toBeDisabled();
   await expect(page.locator("#uploadStatus")).toContainText("Confirm the human-subjects notice");
@@ -58,6 +60,36 @@ test("a flagged dataset warns, holds the upload until it is confirmed, and offer
   await expect(page.locator(banner)).toBeHidden();
   await expect(page.locator("#blurTools")).toBeHidden();
 });
+
+test("a video from EMBER, de-identified already, can be uploaded from and is offered no blur tool", async ({ page }) => {
+  await page.goto("/?test&mock_video&num_datasets=1&human_subjects&from_ember&frame&mock_ready");
+  await expect(page.locator("#dandisetSingleText")).toContainText("214000");
+  await expect(page.locator("#view")).toBeVisible();
+
+  await expect(page.locator("#humanSubjectsBlurRefusal")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurOffer")).toBeHidden();
+  await expect(page.locator("#blurTools")).toBeHidden();
+  // The rest of the notice still holds the upload, and still lets go of it.
+  await expect(page.locator("#btnUpload")).toBeDisabled();
+  await page.locator("#humanSubjectsConfirmBtn").click();
+  await expect(page.locator("#btnUpload")).toBeEnabled();
+});
+
+// A link says nothing but its address about where the video is, and it is all a reload has to go by.
+for (const [whose, url, offered] of [
+  ["another site", "https://videos.test/linked-clip.webm", true],
+  ["EMBER", "https://ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83", false],
+] as const) {
+  test(`a video opened from a link to ${whose} is ${offered ? "" : "not "}offered the blur tool`, async ({ page }) => {
+    await page.goto("/");
+    const clip = await recordClipBytes(page);
+    await page.route(url, (route) => route.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+    await page.goto(`/?test&num_datasets=1&human_subjects&url=${encodeURIComponent(url)}`);
+    await expect(page.locator("#view")).toBeVisible();
+    await expect(page.locator("#humanSubjectsBlurRefusal")).toBeVisible({ visible: !offered });
+    await expect(page.locator("#blurTools")).toBeVisible({ visible: offered });
+  });
+}
 
 test("blur areas are placed, resized and removed on the picture", async ({ page }) => {
   await page.goto("/?test&mock_video&num_datasets=1&human_subjects");

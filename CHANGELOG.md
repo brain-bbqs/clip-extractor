@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.9.1
+## 1.9.2
 
 #### 🐛 Bug Fix
 
 - Uploading into a dataset that already describes itself no longer changes anything its description says, and leaves the description files alone when there is nothing to add. ([#120](https://github.com/brain-bbqs/clip-extractor/pull/120))
+
+## 1.9.1
+
+#### 🐛 Bug Fix
+
+- The blur tool is no longer offered for a video opened from EMBER, whose de-identified original is already there; the purpose of the blur tool remains intended for local files and links from other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
 
 ## 1.9.0
 
