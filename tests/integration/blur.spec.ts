@@ -44,6 +44,8 @@ test("a flagged dataset warns, holds the upload until it is confirmed, and offer
   await expect(page.locator(banner)).toContainText("HUMAN SUBJECTS");
   await expect(page.locator("#humanSubjectsUnconfirmed")).toBeVisible();
   await expect(page.locator("#blurTools")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurOffer")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurRefusal")).toBeHidden();
   // Everything else about the selection is ready, so the warning is the only thing in the way.
   await expect(page.locator("#btnUpload")).toBeDisabled();
   await expect(page.locator("#uploadStatus")).toContainText("Confirm the human-subjects notice");
@@ -57,6 +59,20 @@ test("a flagged dataset warns, holds the upload until it is confirmed, and offer
   await page.locator('#deliverSeg button[data-deliver="download"]').click();
   await expect(page.locator(banner)).toBeHidden();
   await expect(page.locator("#blurTools")).toBeHidden();
+});
+
+test("a video that is on EMBER already can be uploaded from, but not blurred", async ({ page }) => {
+  await page.goto("/?test&mock_video&num_datasets=1&human_subjects&from_ember&frame&mock_ready");
+  await expect(page.locator("#dandisetSingleText")).toContainText("214000");
+  await expect(page.locator("#view")).toBeVisible();
+
+  await expect(page.locator("#humanSubjectsBlurRefusal")).toBeVisible();
+  await expect(page.locator("#humanSubjectsBlurOffer")).toBeHidden();
+  await expect(page.locator("#blurTools")).toBeHidden();
+  // The rest of the notice still holds the upload, and still lets go of it.
+  await expect(page.locator("#btnUpload")).toBeDisabled();
+  await page.locator("#humanSubjectsConfirmBtn").click();
+  await expect(page.locator("#btnUpload")).toBeEnabled();
 });
 
 test("blur areas are placed, resized and removed on the picture", async ({ page }) => {

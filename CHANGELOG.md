@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+#### 🐛 Bug Fix
+
+- The blur tool is no longer offered for a video opened from EMBER, whose unblurred original is there already; it stays for files on your computer and links to other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
+
 ## 1.8.0
 
 #### 🚀 Enhancement

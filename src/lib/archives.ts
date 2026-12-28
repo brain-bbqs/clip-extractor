@@ -383,3 +383,13 @@ export async function hydrateDandisetNames(
 export function dandisetWebUrl(dandiset: ArchiveDandiset, web: string = EMBER_ARCHIVE.web): string {
   return `${web}/dandiset/${dandiset.id}/${dandiset.version}`;
 }
+
+/** Whether a video's address is EMBER's own: its website or API, the sandbox's included, or one of its
+ * storage buckets. A link opened again after a reload says no more than this about where it is from. */
+export function isEmberUrl(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { hostname, pathname } = new URL(url);
+  if (hostname === "emberarchive.org" || hostname.endsWith(".emberarchive.org")) return true;
+  const bucket = /^(?:([\w.-]+)\.)?s3[\w.-]*\.amazonaws\.com$/.exec(hostname);
+  return bucket !== null && (bucket[1] || pathname.slice(1)).startsWith("ember-");
+}
