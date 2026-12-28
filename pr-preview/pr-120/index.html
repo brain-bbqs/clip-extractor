@@ -19,7 +19,7 @@ try {
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-small-32-Dbw-CWbA.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-small-16-Cy9-lsb0.png" />
     <link rel="apple-touch-icon" href="./assets/icon-180-qInRyNvI.png" />
-    <script type="module" crossorigin src="./assets/index-DPhBRr37.js"></script>
+    <script type="module" crossorigin src="./assets/index-CgeUUBUO.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-D79-ekCr.css">
   </head>
   <body>
@@ -546,6 +546,10 @@ Note anything that went wrong in it, or any other details you want to share alon
           <p id="dandisetSingle" class="dandiset-single" hidden><span id="dandisetSingleText"></span></p>
           <p id="dandisetEmbargoError" class="dandiset-embargo-error" hidden>
             This dataset is not embargoed. Direct uploads are only allowed to embargoed dandisets; contact EMBER/BBQS admins.
+          </p>
+          <p id="dandisetLayoutError" class="dandiset-embargo-error" hidden>
+            This dataset is not laid out as BIDS: it holds files but has no BIDS dataset_description.json. Clips can only be added to a BIDS
+            dataset or an empty one.
           </p>
 
           <!-- The same warning bbqs-uploader raises for a dataset flagged as holding human-subjects
