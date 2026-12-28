@@ -10,7 +10,7 @@ interface AppStoryOptions {
   signedIn?: boolean;
 }
 
-// Mirrors what main.ts renders once an EMBER sign-in resolves and the incoming datasets load:
+// Mirrors what main.ts renders once an EMBER sign-in resolves and their datasets load, with one picked before:
 // the header avatar in place of the sign-in button, the delivery card switched to Upload (its
 // default once there is a dataset to upload to), and the populated destination picker.
 // Storybook never talks to the archive, so the story fills in the same elements by hand.
