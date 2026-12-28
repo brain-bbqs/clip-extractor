@@ -1,12 +1,18 @@
 # Changelog
 
-## 1.7.22
+## 1.7.23
 
 #### 🐛 Bug Fix
 
 - Portrait and mirrored phone videos now play and export the right way round. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A snippet now holds exactly the selected frames, with any blur where it was placed, also for a video that is turned or mirrored, has non-square pixels or several tracks, or changes size partway. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
 - A video in a codec the browser cannot play, such as the HEVC iPhones record by default, is now refused with the reason instead of opening as a black player. ([#121](https://github.com/brain-bbqs/clip-extractor/pull/121))
+
+## 1.7.22
+
+#### 🚀 Enhancement
+
+- Checked your incoming datasets against a public list of data ingest task force members instead of asking a separate service, and named the task force as the people to ask for access. ([#127](https://github.com/brain-bbqs/clip-extractor/pull/127))
 
 ## 1.7.21
 

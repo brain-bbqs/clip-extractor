@@ -33,7 +33,7 @@ export interface DestinationHost {
   archiveInstance: DandiInstance;
   /** That archive's OAuth client. */
   oauth: OAuthClient;
-  /** Whether this is `?sandbox`, whose datasets the admin check does not answer for. */
+  /** Whether this is `?sandbox`, whose datasets need no task force member among their owners. */
   sandbox: boolean;
   /** The `?test` plan, or null on an ordinary load. */
   testInjection: TestInjection | null;
@@ -98,7 +98,7 @@ export interface Destination {
 export function createDestination(els: ClipExtractorElements, account: AccountElements, host: DestinationHost): Destination {
   // Authorization Code + PKCE against the EMBER archive, then the same "Incoming: " dataset
   // discovery the uploader uses: datasets the signed-in user owns whose title carries the BBQS
-  // staging-dataset prefix and that a BBQS/EMBER admin co-owns (see `listIncomingDandisets`).
+  // staging-dataset prefix and that a data ingest task force member co-owns (see `listIncomingDandisets`).
   let oauthTokens: OAuthTokenSet | null = null;
   // The dandiset id restored from a previous session, applied once the dropdown holds the signed-in
   // user's incoming datasets (a <select> can't carry a value before its options exist).
@@ -182,13 +182,13 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   function applyDatasetList(datasets: IncomingDandiset[], unverified = 0): void {
     currentDatasets = datasets;
     if (!datasets.length) {
-      // "Nothing to offer" has two very different causes: the admin check answered no (or the user
+      // "Nothing to offer" has two very different causes: the owner check answered no (or the user
       // genuinely owns no incoming datasets), or it never answered at all. Telling someone to ask
-      // an admin for access when the service is simply unreachable sends them after the wrong bug.
+      // for access when the check simply could not be made sends them after the wrong bug.
       setDandisetPlaceholder(
         unverified > 0
-          ? "Could not verify your incoming datasets with the BBQS/EMBER admin service; datasets that cannot be verified are never offered. See the browser console for details."
-          : "You have not been added to any direct-upload datasets; please reach out to EMBER/BBQS admins to request this.",
+          ? "Could not check who owns your incoming datasets; datasets that cannot be verified are never offered. See the browser console for details."
+          : "You have not been added to any direct-upload datasets; please reach out to the BBQS data ingest task force to request this.",
       );
       return;
     }
@@ -251,8 +251,8 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     });
     setDandisetPlaceholder("Loading your incoming datasets…");
     try {
-      // The admin-check service answers for production's datasets, so the sandbox offers every
-      // "Incoming: " dataset the account owns there instead (see lib/sandbox.ts).
+      // Task force members need not have accounts on the sandbox, so it offers every "Incoming: "
+      // dataset the account owns there instead (see lib/sandbox.ts).
       const { datasets, unverified } = host.sandbox
         ? await listSandboxIncomingDandisets(currentConfig())
         : await listIncomingDandisets(currentConfig());

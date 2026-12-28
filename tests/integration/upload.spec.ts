@@ -1,4 +1,4 @@
-import { stubAdminCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
+import { stubTaskForceCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect } from "./fixtures";
 import { loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
@@ -137,7 +137,7 @@ test("the completion link retires when a different destination is picked", async
       },
     }),
   );
-  await stubAdminCheck(page, "000456");
+  await stubTaskForceCheck(page, "000456");
   await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
 
   await page.goto("/");
