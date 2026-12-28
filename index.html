@@ -500,16 +500,16 @@ Note anything that went wrong in it, or any other details you want to share alon
         </label>
         <!-- Who the selection shows. All three are optional, on both routes: the ID names the files, and
              the sex and species go into the dataset's participants table (see ui/subjectFields.ts, which
-             also rewrites the line under the ID). The species is free text; the list only saves typing
+             also marks a field that cannot be set, with the reason on hover). The species is free text; the list only saves typing
              the common ones. -->
         <div class="subject-fields" role="group" aria-label="Subject">
           <label for="subjectId">
-            <span>Subject ID</span>
+            <span>Subject ID <span class="field-locked" id="subjectIdLocked" role="img" hidden>⚠️</span></span>
             <input type="text" id="subjectId" autocomplete="off" spellcheck="false" aria-describedby="subjectNote" />
           </label>
-          <p class="hint subject-note" id="subjectNote">Optional. Names the files after the subject, and lets you add a sex and species.</p>
+          <p class="hint subject-note" id="subjectNote" hidden></p>
           <label for="subjectSex">
-            <span>Sex</span>
+            <span>Sex <span class="field-locked" id="subjectSexLocked" role="img" hidden>⚠️</span></span>
             <select id="subjectSex" disabled>
               <option value="">Not given</option>
               <option value="F">Female</option>
@@ -518,7 +518,7 @@ Note anything that went wrong in it, or any other details you want to share alon
             </select>
           </label>
           <label for="subjectSpecies">
-            <span>Species</span>
+            <span>Species <span class="field-locked" id="subjectSpeciesLocked" role="img" hidden>⚠️</span></span>
             <input type="text" id="subjectSpecies" list="speciesNames" spellcheck="false" placeholder="Latin name" disabled />
           </label>
           <datalist id="speciesNames">

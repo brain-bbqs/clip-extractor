@@ -23,10 +23,21 @@ export interface SubjectFields {
   typedId: () => string;
   /** What there is to record about the subject, or null when the visitor has given nothing at all. */
   details: () => ParticipantDetails | null;
-  /** Re-derives the fields and the line under them from the open video and the host's state. */
+  /** Re-derives the fields, their warning signs and the line under them from the open video and the host's state. */
   render: () => void;
   /** Empties all three, for a video that is no longer open. */
   clear: () => void;
+}
+
+const FROM_ARCHIVE = "Read from the video's path on EMBER, so it cannot be changed here.";
+const NO_SUBJECT = "Needs a subject ID first.";
+
+/** Puts the warning sign beside a field's name while the field cannot be set, with the reason on hover,
+ * or takes it away for a null reason. */
+function markLocked(sign: HTMLElement, reason: string | null): void {
+  sign.hidden = reason === null;
+  sign.title = reason ?? "";
+  sign.setAttribute("aria-label", reason ?? "");
 }
 
 function isSex(value: string): value is Sex {
@@ -35,9 +46,6 @@ function isSex(value: string): value is Sex {
 
 /** Wires the fields up. Called once at boot; every listener below lives for the life of the page. */
 export function createSubjectFields(els: ClipExtractorElements, host: SubjectFieldsHost): SubjectFields {
-  /** What the line under the fields says while there is nothing in them, kept from the markup. */
-  const emptyNote = els.subjectNote.textContent;
-
   const pathSubject = (): string | null => parseSourceSubjectSession(host.sourcePath()).sub;
 
   function details(): ParticipantDetails | null {
@@ -48,10 +56,10 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
     return typed || sex || species ? { sex, species } : null;
   }
 
+  /** Says what a typed ID comes down to, where that is not simply what was typed. */
   function renderNote(fromPath: string | null, label: string | null): void {
     const typed = els.subjectId.value.trim();
-    if (fromPath !== null) els.subjectNote.textContent = "Read from the video's path in the archive.";
-    else if (!typed) els.subjectNote.textContent = emptyNote;
+    if (fromPath !== null || !typed) els.subjectNote.textContent = "";
     else if (label === null) els.subjectNote.textContent = "This does not name a subject, so it counts as not given.";
     else if (typed === label || typed === `sub-${label}`) els.subjectNote.textContent = "";
     else {
@@ -59,6 +67,7 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
       saved.textContent = `sub-${label}`;
       els.subjectNote.replaceChildren("Saved as ", saved);
     }
+    els.subjectNote.hidden = els.subjectNote.textContent === "";
   }
 
   function render(): void {
@@ -73,6 +82,9 @@ export function createSubjectFields(els: ClipExtractorElements, host: SubjectFie
     // Nothing is recorded about a subject nobody named: every such animal is `sub-unknown`, and one
     // row cannot describe them all.
     for (const field of [els.subjectSex, els.subjectSpecies]) field.disabled = host.busy() || label === null;
+    // Not for a running delivery: that holds every control on the card, and is over soon.
+    markLocked(els.subjectIdLocked, fromPath === null ? null : FROM_ARCHIVE);
+    for (const sign of [els.subjectSexLocked, els.subjectSpeciesLocked]) markLocked(sign, label === null ? NO_SUBJECT : null);
     renderNote(fromPath, label);
   }
 

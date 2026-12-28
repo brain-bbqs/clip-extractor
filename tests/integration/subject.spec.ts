@@ -183,7 +183,9 @@ test("a video from the archive shows the subject its path names, read-only", asy
   await expect(page.locator("#btnDownload")).toBeEnabled();
   await expect(page.locator("#subjectId")).toHaveValue("01");
   await expect(page.locator("#subjectId")).toHaveAttribute("readonly", "");
-  await expect(page.locator("#subjectNote")).toContainText("the video's path");
+  await expect(page.locator("#subjectIdLocked")).toBeVisible();
+  await expect(page.locator("#subjectIdLocked")).toHaveAttribute("title", /the video's path on EMBER/);
+  await expect(page.locator("#subjectNote")).toBeHidden();
 
   // Named by the archive already, so there is a subject to give a species to.
   await page.locator("#subjectSpecies").fill("Danio rerio");

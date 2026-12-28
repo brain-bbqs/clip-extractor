@@ -1173,13 +1173,15 @@ img.seg-icon {
 .subject-fields :is(input, select):disabled {
   opacity: 0.6;
 }
-/* Held to a line's height with nothing to say, so the page does not jump as an ID is typed. */
+/* Beside the name of a field that cannot be set; the reason is its title. */
+.field-locked {
+  cursor: help;
+}
 .subject-note {
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 0;
   overflow-wrap: anywhere;
-  min-height: 1.3em;
 }
 @media (max-width: 600px) {
   .subject-fields {

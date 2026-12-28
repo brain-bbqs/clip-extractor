@@ -46,12 +46,27 @@ describe("the subject fields", () => {
     expect(els.subjectNote.textContent).toBe(note);
   });
 
-  it("put the opening line back once the ID is emptied", () => {
-    const opening = els.subjectNote.textContent;
-    expect(opening).toContain("Optional.");
+  it("say nothing under the fields unless a typed ID comes down to something else", () => {
+    expect(els.subjectNote.hidden).toBe(true);
     type(els.subjectId, "mouse 1");
+    expect(els.subjectNote.hidden).toBe(false);
     type(els.subjectId, "");
-    expect(els.subjectNote.textContent).toBe(opening);
+    expect(els.subjectNote.hidden).toBe(true);
+  });
+
+  it("mark each field that cannot be set, for as long as it cannot, with the reason on hover", () => {
+    const signs = (): (string | null)[] =>
+      [els.subjectIdLocked, els.subjectSexLocked, els.subjectSpeciesLocked].map((sign) => (sign.hidden ? null : sign.title));
+    expect(signs()).toEqual([null, "Needs a subject ID first.", "Needs a subject ID first."]);
+    type(els.subjectId, "M01");
+    expect(signs()).toEqual([null, null, null]);
+    page.sourcePath = "sub-01/ses-02/mice.mp4";
+    fields.render();
+    expect(signs()).toEqual(["Read from the video's path on EMBER, so it cannot be changed here.", null, null]);
+    expect(els.subjectIdLocked.getAttribute("aria-label")).toBe(els.subjectIdLocked.title);
+    page.sourcePath = null;
+    fields.render();
+    expect(signs()).toEqual([null, "Needs a subject ID first.", "Needs a subject ID first."]);
   });
 
   it("hold still while a delivery runs", () => {
@@ -67,7 +82,6 @@ describe("the subject fields", () => {
     expect(els.subjectId.value).toBe("01");
     expect(els.subjectId.readOnly).toBe(true);
     expect(els.subjectSex.disabled).toBe(false);
-    expect(els.subjectNote.textContent).toContain("in the archive");
 
     // The next video names no subject, so this one's must not stay behind as though it had been typed.
     page.sourcePath = null;
