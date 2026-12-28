@@ -905,8 +905,8 @@ function caption(at: number): string {
 // them and every extraction carries them; the tool below owns the rings, the controls, and what
 // happens when either is used. Whether it is offered at all is the human-subjects gate's answer
 // (see ui/destination.ts), or an area already placed, which must stay removable however the
-// destination changed underneath it. Never for a video that is on EMBER already: a blurred copy next to
-// the unblurred recording it names as its source would hide nothing.
+// destination changed underneath it. Never for a video opened from EMBER, which
+// was de-identified before it was uploaded: the tool is for what has not been through that yet.
 
 /** Whether the open video was read from EMBER, rather than from the computer or another site. */
 function sourceIsOnEmber(): boolean {

@@ -4,7 +4,7 @@
 
 #### 🐛 Bug Fix
 
-- The blur tool is no longer offered for a video opened from EMBER, whose unblurred original is there already; it stays for files on your computer and links to other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
+- The blur tool is no longer offered for a video opened from EMBER, whose de-identified original is already there; the purpose of the blur tool remains intended for local files and links from other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
 
 ## 1.9.0
 
