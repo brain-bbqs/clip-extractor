@@ -4,7 +4,7 @@
 
 #### 🐛 Bug Fix
 
-- A video opened from EMBER keeps its subject, file name and dataset after a reload, a sign-in, or opening its link elsewhere. ([#PRNUM](https://github.com/brain-bbqs/clip-extractor/pull/PRNUM))
+- A video opened from EMBER keeps its subject, file name and dataset after a reload, a sign-in, or opening its link elsewhere. ([#130](https://github.com/brain-bbqs/clip-extractor/pull/130))
 
 ## 1.10.0
 
