@@ -10,6 +10,12 @@
 
 - Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
 
+## 1.9.1
+
+#### 🐛 Bug Fix
+
+- The blur tool is no longer offered for a video opened from EMBER, whose de-identified original is already there; the purpose of the blur tool remains intended for local files and links from other sites. ([#129](https://github.com/brain-bbqs/clip-extractor/pull/129))
+
 ## 1.9.0
 
 #### 🚀 Enhancement
