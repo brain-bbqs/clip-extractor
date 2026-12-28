@@ -19,7 +19,7 @@ try {
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-small-32-Dbw-CWbA.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-small-16-Cy9-lsb0.png" />
     <link rel="apple-touch-icon" href="./assets/icon-180-qInRyNvI.png" />
-    <script type="module" crossorigin src="./assets/index-CmIK3MKa.js"></script>
+    <script type="module" crossorigin src="./assets/index-MTVdM-uD.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-D76EscSv.css">
   </head>
   <body>
@@ -281,7 +281,7 @@ try {
              means anything before there is one. -->
         <div id="playerControls" hidden>
           <!-- Blur tool. Revealed when the upload destination is a dataset flagged as holding
-               human-subjects data (see main.ts), and kept on screen for as long as any area exists so
+               human-subjects data, unless the video is from EMBER (see main.ts), and kept on screen for as long as any area exists so
                one placed under that flag can always be found and removed again. -->
           <div id="blurTools" class="blur-tools" hidden>
             <div class="blur-tools-row">
@@ -591,7 +591,11 @@ Note anything that went wrong in it, or any other details you want to share alon
               <span>This dataset has been flagged as being intended for HUMAN SUBJECTS</span>
               <span aria-hidden="true">⚠️</span>
             </p>
-            <p class="human-subjects-body">
+            <p id="humanSubjectsBlurRefusal" class="human-subjects-body" hidden>
+              This video is from EMBER, where recordings are de-identified before they are uploaded, so the blur tool is not offered for it.
+              The tool is for files on your computer and links to other sites.
+            </p>
+            <p id="humanSubjectsBlurOffer" class="human-subjects-body">
               The blur tool under the player can be used to cover a face or anything else identifying, in whatever you extract: the blurred
               pixels are burned into the snippet, the frame and the pose overlay alike, before any of them leave this page.
             </p>
