@@ -21,6 +21,7 @@ const archive = routeFetch([
         results: [{ identifier: "000123", draft_version: { name: "Incoming: Sandbox Lab" }, embargo_status: "EMBARGOED" }],
       }),
   },
+  { match: `${SANDBOX_API}/dandisets/000123/versions/draft/assets/`, respond: () => jsonResponse({ results: [], next: null }) },
   {
     match: `${SANDBOX_API}/dandisets/000123/versions/draft/`,
     respond: () => jsonResponse({ name: "Incoming: Sandbox Lab", description: "A sandbox dataset." }),
@@ -43,10 +44,13 @@ describe("main.ts boot under ?sandbox, signed in to the sandbox", () => {
   });
 
   it("sends the sandbox token to the sandbox archive and nothing to production", async () => {
-    await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(1));
+    await vi.waitFor(() => expect(archive.callsTo("/versions/draft/").length).toBe(3));
     const sandboxCalls = archive.callsTo(SANDBOX_API);
     expect(sandboxCalls.map((c) => c.url.slice(SANDBOX_API.length)).sort()).toEqual([
       "/dandisets/000123/versions/draft/",
+      // Whether the dataset is a BIDS one: its description, and then whether it holds anything at all.
+      "/dandisets/000123/versions/draft/assets/?metadata=false&page_size=1",
+      "/dandisets/000123/versions/draft/assets/?path=dataset_description.json&metadata=false&page_size=100",
       "/dandisets/?user=me&embargoed=true&page_size=1000",
       "/users/me/",
     ]);

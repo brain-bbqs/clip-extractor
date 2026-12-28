@@ -52,7 +52,7 @@ import { bytes, errorMessage, isInterruption, throwIfInterrupted } from "@brain-
 import { bundleFileName, type AssetEntities } from "./lib/extract";
 import { tarGzip, type BundleEntry } from "./lib/bundle";
 import { PHASE_LABEL, uploadAsset } from "./lib/upload";
-import { readExistingDatasetDescriptions } from "./lib/datasetDescription";
+import { readDatasetLayout, readExistingDatasetDescriptions, readExistingText } from "./lib/datasetDescription";
 import { friendlyError } from "./lib/errors";
 import { createSelectionAssembler, type DeliverableFile } from "./ui/selectionAssembler";
 import { createTimelineControls } from "./ui/timelineControls";
@@ -61,7 +61,7 @@ import { saveBlob } from "./ui/download";
 import { StageStatus } from "./ui/stageStatus";
 import { createBlurTool } from "./ui/blurTool";
 import { createBrowsePane } from "./ui/browsePane";
-import { createDestination } from "./ui/destination";
+import { createDestination, type DestinationLayout } from "./ui/destination";
 import { readUrlState, takeStashedUrlState, writeUrlState, type UrlState } from "./lib/urlState";
 import {
   fromEmberArchiveSource,
@@ -1328,6 +1328,7 @@ const {
   refreshDandisetOptions,
   humanSubjectsFlagged,
   humanSubjectsUnconfirmed,
+  destinationLayout,
   renderHumanSubjectsBanner,
 } = destination;
 
@@ -1544,7 +1545,17 @@ function updateStopButtons(): void {
   }
 }
 
-// Enablement, the embargo warning, and both panes' copy, all derived from the current video,
+/** What the destination still needs before an upload, or nothing. */
+function destinationBlock(dandisetId: string, layout: DestinationLayout, unconfirmed: boolean): string {
+  if (!dandisetId) return "Pick an upload destination above.";
+  if (layout === "checking") return "Checking how the dataset is laid out…";
+  return unconfirmed ? "Confirm the human-subjects notice above." : "";
+}
+
+/** The refusal of an upload to a dataset laid out some other way, as the line under the picker words it. */
+const NOT_BIDS = "this dataset is not laid out as BIDS, and clips can only be added to a BIDS dataset or an empty one.";
+
+// Enablement, the embargo and layout warnings, and both panes' copy, all derived from the current video,
 // selection, selector mode, and destination.
 function updateDeliveryGate(): void {
   const cfg = currentConfig();
@@ -1556,9 +1567,12 @@ function updateDeliveryGate(): void {
   // archive, and the description is the one thing only the person making it can supply.
   const described = els.selectionDescription.value.trim() !== "";
   const unconfirmed = humanSubjectsUnconfirmed();
+  const layout = destinationLayout();
   els.dandisetEmbargoError.hidden = !notEmbargoed;
+  els.dandisetLayoutError.hidden = layout !== "other";
   els.btnDownload.disabled = deliveryBusy || !hasVideo || !selected || !described;
-  els.btnUpload.disabled = deliveryBusy || !hasVideo || !selected || !described || !cfg.dandisetId || notEmbargoed || unconfirmed;
+  const destinationReady = !!cfg.dandisetId && !notEmbargoed && layout === "ok" && !unconfirmed;
+  els.btnUpload.disabled = deliveryBusy || !hasVideo || !selected || !described || !destinationReady;
   els.btnUpload.hidden = uploadSubmitted;
   updateStopButtons();
   // A delivery reads the video and the pose as it runs, so neither can be closed out from under it.
@@ -1579,12 +1593,7 @@ function updateDeliveryGate(): void {
   // A finished delivery's own line outranks these captions until it is retired.
   if (!showsOutcome(els.downloadStatus)) setStatus(els.downloadStatus, blocked);
   if (!showsOutcome(els.uploadStatus)) {
-    const destination = !cfg.dandisetId
-      ? "Pick an upload destination above."
-      : unconfirmed
-        ? "Confirm the human-subjects notice above."
-        : "";
-    setStatus(els.uploadStatus, blocked || destination);
+    setStatus(els.uploadStatus, blocked || destinationBlock(cfg.dandisetId, layout, unconfirmed));
   }
 }
 
@@ -1765,11 +1774,14 @@ async function runUpload(): Promise<void> {
         await ensureFreshOAuth();
         const cfg = currentConfig();
         if (!cfg.dandisetId) throw new Error("Pick an upload destination first.");
+        // Asked again even though the picker did: the answer there can be old by now, or missing.
+        if ((await readDatasetLayout(cfg)) === "other") throw new Error(NOT_BIDS);
         // The `dataset_description.json` files credit the uploader in `Authors`, so resolve the
         // account here if the header's own lookup has not landed (or was never made) yet.
         if (!destination.user()) destination.setUser(await fetchArchiveUser(cfg).catch(() => null));
       },
       existingDescriptions: () => readExistingDatasetDescriptions(currentConfig()),
+      existingBidsIgnore: (path) => readExistingText(currentConfig(), path),
       // Silent once Stop has been pressed, for the same reason the save route's is.
       onProgress: (message, fraction) => {
         if (signal.aborted) return;
@@ -1786,7 +1798,7 @@ async function runUpload(): Promise<void> {
     endDelivery();
     setUploadProgress(1, true);
     // Deliberately terse: uploadOne() has already logged every asset path to the console, and the
-    // link goes straight to this upload's own derivatives directory in the archive's file browser.
+    // link goes straight to the directory this upload's files went into in the archive's file browser.
     setStatusLink(
       els.uploadStatus,
       "Upload complete - ",
@@ -1806,7 +1818,7 @@ async function runUpload(): Promise<void> {
       const left =
         registered === 0
           ? "Nothing reached the dataset."
-          : `${registered} file${registered === 1 ? "" : "s"} had already gone up and stay in the dataset, in a directory of their own.`;
+          : `${registered} file${registered === 1 ? "" : "s"} had already gone up and stay in the dataset.`;
       setStatus(els.uploadStatus, `Upload stopped. ${left} Adjust the selection and upload again.`, "stopped");
       log(`Upload stopped after ${registered} file(s).`, "warn");
       return;

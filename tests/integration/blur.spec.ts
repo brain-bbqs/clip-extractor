@@ -110,6 +110,6 @@ test("a blurred selection is uploaded without the original", async ({ page }) =>
   // The frame, its sidecar, and all three dataset_description.json files; no actual sourcedata
   // content beside them (sourcedata/rawbids's own description is still written, same as the other
   // two: all three are dataset-level, not tied to what any one delivery actually put underneath).
-  expect(registered).toHaveLength(5);
-  expect(registered.some((path) => path.startsWith("sourcedata/") && !path.endsWith("dataset_description.json"))).toBe(false);
+  expect(registered).toHaveLength(7);
+  expect(registered.some((path) => path.startsWith("sourcedata/") && !/(dataset_description\.json|\.bidsignore)$/.test(path))).toBe(false);
 });

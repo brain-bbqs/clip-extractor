@@ -57,11 +57,10 @@ the four links in the table do, rather than leaning on their defaults.
 
 **What a ready link previews**: `mock_ready` crosses two choices, and the four links in the table
 above are that grid spelled out. _Where the video came from_: `from_local` (the default) is the
-"dropped locally" case: no archive path, so the output falls back to `sub-unknown`, its derivatives
-sit in a `recording-<label>/` directory, and `dataset_description.json` gets no `SourceDatasets`
+"dropped locally" case: no archive path, so the output falls back to `sub-unknown`, and `dataset_description.json` gets no `SourceDatasets`
 entry, since a local file has no URL to name. `from_ember` instead makes the same mock video look as
 though it had been opened out of the archive at `sub-01/ses-02/…`, which is what a real Browse EMBER
-selection produces: a known subject and session, a `date-<label>_time-<label>/` directory, and a real
+selection produces: a known subject and session, and a real
 `URL` in `SourceDatasets`. _What is selected in it_: `frame` (the default) marks a still frame, which
 needs no ffmpeg.wasm, and so no CDN, to extract; `snippet` marks a range instead, previewing the
 video sidecar's own `VideoCodec`/`VideoFrameCount` and, with `mock_slp`, a rendered overlay. Both

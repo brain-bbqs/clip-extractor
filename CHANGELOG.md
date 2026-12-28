@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+#### 🚀 Enhancement
+
+- Clips are now saved under names that are valid BIDS, straight in the subject's `beh` folder, and can be uploaded only to a BIDS dataset or an empty one. ([#PRNUM](https://github.com/brain-bbqs/clip-extractor/pull/PRNUM))
+
 ## 1.7.21
 
 #### 🏠 Internal

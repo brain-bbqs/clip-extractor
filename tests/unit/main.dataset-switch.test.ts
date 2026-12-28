@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Boots the real app signed in with three incoming datasets to choose between, against a stubbed
+// Boots the real app signed in with four incoming datasets to choose between, against a stubbed
 // archive, and picks a different one in the destination dropdown: the link, the stored choice, the
 // embargo warning and the human-subjects warning all follow the dataset that is now picked.
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
@@ -9,12 +9,19 @@ import { bootMain, el } from "./helpers/mainHarness";
 
 const API = "https://api-dandi.emberarchive.org/api";
 
-/** Three staging datasets that differ in the two things the upload card warns about: one ordinary,
- * one flagged as holding recordings of people, and one that is no longer embargoed. */
-const DATASETS = [
+/** Staging datasets that differ in what the upload card warns about: one ordinary, one flagged as holding
+ * recordings of people, one that is no longer embargoed, and one that is not laid out as BIDS. */
+const DATASETS: { identifier: string; name: string; embargo_status: string; description: string; files?: string[] }[] = [
   { identifier: "000123", name: "Incoming: Test Lab", embargo_status: "EMBARGOED", description: "A test dataset." },
   { identifier: "000456", name: "Incoming: Clinic", embargo_status: "EMBARGOED", description: "Gait recordings. CONTAINS HUMAN SUBJECTS." },
   { identifier: "000789", name: "Incoming: Released", embargo_status: "OPEN", description: "A dataset that has been released." },
+  {
+    identifier: "000990",
+    name: "Incoming: Own Layout",
+    embargo_status: "EMBARGOED",
+    description: "Folders of its own.",
+    files: ["mouse1/day1.mp4"],
+  },
 ];
 
 const archive = routeFetch([
@@ -31,6 +38,10 @@ const archive = routeFetch([
   },
   ...DATASETS.flatMap((d) => [
     { match: `/admin-owned/${d.identifier}`, respond: () => jsonResponse({ adminOwned: true }) },
+    {
+      match: `${API}/dandisets/${d.identifier}/versions/draft/assets/`,
+      respond: () => jsonResponse({ results: (d.files ?? []).map((path) => ({ asset_id: "a1", path })), next: null }),
+    },
     {
       match: `${API}/dandisets/${d.identifier}/versions/draft/`,
       respond: () => jsonResponse({ name: d.name, description: d.description }),
@@ -49,7 +60,7 @@ function pick(identifier: string): void {
 
 /** How many times the archive has been asked for `identifier`'s draft description. */
 function draftReads(identifier: string): number {
-  return archive.callsTo(`${API}/dandisets/${identifier}/versions/draft/`).length;
+  return archive.callsTo(`${API}/dandisets/${identifier}/versions/draft/`).filter((call) => call.url.endsWith("/draft/")).length;
 }
 
 function storedDandisetId(): unknown {
@@ -65,7 +76,7 @@ beforeAll(async () => {
 describe("main.ts, picking a different upload destination", () => {
   it("starts on the first dataset, with nothing to warn about", () => {
     const select = el<HTMLSelectElement>("dandisetId");
-    expect([...select.options].map((o) => o.value)).toEqual(["000123", "000456", "000789"]);
+    expect([...select.options].map((o) => o.value)).toEqual(["000123", "000456", "000789", "000990"]);
     expect(select.value).toBe("000123");
     expect(el("uploadPane").hidden).toBe(false);
     expect(el("viewDatasetLink").getAttribute("href")).toBe("https://dandi.emberarchive.org/dandiset/000123/draft");
@@ -97,9 +108,16 @@ describe("main.ts, picking a different upload destination", () => {
     expect(storedDandisetId()).toBe("000789");
   });
 
-  it("clears both warnings on the way back to the ordinary dataset", async () => {
+  it("says so when the new pick holds files and is not a BIDS dataset", async () => {
+    pick("000990");
+    await vi.waitFor(() => expect(el("dandisetLayoutError").hidden).toBe(false));
+    expect(el("dandisetEmbargoError").hidden).toBe(true);
+  });
+
+  it("clears the warnings on the way back to the ordinary dataset", async () => {
     pick("000123");
     expect(el("dandisetEmbargoError").hidden).toBe(true);
+    expect(el("dandisetLayoutError").hidden).toBe(true);
     await vi.waitFor(() => expect(draftReads("000123")).toBe(2));
     expect(el("humanSubjectsBanner").hidden).toBe(true);
     expect(storedDandisetId()).toBe("000123");
