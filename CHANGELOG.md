@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.0
+## 1.10.0
 
 #### 🚀 Enhancement
 
@@ -9,6 +9,12 @@
 #### 🐛 Bug Fix
 
 - Exporting a selection and then uploading it no longer gives the uploaded clip the name, and so the time stamp, of the export. ([#122](https://github.com/brain-bbqs/clip-extractor/pull/122))
+
+## 1.9.0
+
+#### 🚀 Enhancement
+
+- Clips can now be uploaded to any dataset you own, embargoed or public, not only to the BBQS "Incoming" ones; with several to choose from, you pick the dataset yourself the first time. ([#128](https://github.com/brain-bbqs/clip-extractor/pull/128))
 
 ## 1.8.0
 

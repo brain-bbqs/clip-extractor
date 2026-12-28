@@ -51,7 +51,7 @@ export function fileBrowserUrl(web: string, dandisetId: string, directory: strin
   return `${web}/dandiset/${dandisetId}/draft/files?location=${encodeURIComponent(directory)}`;
 }
 
-/** Upload is the default whenever it is actually usable: signed in with at least one incoming
+/** Upload is the default whenever it is actually usable: signed in with at least one
  * dataset to upload to; otherwise there is nothing to upload to and Download leads instead. */
 export function defaultDeliveryMode(availableDatasets: number): DeliveryMode {
   return availableDatasets > 0 ? "upload" : "download";

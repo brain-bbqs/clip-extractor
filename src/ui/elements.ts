@@ -122,7 +122,7 @@ export function getElements() {
     dandisetMessage: required<HTMLParagraphElement>("dandisetMessage"),
     dandisetSingle: required<HTMLParagraphElement>("dandisetSingle"),
     dandisetSingleText: required<HTMLSpanElement>("dandisetSingleText"),
-    dandisetEmbargoError: required<HTMLParagraphElement>("dandisetEmbargoError"),
+    dandisetPublicNote: required<HTMLParagraphElement>("dandisetPublicNote"),
     dandisetLayoutError: required<HTMLParagraphElement>("dandisetLayoutError"),
     humanSubjectsBanner: required<HTMLDivElement>("humanSubjectsBanner"),
     humanSubjectsUnconfirmed: required<HTMLDivElement>("humanSubjectsUnconfirmed"),
