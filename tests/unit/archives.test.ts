@@ -406,6 +406,7 @@ describe("isEmberUrl", () => {
     "https://ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83",
     "https://ember-open-data.s3.us-east-2.amazonaws.com/blobs/f16/d2f/f16d2f83?X-Amz-Signature=abc",
     "https://s3.amazonaws.com/ember-open-data/blobs/f16/d2f/f16d2f83",
+    "//ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83",
   ])("takes %s for EMBER's own", (url) => {
     expect(isEmberUrl(url)).toBe(true);
   });

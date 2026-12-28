@@ -385,10 +385,14 @@ export function dandisetWebUrl(dandiset: ArchiveDandiset, web: string = EMBER_AR
 }
 
 /** Whether a video's address is EMBER's own: its website or API, the sandbox's included, or one of its
- * storage buckets. A link opened again after a reload says no more than this about where it is from. */
+ * storage buckets, any whose name starts with `ember-`: only the public one's is known here, and refusing
+ * a stranger's `ember-` bucket costs less than missing one of EMBER's. A link opened again after a reload
+ * says no more than this about where it is from. */
 export function isEmberUrl(url: string): boolean {
-  if (!URL.canParse(url)) return false;
-  const { hostname, pathname } = new URL(url);
+  // Read the way the page fetches it: `//host/path` is an address too, and a bare name is on this site.
+  const base = "https://this-page.invalid";
+  if (!URL.canParse(url, base)) return false;
+  const { hostname, pathname } = new URL(url, base);
   if (hostname === "emberarchive.org" || hostname.endsWith(".emberarchive.org")) return true;
   const bucket = /^(?:([\w.-]+)\.)?s3[\w.-]*\.amazonaws\.com$/.exec(hostname);
   return bucket !== null && (bucket[1] || pathname.slice(1)).startsWith("ember-");

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { seekTo, stubArchive } from "./helpers";
+import { recordClipBytes, seekTo, stubArchive } from "./helpers";
 
 // The human-subjects gate and the blur tool it brings out: the warning bbqs-uploader raises for a
 // dataset flagged as holding recordings of people, the Upload button held until it is confirmed, and
@@ -74,6 +74,22 @@ test("a video that is on EMBER already can be uploaded from, but not blurred", a
   await page.locator("#humanSubjectsConfirmBtn").click();
   await expect(page.locator("#btnUpload")).toBeEnabled();
 });
+
+// A link says nothing but its address about where the video is, and it is all a reload has to go by.
+for (const [whose, url, offered] of [
+  ["another site", "https://videos.test/linked-clip.webm", true],
+  ["EMBER", "https://ember-open-data.s3.amazonaws.com/blobs/f16/d2f/f16d2f83", false],
+] as const) {
+  test(`a video opened from a link to ${whose} is ${offered ? "" : "not "}offered the blur tool`, async ({ page }) => {
+    await page.goto("/");
+    const clip = await recordClipBytes(page);
+    await page.route(url, (route) => route.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+    await page.goto(`/?test&num_datasets=1&human_subjects&url=${encodeURIComponent(url)}`);
+    await expect(page.locator("#view")).toBeVisible();
+    await expect(page.locator("#humanSubjectsBlurRefusal")).toBeVisible({ visible: !offered });
+    await expect(page.locator("#blurTools")).toBeVisible({ visible: offered });
+  });
+}
 
 test("blur areas are placed, resized and removed on the picture", async ({ page }) => {
   await page.goto("/?test&mock_video&num_datasets=1&human_subjects");

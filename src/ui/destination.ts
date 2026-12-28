@@ -363,8 +363,9 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
   // ---- Human-subjects gate (mirrors bbqs-uploader) ----
   // A dataset holding recordings of people is flagged by admins in its draft description (see
   // `containsHumanSubjects`). Picking one as the upload destination raises the same warning the uploader
-  // raises, holds the Upload button until it is confirmed, and brings out the blur tool, which
-  // is what makes the "properly de-identified" the warning asks for something that can be done here.
+  // raises, holds the Upload button until it is confirmed, and brings out the blur tool
+  // (main.ts withholds it for a video that is on EMBER already), which is what makes the "properly
+  // de-identified" the warning asks for something that can be done here.
 
   // Whether the selected dataset's draft description carries the marker phrase. The gate keeps the
   // dandiset ids already confirmed this session, so flipping between datasets does not demand
@@ -381,7 +382,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
       confirmed: els.humanSubjectsConfirmed,
     },
     () => {
-      // The blur tool arrives with the warning, and leaves with it unless something has been blurred.
+      // The blur tool, where main.ts offers it, arrives with the warning, and leaves with it unless something has been blurred.
       host.renderBlurTool();
       host.updateDeliveryGate();
     },

@@ -268,7 +268,7 @@
              means anything before there is one. -->
         <div id="playerControls" hidden>
           <!-- Blur tool. Revealed when the upload destination is a dataset flagged as holding
-               human-subjects data (see main.ts), and kept on screen for as long as any area exists so
+               human-subjects data, unless the video is on EMBER already (see main.ts), and kept on screen for as long as any area exists so
                one placed under that flag can always be found and removed again. -->
           <div id="blurTools" class="blur-tools" hidden>
             <div class="blur-tools-row">
@@ -549,7 +549,8 @@ Note anything that went wrong in it, or any other details you want to share alon
               <span aria-hidden="true">⚠️</span>
             </p>
             <p id="humanSubjectsBlurRefusal" class="human-subjects-body" hidden>
-              This video is on EMBER already, so it cannot be blurred here. To upload a blurred clip, open the recording from your computer.
+              This video is on EMBER already, so it cannot be blurred here. To upload a blurred clip, open the recording from your computer
+              or from a link to another site.
             </p>
             <p id="humanSubjectsBlurOffer" class="human-subjects-body">
               The blur tool under the player can be used to cover a face or anything else identifying, in whatever you extract: the blurred
