@@ -1,4 +1,4 @@
-import { stubTaskForceCheck, stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
+import { stubDraftMetadata } from "@brain-bbqs/test-utils/playwright";
 import { test, expect, type Page } from "./fixtures";
 import { APP_VERSION, loadRecordedVideo, seekTo, stubArchive } from "./helpers";
 
@@ -43,7 +43,7 @@ async function uploadFrame(page: Page): Promise<void> {
   await expect(page.locator("#uploadStatus")).toContainText("Upload complete", { timeout: 60_000 });
 }
 
-/** Gives the stubbed account a second incoming dataset to pick, 000456. */
+/** Gives the stubbed account a second dataset to pick, 000456. */
 async function stubTwoDatasets(page: Page): Promise<void> {
   // Registered after the stub, so this listing takes precedence over its one-dataset one.
   await page.route("**/api-dandi.emberarchive.org/api/dandisets/?user=me&embargoed=true&page_size=1000", (route) =>
@@ -54,13 +54,12 @@ async function stubTwoDatasets(page: Page): Promise<void> {
         previous: null,
         results: [
           { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
-          { identifier: "000456", draft_version: { name: "Incoming: Other Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Other Lab" }, embargo_status: "OPEN" },
         ],
       },
     }),
   );
-  await stubTaskForceCheck(page, "000456");
-  await stubDraftMetadata(page, "000456", { title: "Incoming: Other Lab" });
+  await stubDraftMetadata(page, "000456", { title: "Other Lab" });
 }
 
 test("an upload registers the extract, the original and a matching sidecar", async ({ page }) => {
@@ -228,6 +227,26 @@ test("an upload asks about the layout again, and sends nothing if the dataset ha
   expect(archive.registered).toEqual([]);
 });
 
+for (const [when, answer] of [
+  ["turns out to be flagged", { json: { name: "Test Lab", description: "Gait recordings. CONTAINS HUMAN SUBJECTS." } }],
+  ["cannot be read", { status: 500, body: "" }],
+] as const) {
+  test(`an upload asks about human subjects again, and sends nothing if the description ${when}`, async ({ page }) => {
+    const { registered, uploaded } = await stubArchive(page);
+    await page.goto("/");
+    await loadRecordedVideo(page, "mice.webm");
+    await page.locator('#modeSeg button[data-mode="frame"]').click();
+    await page.locator("#selectionDescription").fill("The picker had nothing to warn about.");
+    await expect(page.locator("#btnUpload")).toBeEnabled();
+    await page.route("**/dandisets/000123/versions/draft/", (route) => route.fulfill(answer));
+    await page.locator("#btnUpload").click();
+    await expect(page.locator("#uploadStatus")).toContainText("Upload failed");
+    await expect(page.locator("#humanSubjectsUnconfirmed")).toBeVisible({ visible: "json" in answer });
+    expect(registered).toEqual([]);
+    expect(uploaded).toEqual([]);
+  });
+}
+
 test("an upload to a BIDS dataset keeps what its own files say", async ({ page }) => {
   const { registered, uploaded } = await stubArchive(page, {
     contents: {
@@ -255,10 +274,13 @@ test("an upload stays with the dataset it was started for", async ({ page }) => 
     if (dandiset && request.method() !== "GET") asked.push(dandiset[1]);
   });
   await page.goto("/");
-  await expect(page.locator("#dandisetId")).toHaveValue("000123");
   await loadRecordedVideo(page, "mice.webm");
   await page.locator('#modeSeg button[data-mode="frame"]').click();
   await page.locator("#selectionDescription").fill("Meant for the first dataset.");
+  // Everything is there but the dataset, which nothing guesses.
+  await expect(page.locator("#uploadStatus")).toHaveText("Pick an upload destination above.");
+  await expect(page.locator("#btnUpload")).toBeDisabled();
+  await page.locator("#dandisetId").selectOption("000123");
   await page.locator("#btnUpload").click();
   await expect(page.locator("#dandisetId")).toBeDisabled();
   // As a sign-in elsewhere or a re-read list could, which no disabled picker stops.
@@ -267,6 +289,12 @@ test("an upload stays with the dataset it was started for", async ({ page }) => 
   expect(asked).toEqual(Array(9).fill("000123"));
   await expect(page.locator("#uploadStatus a")).toHaveAttribute("href", /\/dandiset\/000123\//);
   await expect(page.locator("#dandisetId")).toBeEnabled();
+
+  // The pick, unlike a guess, is there again on the next visit.
+  await page.locator("#dandisetId").selectOption("000456");
+  await page.reload();
+  await expect(page.locator("#dandisetId")).toHaveValue("000456");
+  await expect(page.locator("#dandisetId option")).toHaveCount(2);
 });
 
 test("the completion link survives a look at the other pane, and retires with the selection", async ({ page }) => {
@@ -305,9 +333,9 @@ test("the completion link retires when a different destination is picked", async
 
   await page.goto("/");
   const destination = page.locator("#dandisetId");
-  await expect(destination).toHaveValue("000123");
 
   await loadRecordedVideo(page, "mice.webm");
+  await destination.selectOption("000123");
   await page.locator('#modeSeg button[data-mode="frame"]').click();
   await seekTo(page, 5);
   await page.locator("#selectionDescription").fill("Worth sharing with the lab.");
@@ -321,4 +349,9 @@ test("the completion link retires when a different destination is picked", async
   await destination.selectOption("000456");
   await expect(status).not.toContainText("Upload complete");
   await expect(page.locator("#btnUpload")).toBeVisible();
+  // It is a public dataset, which the page says and does not refuse.
+  await expect(page.locator("#dandisetPublicNote")).toBeVisible();
+  await expect(page.locator("#btnUpload")).toBeEnabled();
+  await page.locator("#btnUpload").click();
+  await expect(status.locator("a")).toHaveAttribute("href", /\/dandiset\/000456\//, { timeout: 60_000 });
 });

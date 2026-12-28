@@ -1,5 +1,5 @@
 import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Output, Quality, WebMOutputFormat } from "mediabunny";
-import type { IncomingDandiset } from "@brain-bbqs/ember-client";
+import type { OwnedDandiset } from "./embargoed";
 import type { ArchiveDandiset, ArchiveSource, ArchiveVideo } from "./archives";
 import type { SelectionKind } from "./delivery";
 
@@ -27,10 +27,10 @@ export interface TestInjection {
    * `numDatasets`, which needs to look signed in without one. */
   signedOut: boolean;
   /** Fakes the delivery destination's dataset list with this many negative-space datasets, bypassing
-   * the real `listIncomingDandisets` call. Null when `num_datasets` was not given. */
+   * the real `listOwnedDandisets` call. Null when `num_datasets` was not given. */
   numDatasets: number | null;
-  /** Whether the faked datasets are embargoed (the normal, uploadable case). `&embargoed=false`
-   * previews the "not embargoed, upload disabled" error state. Only meaningful with `numDatasets`
+  /** Whether the faked datasets are embargoed (the usual case). `&embargoed=false`
+   * previews the note about a public dataset. Only meaningful with `numDatasets`
    * set. */
   embargoed: boolean;
   /** Flags every faked dataset as holding human-subjects data, so the warning banner and blur tool
@@ -169,8 +169,8 @@ export function readTestInjection(search: string): TestInjection | null {
 const FAKE_DANDISET_ID_BASE = 214_000;
 
 /** Fakes the delivery destination's dataset list `applyDatasetList` would otherwise be handed by a
- * real `listIncomingDandisets` call. */
-export function fakeIncomingDatasets(count: number, embargoed: boolean, humanSubjects: boolean): IncomingDandiset[] {
+ * real `listOwnedDandisets` call. */
+export function fakeOwnedDatasets(count: number, embargoed: boolean, humanSubjects: boolean): OwnedDandiset[] {
   return Array.from({ length: count }, (_, i) => ({
     identifier: String(FAKE_DANDISET_ID_BASE + i),
     title: `Incoming: Test Lab ${i + 1}${humanSubjects ? " (human subjects)" : ""}`,

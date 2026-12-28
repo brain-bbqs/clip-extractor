@@ -1,13 +1,4 @@
-import {
-  apiFetch,
-  INCOMING_PREFIX,
-  listedTitle,
-  type ArchiveConfig,
-  type DandiInstance,
-  type DandisetListResponse,
-  type IncomingDandisetsResult,
-} from "@brain-bbqs/ember-client";
-import { OWNED_DANDISETS_PATH } from "./embargoed";
+import type { DandiInstance } from "@brain-bbqs/ember-client";
 
 // `?sandbox`: a testing-only switch that points sign-in and every EMBER API call at the archive's
 // sandbox instance rather than production, so signing in, listing owned datasets and uploading can
@@ -20,8 +11,7 @@ import { OWNED_DANDISETS_PATH } from "./embargoed";
 //
 // Nothing reads production while it is on. The browse pane lists the sandbox's datasets, public ones
 // included, through the sandbox's API rather than production's open-data bucket (see the pane's
-// `apiOnly`), and the upload destination list skips the check for a member of the data ingest task
-// force, who need not have an account there (see listSandboxIncomingDandisets).
+// `apiOnly`).
 
 /** The query param that turns sandbox mode on. Present at all, with any value or none, is on. */
 const SANDBOX_PARAM = "sandbox";
@@ -83,22 +73,4 @@ export function takeSandboxLogin(): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The upload destinations under `?sandbox`: every "Incoming: " dataset the account owns on the
- * sandbox, without `listIncomingDandisets`' check that a member of the data ingest task force co-owns it.
- *
- * The members are listed by their production accounts, which they need not have on the sandbox. The
- * check only ever curated what the picker offers (the archive's own ownership permissions are what
- * authorize an upload; see SECURITY.md), and a sandbox upload lands on test data, so it is dropped
- * here. Same call, filter and order as the checked list otherwise.
- */
-export async function listSandboxIncomingDandisets(cfg: ArchiveConfig): Promise<IncomingDandisetsResult> {
-  const resp = await apiFetch<DandisetListResponse>(cfg, OWNED_DANDISETS_PATH);
-  const datasets = (resp?.results ?? [])
-    .map((d) => ({ identifier: d.identifier, title: listedTitle(d), embargoed: d.embargo_status === "EMBARGOED" }))
-    .filter((d) => d.title.startsWith(INCOMING_PREFIX))
-    .sort((a, b) => a.title.localeCompare(b.title));
-  return { datasets, unverified: 0 };
 }

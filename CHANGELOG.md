@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.8.1
+## 1.9.1
 
 #### 🐛 Bug Fix
 
 - Uploading into a dataset that already describes itself no longer changes anything its description says, and leaves the description files alone when there is nothing to add. ([#120](https://github.com/brain-bbqs/clip-extractor/pull/120))
+
+## 1.9.0
+
+#### 🚀 Enhancement
+
+- Clips can now be uploaded to any dataset you own, embargoed or public, not only to the BBQS "Incoming" ones; with several to choose from, you pick the dataset yourself the first time. ([#128](https://github.com/brain-bbqs/clip-extractor/pull/128))
 
 ## 1.8.0
 
