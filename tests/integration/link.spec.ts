@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { loadRecordedVideo, recordClipBytes, seekTo } from "./helpers";
+import { loadRecordedVideo, openUrl, recordClipBytes, seekTo } from "./helpers";
 
 // The address bar is the session (see src/lib/urlState.ts): a streamed video, the marks made in it
 // and the description typed for the delivery all go into the query string, so a reload, or a link
@@ -15,9 +15,7 @@ async function serveClip(page: Page): Promise<void> {
 }
 
 async function streamClip(page: Page): Promise<void> {
-  await page.locator('#srcSeg button[data-src="ember"]').click();
-  await page.locator("#emberUrl").fill(CLIP_URL);
-  await page.locator("#emberLoadBtn").click();
+  await openUrl(page, CLIP_URL);
   await expect(page.locator("#view")).toBeVisible();
 }
 

@@ -1,4 +1,5 @@
 import { bytes } from "@brain-bbqs/utils";
+import type { VideoCodec } from "mediabunny";
 
 // Which remote videos are worth opening, decided before anything is opened.
 //
@@ -87,9 +88,10 @@ export const PARAGRAPH = "\n\n";
 
 /** How to get out of this, its own paragraph at the end of every refusal. The link is written in
  * markdown because these messages are read in the console and in a `title` as well as on the page,
- * where it becomes a real link on its way in (see ui/linkify.ts). {@link loadTimeoutRefusal} below
- * ends with it too, although it is not a refusal decided up front like the rest of this module but
- * one discovered only once an open that looked fine on paper has actually been tried. */
+ * where it becomes a real link on its way in (see ui/linkify.ts). {@link loadTimeoutRefusal} and
+ * {@link undecodableRefusal} below end with it too, although they are not refusals decided up front
+ * like the rest of this module but ones discovered only once an open that looked fine on paper has
+ * actually been tried. */
 const ADVICE = `Please use the [Encoding Helper](${ENCODING_HELPER_URL}) to improve the video accessibility.`;
 
 /** What every refusal opens with. Deliberately says nothing about the container: what a person can
@@ -118,9 +120,9 @@ export function unstreamableRefusal(name: string, size: number | null): string |
 
 /**
  * Why a source that could not be streamed will not be downloaded whole either, or null when it
- * will be. The check the container list cannot make: an MKV holding a codec the browser has no
- * decoder for, or an MP4 whose index sits at the end of the file, is in a perfectly streamable
- * container and still leaves the whole file as the only way to read it.
+ * will be. The check the container list cannot make: an MP4 whose index sits at the end of the file,
+ * or one a server will not hand over a piece at a time, is in a perfectly streamable container and
+ * still leaves the whole file as the only way to read it.
  *
  * Which of those it was is not said here. It is a sentence about container internals in the middle
  * of a message whose point is that the file is too large and where to have it re-encoded, and it
@@ -176,6 +178,31 @@ export function loadTimeoutRefusal(name: string): string {
     `inefficient or the connection stalled.${PARAGRAPH}${ADVICE}`
   );
 }
+
+/** The codecs mediabunny can name, as the people whose videos are in them would know them. */
+const CODEC_NAMES: Record<VideoCodec, string> = {
+  avc: "H.264",
+  hevc: "HEVC (H.265), which iPhones record by default",
+  vp8: "VP8",
+  vp9: "VP9",
+  av1: "AV1",
+  prores: "ProRes",
+};
+
+/**
+ * Why a video this browser has no decoder for will not be opened. Discovered on opening it, like
+ * {@link loadTimeoutRefusal}, since the codec is not in a file's name. `codec` is mediabunny's name
+ * for it, and null for one mediabunny does not know, which is left out rather than called unknown.
+ */
+export function undecodableRefusal(codec: VideoCodec | null): string {
+  const named = codec ? `: ${CODEC_NAMES[codec]}` : "";
+  return `This browser cannot play the video codec this file uses${named}.${PARAGRAPH}${ADVICE}`;
+}
+
+/** Why no video will be opened in a browser that has no `VideoDecoder` at all: an older one, or a page
+ * served without a secure context. Without {@link ADVICE}, since no re-encoding would help. */
+export const NO_DECODER_REFUSAL =
+  "This browser cannot play any video in this app (VideoDecoder is unavailable). Try a current Chrome, Firefox or Safari.";
 
 /** The total size a `Content-Range` header reports, or null when it reports none. The header reads
  * `bytes 0-0/1234`, and a server that does not know the total writes `*` in its place. */

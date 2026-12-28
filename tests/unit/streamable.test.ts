@@ -6,6 +6,7 @@ import {
   parseContentRangeSize,
   remoteFileSize,
   streamsEfficiently,
+  undecodableRefusal,
   unstreamableRefusal,
   wholeFileRefusal,
   ENCODING_HELPER_URL,
@@ -118,6 +119,25 @@ describe("loadTimeoutRefusal", () => {
     // wording is generic where the size- and container-based refusals above can be specific.
     expect(loadTimeoutRefusal("mice.mp4")).not.toContain("streamed");
     expect(loadTimeoutRefusal("mice.mp4")).not.toContain("efficiently");
+  });
+});
+
+describe("undecodableRefusal", () => {
+  it("names the codec, and says of HEVC where someone is likely to have got it", () => {
+    expect(undecodableRefusal("hevc").split(PARAGRAPH)[0]).toBe(
+      "This browser cannot play the video codec this file uses: HEVC (H.265), which iPhones record by default.",
+    );
+    expect(undecodableRefusal("av1").split(PARAGRAPH)[0]).toBe("This browser cannot play the video codec this file uses: AV1.");
+  });
+
+  it("says as much as it can about a codec nobody could name", () => {
+    expect(undecodableRefusal(null).split(PARAGRAPH)[0]).toBe("This browser cannot play the video codec this file uses.");
+  });
+
+  it("leaves the way out as its own paragraph, like every other refusal in this module", () => {
+    const paragraphs = undecodableRefusal("hevc").split(PARAGRAPH);
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]).toBe(wholeFileRefusal(2 * GB)!.split(PARAGRAPH)[1]);
   });
 });
 
