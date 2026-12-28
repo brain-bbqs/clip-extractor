@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Boots the real app under `?sandbox` as a returning visitor signed in to both archives: every call
 // goes to the sandbox archive under the sandbox token, the production one stays where it was, and
-// the upload destination is offered without the admin check.
+// the upload destination is offered without the task force check.
+import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SANDBOX_STORAGE_KEY, STORAGE_KEY } from "../../src/lib/settings";
@@ -54,8 +55,8 @@ describe("main.ts boot under ?sandbox, signed in to the sandbox", () => {
     expect(archive.callsTo("api-dandi.emberarchive.org")).toEqual([]);
   });
 
-  it("offers the dataset without asking the admin check, which answers for production", () => {
-    expect(archive.callsTo("/admin-owned/")).toEqual([]);
+  it("offers the dataset without asking who is in the task force", () => {
+    expect(archive.callsTo(TASK_FORCE_URL)).toEqual([]);
   });
 
   it("keeps each archive's sign-in under its own key", () => {
