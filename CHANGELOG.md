@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.22
+
+#### 🚀 Enhancement
+
+- Checked your incoming datasets against a public list of data ingest task force members instead of asking a separate service, and named the task force as the people to ask for access. ([#127](https://github.com/brain-bbqs/clip-extractor/pull/127))
+
 ## 1.7.21
 
 #### 🏠 Internal

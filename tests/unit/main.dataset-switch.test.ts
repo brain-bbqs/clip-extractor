@@ -2,6 +2,7 @@
 // Boots the real app signed in with three incoming datasets to choose between, against a stubbed
 // archive, and picks a different one in the destination dropdown: the link, the stored choice, the
 // embargo warning and the human-subjects warning all follow the dataset that is now picked.
+import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEY } from "../../src/lib/settings";
@@ -18,6 +19,7 @@ const DATASETS = [
 ];
 
 const archive = routeFetch([
+  { match: TASK_FORCE_URL, respond: () => jsonResponse({ members: ["a-member"] }) },
   { match: `${API}/users/me/`, respond: () => jsonResponse({ username: "ada", name: "Ada Lovelace" }) },
   {
     match: `${API}/dandisets/?user=me&embargoed=true&page_size=1000`,
@@ -30,7 +32,7 @@ const archive = routeFetch([
       }),
   },
   ...DATASETS.flatMap((d) => [
-    { match: `/admin-owned/${d.identifier}`, respond: () => jsonResponse({ adminOwned: true }) },
+    { match: `${API}/dandisets/${d.identifier}/users/`, respond: () => jsonResponse([{ username: "a-member" }]) },
     {
       match: `${API}/dandisets/${d.identifier}/versions/draft/`,
       respond: () => jsonResponse({ name: d.name, description: d.description }),

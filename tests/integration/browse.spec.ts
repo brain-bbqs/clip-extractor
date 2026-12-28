@@ -1,3 +1,4 @@
+import { TASK_FORCE_URL } from "@brain-bbqs/ember-client";
 import { test, expect, type Page } from "./fixtures";
 import { recordClipBytes } from "./helpers";
 
@@ -507,7 +508,7 @@ test("under ?sandbox, browsing lists the sandbox's own datasets through its API 
   const production: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (productionOrigins.has(url.origin) || url.pathname.startsWith("/admin-owned/")) production.push(url.href);
+    if (productionOrigins.has(url.origin) || url.href === TASK_FORCE_URL) production.push(url.href);
   });
   await page.route(`${BUCKET}/**`, (route) => route.abort());
   await page.route(`${API}/**`, (route) => route.abort());
