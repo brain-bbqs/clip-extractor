@@ -8,7 +8,7 @@
 // account as an `Author` too, when there is one, and cross-linking the root and the derivatives file
 // to each other via `DatasetLinks`.
 
-import type { ArchiveConfig } from "@brain-bbqs/ember-client";
+import { apiFetch, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { findExistingAsset } from "./upload";
 import { DERIVATIVES_PIPELINE, SOURCEDATA_RAWBIDS } from "./bidsPath";
 import type { SelectionKind } from "./delivery";
@@ -46,7 +46,8 @@ export interface ExistingDatasetDescriptions {
   sourcedata: DatasetDescription | null;
 }
 
-async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise<DatasetDescription | null> {
+/** The text of the file at `path` in the destination dandiset, or null when there is none. */
+export async function readExistingText(cfg: ArchiveConfig, path: string): Promise<string | null> {
   const asset = await findExistingAsset(cfg, path);
   if (!asset) return null;
   // The asset's own bytes, not its metadata: `findExistingAsset` only confirms the path is taken.
@@ -54,7 +55,34 @@ async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise
     headers: cfg.accessToken ? { Authorization: `Bearer ${cfg.accessToken}` } : {},
   });
   if (!resp.ok) throw new Error(`Could not read the existing ${path} (HTTP ${resp.status}).`);
-  return (await resp.json()) as DatasetDescription;
+  return await resp.text();
+}
+
+async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise<DatasetDescription | null> {
+  const text = await readExistingText(cfg, path);
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as DatasetDescription;
+  } catch (e) {
+    throw new Error(`Could not read the existing ${path}: it is not valid JSON.`, { cause: e });
+  }
+}
+
+/** How a dandiset is laid out, as far as adding BIDS files to it goes. */
+export type DatasetLayout = "bids" | "empty" | "other";
+
+/** Whether a dandiset is a BIDS dataset, which is what a `dataset_description.json` naming a
+ * `BIDSVersion` at its root says, or still empty. Anything else is laid out some other way, and the
+ * files this app writes would leave it half one and half the other. */
+export async function readDatasetLayout(cfg: ArchiveConfig): Promise<DatasetLayout> {
+  const description: Partial<DatasetDescription> | null = await readDatasetDescription(cfg, DATASET_DESCRIPTION_PATH);
+  if (typeof description?.BIDSVersion === "string") return "bids";
+  if (description) return "other";
+  const page = await apiFetch<{ results?: unknown[] }>(
+    cfg,
+    `/dandisets/${cfg.dandisetId}/versions/draft/assets/?metadata=false&page_size=1`,
+  );
+  return page?.results?.length ? "other" : "empty";
 }
 
 /** Reads whichever of the three files the destination dandiset already holds. Left to genuinely fail

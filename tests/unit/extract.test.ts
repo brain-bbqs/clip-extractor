@@ -7,6 +7,7 @@ import {
   extractOverlay,
   frameFileName,
   overlayFileName,
+  poseFileName,
   sidecarFileName,
 } from "../../src/lib/extract";
 import { InterruptedError } from "@brain-bbqs/utils";
@@ -26,7 +27,7 @@ vi.mock("../../src/lib/ffmpeg", () => ({
   encodedFraction: () => null,
 }));
 
-const beh: BehEntities = { sub: "mice", ses: null, known: false, recording: "20260810012356482", date: "20260810", time: "012356" };
+const beh: BehEntities = { sub: "mice", ses: null, recording: "20260810012356482" };
 const behWithSession: BehEntities = { ...beh, sub: "1", ses: "2" };
 
 describe("clipFileName", () => {
@@ -54,23 +55,34 @@ describe("sidecarFileName", () => {
     expect(sidecarFileName(beh, "frame")).toBe("sub-mice_recording-20260810012356482_image.json");
   });
 
-  it("takes a desc entity when given one", () => {
-    expect(sidecarFileName(beh, "snippet", "overlay")).toBe("sub-mice_recording-20260810012356482_desc-overlay_video.json");
+  it("takes an acq entity when given one", () => {
+    expect(sidecarFileName(beh, "snippet", "overlay")).toBe("sub-mice_acq-overlay_recording-20260810012356482_video.json");
+  });
+});
+
+describe("poseFileName", () => {
+  it("names a pose file after its delivery, keeping its own extension", () => {
+    expect(poseFileName(beh, "mice_new.tracked.SLP")).toBe("sub-mice_recording-20260810012356482_pose.slp");
+    expect(poseFileName(beh, "mice.pose.nwb")).toBe("sub-mice_recording-20260810012356482_pose.nwb");
+  });
+
+  it("falls back to slp for a name with no extension", () => {
+    expect(poseFileName(beh, "labels")).toBe("sub-mice_recording-20260810012356482_pose.slp");
   });
 });
 
 describe("overlayFileName", () => {
-  it("takes desc-overlay, where the plain snippet carries no desc- at all", () => {
-    expect(overlayFileName(beh, "snippet")).toBe("sub-mice_recording-20260810012356482_desc-overlay_video.mp4");
+  it("takes acq-overlay, where the plain snippet carries no acq- at all", () => {
+    expect(overlayFileName(beh, "snippet")).toBe("sub-mice_acq-overlay_recording-20260810012356482_video.mp4");
   });
 
   it("renders a single frame as a PNG of the same entities", () => {
-    expect(overlayFileName(beh, "frame")).toBe("sub-mice_recording-20260810012356482_desc-overlay_image.png");
+    expect(overlayFileName(beh, "frame")).toBe("sub-mice_acq-overlay_recording-20260810012356482_image.png");
   });
 
-  it("shares every entity with the plain extract it renders, differing only in desc-", () => {
+  it("shares every entity with the plain extract it renders, differing only in acq-", () => {
     const plain = frameFileName(beh);
-    expect(overlayFileName(beh, "frame")).toBe(plain.replace("_image.png", "_desc-overlay_image.png"));
+    expect(overlayFileName(beh, "frame")).toBe(plain.replace("_recording-", "_acq-overlay_recording-"));
   });
 });
 

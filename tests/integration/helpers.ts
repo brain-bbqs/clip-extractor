@@ -93,6 +93,8 @@ export interface StubbedArchive {
   /** The bytes of every part PUT to S3, in the order they are sent, so a spec can read back what
    * was actually uploaded, not just where it landed. */
   uploaded: Buffer[];
+  /** Paths the stubbed dataset already holds, which a spec can add to partway. */
+  files: string[];
 }
 
 /**
@@ -117,6 +119,10 @@ export interface StubArchiveOptions {
   /** Marks the stubbed dataset's draft description with the phrase that flags a dataset as holding
    * human-subjects data, so the warning banner and the blur tool can be driven without one. */
   humanSubjects?: boolean;
+  /** Paths the stubbed dataset already holds, whichever dataset is asked about. */
+  files?: string[];
+  /** What each of `files` holds, for the ones a spec has the app read. */
+  contents?: Record<string, string>;
 }
 
 /**
@@ -125,7 +131,10 @@ export interface StubArchiveOptions {
  * force check) is @brain-bbqs/test-utils' seedSignedIn, registered after the catch-all below so its
  * routes take precedence; the upload, asset and S3 routes are this app's own.
  */
-export async function stubArchive(page: Page, { humanSubjects = false }: StubArchiveOptions = {}): Promise<StubbedArchive> {
+export async function stubArchive(
+  page: Page,
+  { humanSubjects = false, contents = {}, files = Object.keys(contents) }: StubArchiveOptions = {},
+): Promise<StubbedArchive> {
   const registered: string[] = [];
   const uploaded: Buffer[] = [];
 
@@ -139,8 +148,14 @@ export async function stubArchive(page: Page, { humanSubjects = false }: StubArc
     }
     if (url.includes("/uploads/u1/complete/")) return json({ complete_url: "https://s3.test/complete", body: "<xml/>" });
     if (url.includes("/uploads/u1/validate/")) return json({ blob_id: "blob-1" });
+    const read = /\/assets\/held-(\d+)\/download\//.exec(url);
+    if (read) return route.fulfill({ status: 200, body: contents[files[Number(read[1])]] ?? "" });
     if (url.includes("/versions/draft/assets/")) {
-      if (route.request().method() === "GET") return json({ results: [], next: null });
+      if (route.request().method() === "GET") {
+        const wanted = new URL(url).searchParams.get("path");
+        const held = files.filter((path) => wanted === null || path.startsWith(wanted));
+        return json({ results: held.map((path) => ({ asset_id: `held-${files.indexOf(path)}`, path })), next: null });
+      }
       const { metadata } = JSON.parse(route.request().postData()!) as { metadata: { path: string } };
       registered.push(metadata.path);
       return json({ asset_id: "asset-1", path: metadata.path });
@@ -162,7 +177,7 @@ export async function stubArchive(page: Page, { humanSubjects = false }: StubArc
     return route.fulfill(S3_STUB_RESPONSE);
   });
 
-  return { registered, uploaded };
+  return { registered, uploaded, files };
 }
 
 /** Every URL the page and its workers request from here on, in order. Listened for on the context,
