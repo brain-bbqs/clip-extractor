@@ -11,7 +11,7 @@ import {
   UrlSource,
   VideoSampleSink,
 } from "mediabunny";
-import type { ConversionVideoOptions, InputVideoTrack, Source, VideoSample } from "mediabunny";
+import type { ConversionVideoOptions, InputVideoTrack, Source, VideoCodec, VideoSample } from "mediabunny";
 import { InterruptedError, bytes, isInterruption, throwIfInterrupted } from "@brain-bbqs/utils";
 import { decodedPixelFormatAt } from "./videoFormat";
 import type { TechnicalDetail } from "./provenance";
@@ -201,9 +201,20 @@ export interface FrameIndex {
   readonly fps: number;
   /** The presentation timestamp of a frame. */
   time(index: number): number;
+  /** The time to ask the container for a frame at. mediabunny answers with the last frame that starts
+   * at or before the time it is asked about, and a time worked out from the rate can fall just short
+   * of the frame it is for: a file's own clock may have rounded that frame to a tick later. */
+  seekTime(index: number): number;
   /** The timestamp window covering frames `lo..hi`, as mediabunny's sample iterators take it: the
    * end is exclusive, so it runs half a frame past the last one. */
   window(lo: number, hi: number): { start: number; end: number };
+  /** The same for frames `lo..hi` counted in the order they are shown, which is how the player counts
+   * them and so what a selection is made in, holding those frames and no others. It starts at the first
+   * one's `seekTime`, which is not always where that frame itself starts. */
+  shownWindow(lo: number, hi: number): { start: number; end: number };
+  /** The time to ask the container for the frame shown after `index` at, counted as `shownWindow`
+   * counts, or null when that is the last one. */
+  seekTimeAfter(index: number): number | null;
   /** The frame within `lo..hi` a decoded sample belongs to, or null when none of them does. */
   indexAt(timestamp: number, lo: number, hi: number): number | null;
   /** Every frame's timestamp in the order they are indexed, or null when the rate describes them.
@@ -222,11 +233,19 @@ export function fpsFromSpan(count: number, span: number): number | null {
 /** Frames at a fixed interval: frame `i` is at `first + i / fps`, and no list of them is kept. */
 export function constantRateIndex(first: number, fps: number, count: number): FrameIndex {
   const time = (index: number): number => first + index / fps;
+  // Half a frame on is as far as the file was allowed to stray from the rate either way (see
+  // `modelHolds`).
+  const seekTime = (index: number): number => time(index) + 1 / (2 * fps);
+  const window = (lo: number, hi: number) => ({ start: time(lo), end: time(hi) + 1 / (2 * fps) });
   return {
     count,
     fps,
     time,
-    window: (lo, hi) => ({ start: time(lo), end: time(hi) + 1 / (2 * fps) }),
+    seekTime,
+    window,
+    // Frames are indexed in the order they are shown here.
+    shownWindow: (lo, hi) => ({ ...window(lo, hi), start: seekTime(lo) }),
+    seekTimeAfter: (index) => (index + 1 < count ? seekTime(index + 1) : null),
     indexAt: (timestamp, lo, hi) => {
       const index = Math.round((timestamp - first) * fps);
       return index >= lo && index <= hi ? index : null;
@@ -248,10 +267,20 @@ export function enumeratedIndex(times: number[]): FrameIndex {
   const fps = fpsFromSpan(times.length, last - first) ?? 0;
   // Only used to end a window past its last frame; a file with no measurable rate gets an epsilon.
   const nudge = fps > 0 ? 1 / (2 * fps) : 1e-6;
+  // Sorted on first use: only a cut asks for it, and a long recording has millions.
+  let shown: number[] | null = null;
+  const shownTimes = (): number[] => (shown ??= [...times].sort((a, b) => a - b));
+  /** When the frame shown after `index` starts. One that shares its timestamp does not count. */
+  const startAfter = (index: number): number | null => {
+    const at = shownTimes()[index];
+    return shownTimes().find((t) => t > at) ?? null;
+  };
   return {
     count: times.length,
     fps,
     time: (index) => times[index],
+    // Read out of the file, so exactly where the frame starts.
+    seekTime: (index) => times[index],
     window: (lo, hi) => {
       let start = Infinity;
       let end = -Infinity;
@@ -263,6 +292,14 @@ export function enumeratedIndex(times: number[]): FrameIndex {
       }
       return { start, end: end + nudge };
     },
+    shownWindow: (lo, hi) => {
+      const last = shownTimes()[hi];
+      // Uneven frames can sit closer together than the nudge, which would let the next one in. One
+      // that shares the last frame's timestamp comes along: no window can hold one without the other.
+      const next = startAfter(hi) ?? Infinity;
+      return { start: shownTimes()[lo], end: Math.min(last + nudge, (last + next) / 2) };
+    },
+    seekTimeAfter: startAfter,
     indexAt: (timestamp, lo, hi) => {
       for (let i = lo; i <= hi; i++) {
         if (times[i] === timestamp) return i;
@@ -288,6 +325,37 @@ export function nearestIndex(times: number[], lo: number, hi: number, timestamp:
     }
   }
   return best;
+}
+
+/**
+ * A decoded sample as a bitmap, the way up it is meant to be seen.
+ *
+ * A phone stores a portrait recording as landscape frames with an instruction to turn them, and some
+ * apps store a selfie with one to mirror it. mediabunny's `toVideoFrame` hands the frame over as it
+ * is stored, while the track's display size, which is what the player, the blur areas and every
+ * extraction go by, has the turn applied. Only `draw` follows both instructions, so a sample that
+ * carries either goes by way of a canvas, and one that does not is spared the extra copy.
+ */
+async function sampleBitmap(sample: VideoSample): Promise<ImageBitmap> {
+  if (sample.rotation !== 0 || sample.flip) {
+    const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D context unavailable");
+    sample.draw(ctx, 0, 0);
+    return canvas.transferToImageBitmap();
+  }
+  const frame = sample.toVideoFrame();
+  try {
+    return await createImageBitmap(frame);
+  } finally {
+    frame.close();
+  }
+}
+
+/** Whether ffmpeg might make another picture of a file than `track` does here. It has a reading of its
+ * own of a request to turn or mirror the frames, and of which of several video tracks is the main one. */
+async function ffmpegMayDiffer(input: Input, track: InputVideoTrack): Promise<boolean> {
+  return (await track.getRotation()) !== 0 || (await track.getFlip()) || (await input.getVideoTracks()).length > 1;
 }
 
 /** Hands the event loop a turn. Used to break up work that never awaits anything else. */
@@ -359,7 +427,8 @@ async function enumerateFrameTimes(packets: EncodedPacketSink, budget: ReadBudge
 export interface RangeExtractOptions {
   /** Frame-exact: the cut starts on `lo` itself, re-encoding from the key frame before it when it
    * has to. Otherwise it starts at that key frame, which copies the frames over untouched but may
-   * carry a few leading ones. */
+   * carry a few leading ones, and one from after `hi` when a frame in the selection is stored as a
+   * difference from it. */
   precise: boolean;
   /** Draws into each frame on its way out. Anything drawn forces a re-encode. */
   process?: (sample: VideoSample) => VideoSample;
@@ -400,6 +469,16 @@ interface PendingRange {
   done: Promise<void>;
 }
 
+/** Thrown for a video in a codec this browser has no decoder for: the one failure to open that no
+ * other backend gets past, since they all decode through the browser, and so the one a caller has to
+ * be able to tell from the rest. `codec` is mediabunny's name for it, or null when it has none. */
+export class UndecodableCodecError extends Error {
+  constructor(readonly codec: VideoCodec | null) {
+    super(`Cannot decode video codec ${codec ?? "unknown"}`);
+    this.name = "UndecodableCodecError";
+  }
+}
+
 export class StreamingVideoBackend implements SleapVideoBackend {
   readonly shape: [number, number, number, number];
   readonly fps: number;
@@ -426,6 +505,9 @@ export class StreamingVideoBackend implements SleapVideoBackend {
      * what a clip *copied* out of this source holds, its frames being the same frames. Built once, in
      * `open`, and read-only: every reader gets this same record. */
     readonly technical: Readonly<TechnicalDetail>,
+    /** Whether ffmpeg might make another picture of this file than this backend does (see
+     * {@link ffmpegMayDiffer}), so that a selection has to be cut out of it here. */
+    readonly ownReaderOnly: boolean,
   ) {
     this.sink = new VideoSampleSink(track);
     this.cache = new FrameCache<ImageBitmap>(Math.max(1, cacheSize));
@@ -459,9 +541,14 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new Error("No video track found in file");
-      // Asked before any frame is wanted, so an unsupported codec falls to another backend at open
-      // time rather than as a blank player.
-      if (!(await track.canDecode())) throw new Error(`Cannot decode video codec ${(await track.getCodec()) ?? "unknown"}`);
+      // Asked before any frame is wanted, so an unsupported codec is refused at open time rather
+      // than as a blank player.
+      if (!(await track.canDecode())) {
+        // `canDecode` also answers no when reading what it needed out of the file failed. Asked for
+        // directly, the configuration it was after throws that failure again, as itself.
+        await track.getDecoderConfig();
+        throw new UndecodableCodecError(await track.getCodec());
+      }
       const packets = new EncodedPacketSink(track);
       const constant = await constantRateFor(track, packets, budget);
       // Nothing in the container says where the frames are, so the only way left to find out is to
@@ -503,7 +590,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
       const size = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
       const floor = options.cacheSize ?? DEFAULT_CACHE_SIZE;
       const cacheSize = options.cacheBytes === undefined ? floor : frameCacheSize(size.width, size.height, options.cacheBytes, floor);
-      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical);
+      return new StreamingVideoBackend(input, track, index, cacheSize, size, technical, await ffmpegMayDiffer(input, track));
     } catch (e) {
       // Nothing was handed back, so nothing else can dispose the input or the requests behind it.
       input.dispose();
@@ -563,12 +650,14 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     }
   }
 
-  /** Trims frames `lo..hi` into an MP4, reading only the bytes that range needs.
+  /** Trims frames `lo..hi`, counted in the order they are shown, into an MP4, reading only the bytes
+   * that range needs.
    *
    * This is what a streamed source is extracted with instead of ffmpeg.wasm, which needs the whole
    * container in its virtual filesystem: for a remote recording that means downloading all of it,
    * hours for a large one, and more than a 32-bit address space can hold besides, however small the
-   * selection is. Here the same range requests that play the video also cut it. */
+   * selection is. Here the same range requests that play the video also cut it. A file in hand is cut
+   * this way too when ffmpeg might make another picture of it (see `extractClip` in lib/extract.ts). */
   async extractRange(lo: number, hi: number, options: RangeExtractOptions): Promise<ExtractedRange> {
     if (this.closed) throw new Error("The video was closed before the selection could be extracted");
     throwIfInterrupted(options.signal);
@@ -578,13 +667,31 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     // Frames can only be copied over untouched from a point the decoder can start at; anything else
     // (a frame-exact cut, or a blur to draw in) has to be re-encoded.
     const transcoded = options.precise || !!options.process;
-    const wanted = this.index.time(first);
-    const keyPacket = transcoded ? null : await new EncodedPacketSink(this.track).getKeyPacket(wanted, { metadataOnly: true });
+    const { start: seek, end: within } = this.index.shownWindow(first, last);
+    const packets = new EncodedPacketSink(this.track);
+    const end = await this.endOfFrame(packets, last, within);
+    // Where the first frame really starts. mediabunny begins a cut with the last frame at or before the
+    // time it is given, so a time that falls a tick short would bring in the frame before as well.
+    const wanted = (await packets.getPacket(seek, { metadataOnly: true }))?.timestamp ?? seek;
+    const keyPacket = transcoded ? null : await packets.getKeyPacket(wanted, { metadataOnly: true });
     const start = keyPacket?.timestamp ?? wanted;
-    const end = this.index.window(last, last).end;
     const blob = await this.convert({ start, end }, { forceTranscode: transcoded, process: options.process }, options, "trimmed");
     if (!blob.size) throw new Error("Trimming produced an empty clip; try a different selection");
     return { blob, transcoded, start, end };
+  }
+
+  /** When the frame at `index`, counted in the order they are shown, stops being shown. mediabunny
+   * shortens the last frame of a cut to the end it is given, so a cut that stopped part of the way
+   * through that frame would be too short for its frames, and state too high a frame rate. `within` is
+   * a time inside the frame, and what is left to go by when the file does not say. */
+  private async endOfFrame(packets: EncodedPacketSink, index: number, within: number): Promise<number> {
+    const after = this.index.seekTimeAfter(index);
+    if (after !== null) {
+      const next = await packets.getPacket(after, { metadataOnly: true });
+      return Math.max(within, next?.timestamp ?? within);
+    }
+    const final = await packets.getPacket(within, { metadataOnly: true });
+    return Math.max(within, final ? final.timestamp + final.duration : within);
   }
 
   /**
@@ -630,6 +737,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     const conversion = await Conversion.init({
       input: this.input,
       output,
+      // Only the track on the player: whatever else is in the file, nobody was shown.
+      tracks: "primary",
       // The player is video-only, and a recording this app exists to de-identify should not carry
       // voices out of it in a track nobody was shown. The frame-exact cut has always dropped audio;
       // this drops it whichever way the cut is made.
@@ -677,7 +786,7 @@ export class StreamingVideoBackend implements SleapVideoBackend {
     // Reached either directly or after waiting on a read-ahead, which is long enough for the video
     // to have been closed out from under it.
     if (this.closed) return;
-    const sample = await this.sink.getSample(this.index.time(index));
+    const sample = await this.sink.getSample(this.index.seekTime(index));
     if (!sample) return;
     try {
       await this.keep(index, sample);
@@ -704,15 +813,8 @@ export class StreamingVideoBackend implements SleapVideoBackend {
   /** Turns a decoded sample into a cached bitmap, releasing anyone waiting on that frame. Deliberately
    * hands nothing back: what is cached is read through `get`, which is also what marks a frame as
    * the one on screen, and a read-ahead's frames are not that. */
-  private async keep(index: number, sample: { toVideoFrame(): VideoFrame }): Promise<void> {
-    const frame = sample.toVideoFrame();
-    let bitmap: ImageBitmap;
-    try {
-      bitmap = await createImageBitmap(frame);
-    } finally {
-      frame.close();
-    }
-    this.cache.set(index, bitmap);
+  private async keep(index: number, sample: VideoSample): Promise<void> {
+    this.cache.set(index, await sampleBitmap(sample));
     const waiting = this.waiters.get(index);
     if (waiting) {
       this.waiters.delete(index);

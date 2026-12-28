@@ -173,6 +173,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
       lo: entities.inFrame,
       hi: entities.outFrame,
       fps: state.fps,
+      width: state.width,
+      height: state.height,
       blur,
       onProgress,
       signal,

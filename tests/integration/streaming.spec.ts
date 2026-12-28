@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { recordClipBytes } from "./helpers";
+import { openUrl, recordClipBytes } from "./helpers";
 
 // A video named by URL is read over the network, so there is a stretch (the container index for a
 // large recording, the whole file when it cannot be range-read) with nothing on the stage. These
@@ -22,9 +22,7 @@ test("the stage says a streamed video is loading, before the first frame is ther
     await route.fulfill({ status: 200, contentType: "video/webm", body: clip });
   });
 
-  await page.locator('#srcSeg button[data-src="ember"]').click();
-  await page.locator("#emberUrl").fill(HELD_URL);
-  await page.locator("#emberLoadBtn").click();
+  await openUrl(page, HELD_URL);
 
   await expect(page.locator("#stageBusy")).toBeVisible();
   await expect(page.locator("#stageBusyLabel")).toHaveText(/held-clip\.webm/);
@@ -40,9 +38,7 @@ test("a streamed video that cannot be fetched leaves the reason on the stage", a
   await page.goto("/");
   await page.route(HELD_URL, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "gone" }));
 
-  await page.locator('#srcSeg button[data-src="ember"]').click();
-  await page.locator("#emberUrl").fill(HELD_URL);
-  await page.locator("#emberLoadBtn").click();
+  await openUrl(page, HELD_URL);
 
   await expect(page.locator("#emptyStage")).toContainText("held-clip.webm");
   await expect(page.locator("#stageBusy")).toBeHidden();
@@ -61,9 +57,7 @@ test("a large remote file in a container that cannot stream is refused before it
     return route.fulfill({ status: 200, headers: { "content-length": String(3 * 1024 ** 3), "accept-ranges": "bytes" } });
   });
 
-  await page.locator('#srcSeg button[data-src="ember"]').click();
-  await page.locator("#emberUrl").fill(HUGE_AVI_URL);
-  await page.locator("#emberLoadBtn").click();
+  await openUrl(page, HUGE_AVI_URL);
 
   // Three lines: the file that will not open, what is wrong with it, and what to do about it.
   const lines = page.locator("#emptyStage p.message-line");
@@ -79,10 +73,10 @@ test("a large remote file in a container that cannot stream is refused before it
   expect(methods).toEqual(["HEAD"]);
 });
 
-// The other half of the guard (a file in a streamable container that still cannot be streamed, an
-// MKV in a codec the browser has no decoder for being the case the archive actually hits) is not
-// exercised here. That refusal reads the size off the whole-file fetch's own `Content-Length`, and
-// a fulfilled response carries the length of the body Playwright sends: a declared 300 GB against a
-// short body is an incomplete response, which hangs rather than refusing. What the app makes of a
-// declared size, and of the reason the streaming open gave, is covered over wholeFileRefusal in the
-// unit tests instead.
+// The other half of the guard (a file in a streamable container that still cannot be streamed, and is
+// too large to download whole) is not exercised here. It reads the size off the whole-file fetch's
+// own `Content-Length`, and a fulfilled response carries the length of the body Playwright sends: a
+// declared 300 GB against a short body is an incomplete response, which hangs rather than refusing.
+// What the app makes of a declared size, and of the reason the streaming open gave, is covered over
+// wholeFileRefusal in the unit tests instead. A file in a codec the browser has no decoder for is
+// refused before it comes to that, whatever its size (see phoneVideo.spec.ts).
