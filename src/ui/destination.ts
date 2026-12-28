@@ -188,7 +188,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     currentDatasets = datasets;
     if (!datasets.length) {
       setDandisetPlaceholder(
-        "You do not own any dataset on EMBER yet. Create an embargoed one there, or ask an owner of an embargoed one to add you to its owners.",
+        "You do not own any dataset on EMBER yet. Create one there, or ask an owner of an existing one to add you to its owners.",
       );
       return;
     }
@@ -231,7 +231,7 @@ export function createDestination(els: ClipExtractorElements, account: AccountEl
     }
     // `?test&num_datasets=` fakes the destination list in place of the real listOwnedDandisets
     // call, the one EMBER API round trip a live smoketest must never make, since there is no real
-    // sign-in behind it. Everything downstream of applyDatasetList (the embargo warning, the
+    // sign-in behind it. Everything downstream of applyDatasetList (the note about a public dataset, the
     // human-subjects gate, the delivery toggle) is real code reading these fakes like any other list.
     const fakedDatasets = host.fakedDatasetCount();
     if (fakedDatasets !== null && host.testInjection) {

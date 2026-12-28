@@ -23,7 +23,7 @@ async function stubTwoDatasets(page: Page): Promise<void> {
         previous: null,
         results: [
           { identifier: "000123", draft_version: { name: "Incoming: Test Lab" }, embargo_status: "EMBARGOED" },
-          { identifier: "000456", draft_version: { name: "Other Lab" }, embargo_status: "EMBARGOED" },
+          { identifier: "000456", draft_version: { name: "Other Lab" }, embargo_status: "OPEN" },
         ],
       },
     }),
@@ -233,4 +233,9 @@ test("the completion link retires when a different destination is picked", async
   await destination.selectOption("000456");
   await expect(status).not.toContainText("Upload complete");
   await expect(page.locator("#btnUpload")).toBeVisible();
+  // It is a public dataset, which the page says and does not refuse.
+  await expect(page.locator("#dandisetPublicNote")).toBeVisible();
+  await expect(page.locator("#btnUpload")).toBeEnabled();
+  await page.locator("#btnUpload").click();
+  await expect(status.locator("a")).toHaveAttribute("href", /\/dandiset\/000456\//, { timeout: 60_000 });
 });

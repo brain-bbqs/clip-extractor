@@ -14,9 +14,7 @@ it("tells an account that owns nothing how to get somewhere to upload to", async
   ]);
   const stored = JSON.stringify({ oauth: { accessToken: "stored-token", expiresAt: Date.now() + 3_600_000 } });
   await bootMain({ fetch: archive, localStorage: { [STORAGE_KEY]: stored } });
-  await vi.waitFor(() =>
-    expect(el("dandisetMessage").textContent).toContain("You do not own any dataset on EMBER yet. Create an embargoed one there"),
-  );
+  await vi.waitFor(() => expect(el("dandisetMessage").textContent).toContain("You do not own any dataset on EMBER yet. Create one there"));
   expect(el("dandisetId").hidden).toBe(true);
   expect(el("dandisetSingle").hidden).toBe(true);
 });

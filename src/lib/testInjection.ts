@@ -29,8 +29,8 @@ export interface TestInjection {
   /** Fakes the delivery destination's dataset list with this many negative-space datasets, bypassing
    * the real `listOwnedDandisets` call. Null when `num_datasets` was not given. */
   numDatasets: number | null;
-  /** Whether the faked datasets are embargoed (the normal, uploadable case). `&embargoed=false`
-   * previews the "not embargoed, upload disabled" error state. Only meaningful with `numDatasets`
+  /** Whether the faked datasets are embargoed (the usual case). `&embargoed=false`
+   * previews the note about a public dataset. Only meaningful with `numDatasets`
    * set. */
   embargoed: boolean;
   /** Flags every faked dataset as holding human-subjects data, so the warning banner and blur tool

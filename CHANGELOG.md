@@ -4,7 +4,7 @@
 
 #### 🚀 Enhancement
 
-- Clips can now be uploaded to any embargoed dataset you own, not only to the BBQS "Incoming" ones; with several to choose from, you pick the dataset yourself the first time. ([#128](https://github.com/brain-bbqs/clip-extractor/pull/128))
+- Clips can now be uploaded to any dataset you own, embargoed or public, not only to the BBQS "Incoming" ones; with several to choose from, you pick the dataset yourself the first time. ([#128](https://github.com/brain-bbqs/clip-extractor/pull/128))
 
 ## 1.8.0
 

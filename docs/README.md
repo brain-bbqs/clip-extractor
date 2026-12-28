@@ -8,7 +8,7 @@
 | `?test&num_datasets=0`                           | "You do not own any dataset on EMBER yet"                   | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=0)                           |
 | `?test&num_datasets=1`                           | Single fake dataset, Upload enabled                         | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1)                           |
 | `?test&num_datasets=2`                           | Dropdown of 2 fake datasets                                 | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=2)                           |
-| `?test&num_datasets=1&embargoed=false`           | Non-embargoed fake dataset: error card, Upload disabled     | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1&embargoed=false)           |
+| `?test&num_datasets=1&embargoed=false`           | Non-embargoed fake dataset: note that uploads are public    | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1&embargoed=false)           |
 | `?test&num_datasets=1&human_subjects`            | Flagged dataset: warning banner, blur tool, gated Upload    | [Open](https://clip-extractor.brain-bbqs.org/?test&num_datasets=1&human_subjects)            |
 | `?test&mock_video`                               | A synthesized 30-frame clip loaded, as if dropped           | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video)                               |
 | `?test&mock_video=200`                           | Same, 200 frames, enough to see the trim track              | [Open](https://clip-extractor.brain-bbqs.org/?test&mock_video=200)                           |
@@ -33,10 +33,9 @@ and the browse pane as signed out, regardless of any real stored token. It is th
 
 **Fake datasets**: `num_datasets=0|1|2` fakes the delivery destination's dataset list with that many
 datasets, with identifiers well outside any real EMBER dandiset's numeric range. They are embargoed
-(and so uploadable) by default; add `&embargoed=false` to preview the "not embargoed, upload disabled"
-error state instead. Add `&human_subjects` to flag them as holding human-subjects data, raising the
-same warning banner and blur tool a real flagged dataset would, with no real flagged dataset or sign-in
-behind it.
+by default; add `&embargoed=false` to preview the note that uploads to a public dataset are public.
+Add `&human_subjects` to flag them as holding human-subjects data, raising the same warning banner and
+blur tool a real flagged dataset would, with no real flagged dataset or sign-in behind it.
 
 **A loaded video**: `mock_video` (optionally `=N` for the frame count, default 30) synthesizes a short
 canvas-recorded clip in the page, the same technique the Playwright specs use to avoid a binary video

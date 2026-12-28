@@ -1555,12 +1555,11 @@ function destinationBlock(dandisetId: string, layout: DestinationLayout, unconfi
 /** The refusal of an upload to a dataset laid out some other way, as the line under the picker words it. */
 const NOT_BIDS = "this dataset is not laid out as BIDS, and clips can only be added to a BIDS dataset or an empty one.";
 
-// Enablement, the embargo and layout warnings, and both panes' copy, all derived from the current video,
+// Enablement, the note about a public dataset, the layout warning, and both panes' copy, all derived from the current video,
 // selection, selector mode, and destination.
 function updateDeliveryGate(): void {
   const cfg = currentConfig();
   const hasVideo = state.backend !== null;
-  const notEmbargoed = cfg.embargoed === false;
   const kind = selectionKind(state.mode);
   const selected = hasSelection();
   // Required on both routes: a clip nobody described is one nobody can act on once it is in the
@@ -1568,10 +1567,10 @@ function updateDeliveryGate(): void {
   const described = els.selectionDescription.value.trim() !== "";
   const unconfirmed = humanSubjectsUnconfirmed();
   const layout = destinationLayout();
-  els.dandisetEmbargoError.hidden = !notEmbargoed;
+  els.dandisetPublicNote.hidden = cfg.embargoed !== false;
   els.dandisetLayoutError.hidden = layout !== "other";
   els.btnDownload.disabled = deliveryBusy || !hasVideo || !selected || !described;
-  const destinationReady = !!cfg.dandisetId && !notEmbargoed && layout === "ok" && !unconfirmed;
+  const destinationReady = !!cfg.dandisetId && layout === "ok" && !unconfirmed;
   els.btnUpload.disabled = deliveryBusy || !hasVideo || !selected || !described || !destinationReady;
   els.btnUpload.hidden = uploadSubmitted;
   updateStopButtons();
@@ -1768,8 +1767,8 @@ async function runUpload(): Promise<void> {
   let registered = 0;
   // Everything goes to the dataset that was picked as Upload was pressed. Only the token is read afresh,
   // since a long upload can outlive one.
-  const { dandisetId, embargoed } = currentConfig();
-  const target = (): ArchiveConfig => ({ ...currentConfig(), dandisetId, embargoed });
+  const { dandisetId } = currentConfig();
+  const target = (): ArchiveConfig => ({ ...currentConfig(), dandisetId });
   try {
     const { directories } = await assembleSelection({
       backend,

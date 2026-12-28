@@ -136,8 +136,9 @@ Also keep an eye on:
 The picker offers every dandiset the signed-in account owns (`listOwnedDandisets`
 in `src/lib/embargoed.ts`), whatever its title and whoever else owns it. It
 grants nothing: DANDI's own ownership permissions decide whether an upload is
-accepted. What the app adds is that it only uploads to a dandiset that is
-embargoed, and that is a BIDS dataset or still empty.
+accepted. What the app adds is that it only uploads to a dandiset that is a
+BIDS dataset or still empty, and that it says so beforehand when a dandiset is
+not embargoed, since what lands there is public right away.
 
 The human-subjects warning, and the blur tool that comes with it, appear only for
 a dandiset whose description carries the phrase the BBQS admins flag one with.

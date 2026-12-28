@@ -126,7 +126,7 @@ describe("fakeOwnedDatasets", () => {
     expect(datasets.every((d) => d.embargoed)).toBe(true);
   });
 
-  it("previews the not-embargoed error state when asked", () => {
+  it("fakes a public dataset when asked", () => {
     expect(fakeOwnedDatasets(1, false, false)[0].embargoed).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Boots the real app signed in with four datasets to choose between, against a stubbed
 // archive, and picks a different one in the destination dropdown: the link, the stored choice, the
-// embargo warning and the human-subjects warning all follow the dataset that is now picked.
+// note about a public dataset and the human-subjects warning all follow the dataset that is now picked.
 import { jsonResponse, routeFetch } from "@brain-bbqs/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEY } from "../../src/lib/settings";
@@ -95,7 +95,7 @@ describe("main.ts, picking a different upload destination", () => {
     await vi.waitFor(() => expect(draftReads("000123")).toBe(1));
     expect(el("viewDatasetLink").getAttribute("href")).toBe("https://dandi.emberarchive.org/dandiset/000123/draft");
     expect(el("humanSubjectsBanner").hidden).toBe(true);
-    expect(el("dandisetEmbargoError").hidden).toBe(true);
+    expect(el("dandisetPublicNote").hidden).toBe(true);
   });
 
   it("points the dataset link at the new pick and remembers it for the next visit", () => {
@@ -110,12 +110,12 @@ describe("main.ts, picking a different upload destination", () => {
     expect(draftReads("000456")).toBeGreaterThanOrEqual(1);
     // Awaiting confirmation, since nobody has confirmed this dataset in this session.
     expect(el("humanSubjectsUnconfirmed").hidden).toBe(false);
-    expect(el("dandisetEmbargoError").hidden).toBe(true);
+    expect(el("dandisetPublicNote").hidden).toBe(true);
   });
 
-  it("says so when the new pick is not embargoed, and drops the warning the last one carried", async () => {
+  it("notes that uploads are public when the new pick is not embargoed, and drops the warning the last one carried", async () => {
     pick("000789");
-    expect(el("dandisetEmbargoError").hidden).toBe(false);
+    expect(el("dandisetPublicNote").hidden).toBe(false);
     await vi.waitFor(() => expect(draftReads("000789")).toBe(1));
     await vi.waitFor(() => expect(el("humanSubjectsBanner").hidden).toBe(true));
     expect(el("viewDatasetLink").getAttribute("href")).toBe("https://dandi.emberarchive.org/dandiset/000789/draft");
@@ -125,7 +125,7 @@ describe("main.ts, picking a different upload destination", () => {
   it("says so when the new pick holds files and is not a BIDS dataset", async () => {
     pick("000990");
     await vi.waitFor(() => expect(el("dandisetLayoutError").hidden).toBe(false));
-    expect(el("dandisetEmbargoError").hidden).toBe(true);
+    expect(el("dandisetPublicNote").hidden).toBe(true);
   });
 
   it("drops an answer about the layout that comes in after another dataset is picked", async () => {
@@ -153,7 +153,7 @@ describe("main.ts, picking a different upload destination", () => {
 
   it("clears the warnings on the way back to the ordinary dataset", async () => {
     pick("000123");
-    expect(el("dandisetEmbargoError").hidden).toBe(true);
+    expect(el("dandisetPublicNote").hidden).toBe(true);
     expect(el("dandisetLayoutError").hidden).toBe(true);
     await vi.waitFor(() => expect(draftReads("000123")).toBe(3));
     expect(el("humanSubjectsBanner").hidden).toBe(true);
