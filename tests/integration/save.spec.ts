@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures";
 import { listTar, loadRecordedVideo, seekTo } from "./helpers";
 
-// Save writes the same files an upload would have registered, packed into one gzipped tar, so this
+// Save writes the same files a first upload would have registered, packed into one gzipped tar, so this
 // drives a real save and unpacks what lands on disk. A single frame is used as the selection because
 // that path needs no ffmpeg.wasm (and so no CDN) to produce a real file.
 

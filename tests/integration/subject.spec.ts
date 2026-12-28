@@ -118,6 +118,26 @@ test("an upload folds its subject into the participants table the dataset alread
   });
 });
 
+test("a participants table that cannot be read stops an upload before anything goes up", async ({ page }) => {
+  const { registered, uploaded } = await stubArchive(page);
+  await stubExisting(page, { [TABLE]: "" }, ["sub-M01"]);
+  // As Windows-1252 writes an accented name: a lone 0xFC, which UTF-8 has no character for.
+  await page.route("**/api/assets/*/download/", (route) =>
+    route.fulfill({ body: Buffer.from("participant_id\nsub-M\u00fcller\n", "latin1") }),
+  );
+
+  await page.goto("/");
+  await expect(page.locator("#dandisetSingleText")).toContainText("000123");
+  await describeFrame(page);
+  await page.locator("#subjectId").fill("M01");
+  await page.locator("#btnUpload").click();
+  await expect(page.locator("#uploadStatus")).toContainText(`Upload failed: Could not read the existing ${TABLE}: it is not valid UTF-8.`, {
+    timeout: 60_000,
+  });
+  expect(registered).toEqual([]);
+  expect(uploaded).toEqual([]);
+});
+
 test("an upload leaves a participants table alone that it has nothing to add to, and says what it kept", async ({ page }) => {
   const { registered } = await stubArchive(page);
   const described = { participant_id: {}, species: {}, sex: {} };

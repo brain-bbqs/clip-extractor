@@ -6,7 +6,8 @@
 // writes, a second delivery does not get a second copy of any of them; it folds its own
 // `GeneratedBy` entry (BEP028) into whichever is already there, crediting the signed-in archive
 // account as an `Author` too, when there is one, and cross-linking the root and the derivatives file
-// to each other via `DatasetLinks`.
+// to each other via `DatasetLinks`. It only ever adds: nothing a file already says is changed, and one
+// that already says all of this is not written again.
 
 import { apiFetch, type ArchiveConfig } from "@brain-bbqs/ember-client";
 import { findExistingAsset } from "./upload";
@@ -16,6 +17,7 @@ import {
   freshDerivativesDescription,
   freshRootDescription,
   freshSourcedataDescription,
+  isJsonObject,
   mergeAuthor,
   mergeDatasetLinks,
   mergeGeneratedBy,
@@ -55,17 +57,26 @@ export async function readExistingText(cfg: ArchiveConfig, path: string): Promis
     headers: cfg.accessToken ? { Authorization: `Bearer ${cfg.accessToken}` } : {},
   });
   if (!resp.ok) throw new Error(`Could not read the existing ${path} (HTTP ${resp.status}).`);
-  return await resp.text();
+  try {
+    // Decoded strictly rather than with `resp.text()`, which swaps every byte that is not UTF-8 for
+    // U+FFFD without a word: the merged file would then go back up with an accented name destroyed.
+    return new TextDecoder("utf-8", { fatal: true }).decode(await resp.arrayBuffer());
+  } catch (e) {
+    throw new Error(`Could not read the existing ${path}: it is not valid UTF-8.`, { cause: e });
+  }
 }
 
 async function readDatasetDescription(cfg: ArchiveConfig, path: string): Promise<DatasetDescription | null> {
   const text = await readExistingText(cfg, path);
   if (text === null) return null;
+  let doc: unknown;
   try {
-    return JSON.parse(text) as DatasetDescription;
+    doc = JSON.parse(text);
   } catch (e) {
     throw new Error(`Could not read the existing ${path}: it is not valid JSON.`, { cause: e });
   }
+  if (!isJsonObject(doc)) throw new Error(`Could not read the existing ${path}: it does not hold a JSON object.`);
+  return doc as DatasetDescription;
 }
 
 /** How a dandiset is laid out, as far as adding BIDS files to it goes. */
@@ -111,7 +122,11 @@ export async function readExistingDatasetDescriptions(cfg: ArchiveConfig): Promi
  * `DatasetLinks` aliases (see `mergeDatasetLinks`):
  * `clip` and `source` on the root, naming the derivatives directory and sourcedata/rawbids/ directly,
  * and `raw` on the derivatives file, naming its way back to sourcedata/rawbids/, so any of the three
- * can be followed from either of the others without spelling its path out. */
+ * can be followed from either of the others without spelling its path out, unless a file's own
+ * `DatasetLinks` already says something else, which is then kept.
+ *
+ * A file that already holds everything this delivery would add comes back as the very object
+ * `existing` holds, so comparing the two by identity says whether there is anything to write. */
 export function mergedDatasetDescriptions(
   existing: ExistingDatasetDescriptions,
   entry: GeneratedByEntry,

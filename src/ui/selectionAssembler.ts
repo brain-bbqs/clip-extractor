@@ -53,9 +53,11 @@ import { checksumBlob, PHASE_LABEL, type BlobDigest } from "../lib/upload";
 // Turns the current selection into the files a delivery writes and hands each one to whichever route
 // asked for it: the selection itself, its pose overlay, the original content, and the sidecars, the
 // participants table and the dataset descriptions that describe them. Both routes come through here,
-// which is what makes a saved bundle hold exactly what an upload would have written. What the files
-// are made from stays in the host's own state, since the player, the pose card and the blur tool each
-// own part of it, so everything here reads it through the host as each step runs.
+// which is what makes a saved bundle hold exactly what an upload would have written, apart from a
+// `dataset_description.json` the destination already has and that gains nothing: the upload leaves that
+// one out, the bundle never does. What the files are made from stays in the host's own state, since the
+// player, the pose card and the blur tool each own part of it, so everything here reads it through the
+// host as each step runs.
 
 /** What the assembly reads of the page's state. The host hands over the one object its own code
  * reads and writes, so a value read here after a long encode is as current as it is there. */
@@ -121,7 +123,8 @@ export interface AssembleParams {
    * these steps are reading frames from. */
   backend: SleapVideoBackend;
   /** Runs once after extraction, before the first file is handed over, where the upload route
-   * refreshes its token, so a long encode cannot age it out mid-transfer. */
+   * refreshes its token, so a long encode cannot age it out mid-transfer, and makes sure it can read
+   * the destination's own `dataset_description.json` files. */
   onReady?: () => Promise<void>;
   /** Reads whichever of the three `dataset_description.json` files (see lib/datasetDescription.ts)
    * already exist at the destination, so this delivery's `GeneratedBy` entry folds into them rather
@@ -460,8 +463,9 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // Every `dataset_description.json` this delivery's tool identity belongs in: the dataset root's
     // own, the derivatives pipeline's, and sourcedata/rawbids's own (so that subtree validates as a
     // complete raw BIDS dataset by itself), folded in rather than overwritten (see
-    // lib/datasetDescription.ts). A bundle has no archive to read existing ones from, so it always
-    // writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
+    // lib/datasetDescription.ts). One that is already there and has nothing to gain is left alone, so
+    // the destination keeps its own copy rather than getting a rewritten one. A bundle has no archive
+    // to read existing ones from, so it always writes them fresh; unpacked into a dataset that already has its own, a person reconciles them by
     // hand, same as any other file a bundle might collide with.
     throwIfInterrupted(signal);
     const existing = (await params.existingDescriptions?.()) ?? { root: null, derivatives: null, sourcedata: null };
@@ -469,11 +473,12 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // The host's signed-in identity, which is set whichever route is used: a visitor can be signed in
     // while using Export, and deserves the same credit in `Authors` there.
     const descriptions = mergedDatasetDescriptions(existing, buildGeneratedByEntry(), sourceDataset, kind, host.username());
-    for (const [path, doc] of [
-      [DATASET_DESCRIPTION_PATH, descriptions.root],
-      [DERIVATIVES_DESCRIPTION_PATH, descriptions.derivatives],
-      [SOURCEDATA_DESCRIPTION_PATH, descriptions.sourcedata],
+    for (const [path, found, doc] of [
+      [DATASET_DESCRIPTION_PATH, existing.root, descriptions.root],
+      [DERIVATIVES_DESCRIPTION_PATH, existing.derivatives, descriptions.derivatives],
+      [SOURCEDATA_DESCRIPTION_PATH, existing.sourcedata, descriptions.sourcedata],
     ] as const) {
+      if (doc === found) continue;
       await deliverJson(deliver, path, path, doc, onProgress, signal);
     }
     for (const path of BIDSIGNORE_PATHS) {
@@ -488,7 +493,8 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
    * Extracts the current selection and hands every file it produces to `deliver`, in the order they
    * are meant to land: the dataset-level files, the selection itself, its pose overlay and their
    * sidecars, the original content, then the participants table. Both routes come through here, which
-   * is what makes a saved bundle hold exactly what an upload would have written.
+   * is what makes a saved bundle hold exactly what an upload would have written, apart from a
+   * dataset-level file the destination already has and that gains nothing.
    */
   async function assembleSelection(params: AssembleParams): Promise<AssembledSelection> {
     const { backend, onProgress, signal } = params;
@@ -516,6 +522,12 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     await params.onReady?.();
     const directories = deliveryDirectories(beh);
 
+    // Added to rather than replaced, so read first; and before anything goes out, so that a table that
+    // cannot be read stops the delivery while there is still nothing to clean up. Written last, once
+    // the folder it has a row for is there.
+    throwIfInterrupted(signal);
+    const participants = (await params.existingParticipants?.(subjectDetails)) ?? NO_PARTICIPANTS;
+
     await deliverDatasetFiles(params, deliver, kind);
 
     // Of the media, the extracted selection goes first: it is the point of the delivery, and the original, which
@@ -539,9 +551,6 @@ export function createSelectionAssembler(els: ClipExtractorElements, host: Selec
     // when everything it describes was carried over from the last one.
     await deliverJson(deliver, sidecarPath, "the sidecar record", sidecar, onProgress, signal);
 
-    // Read before it is written, as the descriptions are: it is added to, not replaced.
-    throwIfInterrupted(signal);
-    const participants = (await params.existingParticipants?.(subjectDetails)) ?? NO_PARTICIPANTS;
     const warnings = await deliverParticipants(deliver, `sub-${beh.sub}`, subjectDetails, participants, onProgress, signal);
 
     return { directories, createdAt, warnings };

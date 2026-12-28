@@ -1,6 +1,8 @@
 // Packs the files an upload would have written into a single gzip-compressed tar, so the Export route
 // hands over exactly what the Upload route would have sent: unpacking a bundle reproduces the very
-// directory tree the archive would have held, provenance sidecar and all.
+// directory tree the archive would have held, provenance sidecar and all. The one exception is a
+// `dataset_description.json` the destination already has and that gains nothing, which an upload does
+// not send again and a bundle still holds.
 //
 // tar is written here rather than pulled in as a dependency: the format is a 512-byte header per
 // file and nothing else, and gzip is already in the browser as CompressionStream.
