@@ -19,7 +19,7 @@ try {
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-small-32-Dbw-CWbA.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-small-16-Cy9-lsb0.png" />
     <link rel="apple-touch-icon" href="./assets/icon-180-qInRyNvI.png" />
-    <script type="module" crossorigin src="./assets/index-CEczkJbN.js"></script>
+    <script type="module" crossorigin src="./assets/index-mZn0cthh.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-D79-ekCr.css">
   </head>
   <body>
@@ -541,12 +541,10 @@ Note anything that went wrong in it, or any other details you want to share alon
               >View on EMBER <span class="btn-arrow" aria-hidden="true">↗</span></a
             >
           </div>
-          <select id="dandisetId" aria-label="Incoming dataset" hidden></select>
-          <p id="dandisetMessage" class="dandiset-single">Please sign in to see your incoming datasets.</p>
+          <select id="dandisetId" aria-label="Upload destination" hidden></select>
+          <p id="dandisetMessage" class="dandiset-single">Please sign in to see your datasets.</p>
           <p id="dandisetSingle" class="dandiset-single" hidden><span id="dandisetSingleText"></span></p>
-          <p id="dandisetEmbargoError" class="dandiset-embargo-error" hidden>
-            This dataset is not embargoed. Direct uploads are only allowed to embargoed dandisets; contact EMBER/BBQS admins.
-          </p>
+          <p id="dandisetPublicNote" class="hint" hidden>This dataset is not embargoed: whatever you upload to it is public right away.</p>
           <p id="dandisetLayoutError" class="dandiset-embargo-error" hidden>
             This dataset is not laid out as BIDS: it holds files but has no BIDS dataset_description.json. Clips can only be added to a BIDS
             dataset or an empty one.
