@@ -1281,6 +1281,28 @@ textarea {
   opacity: 0.45;
 }
 
+/* Argos's banner, left of the brand marks. Unlike them it keeps its full color: it is the banner as
+   Argos supplies it, not a watermark. */
+.footer-argos-badge {
+  display: block;
+  height: 2rem;
+  width: auto;
+}
+/* Below this width the banner beside the marks would reach out of the page's side margin and over its
+   content, so it goes to the very bottom, under them. */
+@media (max-width: 1740px) {
+  .footer-brands {
+    display: grid;
+    grid-template-columns: auto auto;
+    row-gap: 0.4rem;
+  }
+  .footer-argos-link {
+    order: 1;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+
 /* Too narrow for a name, a segmented control and two switches on one line (the widest the row ever
    gets, with a video open and the pose step on) so the slots stack and each centres itself, in the
    order the card reads. */

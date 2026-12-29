@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.3
+
+#### 🏠 Internal
+
+- The footer now credits Argos, the service that checks how the app looks after each change. ([#132](https://github.com/brain-bbqs/clip-extractor/pull/132))
+
 ## 1.10.2
 
 #### 🐛 Bug Fix
