@@ -1281,6 +1281,28 @@ textarea {
   opacity: 0.45;
 }
 
+/* Argos's banner, left of the brand marks. Unlike them it keeps its full color: it is the banner as
+   Argos supplies it, not a watermark. */
+.footer-argos-link {
+  display: flex;
+  justify-content: center;
+}
+.footer-argos-badge {
+  display: block;
+  height: 2rem;
+  width: auto;
+}
+/* A phone is too narrow for the banner beside the marks, so it takes a row of its own above them. */
+@media (max-width: 600px) {
+  .footer-brands {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .footer-argos-link {
+    flex-basis: 100%;
+  }
+}
+
 /* Too narrow for a name, a segmented control and two switches on one line (the widest the row ever
    gets, with a video open and the pose step on) so the slots stack and each centres itself, in the
    order the card reads. */
