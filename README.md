@@ -9,6 +9,9 @@
   <p align="center">
     <a href="https://github.com/brain-bbqs/clip-extractor/actions/workflows/argos.yml"><img src="https://github.com/brain-bbqs/clip-extractor/actions/workflows/argos.yml/badge.svg" alt="Argos"></a>
   </p>
+  <p align="center">
+    <a href="https://argos-ci.com?utm_source=cody-c-baker-ph-d&amp;utm_campaign=oss"><img src="https://argos-ci.com/badge-large.svg" alt="Covered by Argos Visual Testing"></a>
+  </p>
 </p>
 
 A web app for selecting a clip (a snippet range or a single frame) from a video and saving it locally or uploading directly[^1] to the EMBER Archive.
